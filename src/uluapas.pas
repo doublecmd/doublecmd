@@ -46,7 +46,7 @@ uses
   uFilePanelSelect, uMasks, LazFileUtils, Character, UnicodeData,
   DCBasicTypes, Variants, uFile, uFileProperty, uFileSource,
   uFileSourceProperty, uFileSourceUtil, uFileSystemFileSource,
-  uStashFilesBackend,
+  uStashFilesBackend, Process,
   uDefaultFilePropertyFormatter, DCDateTimeUtils, uShellExecute;
 
 function luaTableToStringArray(L: Plua_State; index: Integer): TStringArray;
@@ -785,6 +785,37 @@ begin
   lua_pushstring(L, ReplaceVarParams(S));
 end;
 
+function luaRunCommand(L: Plua_State): Integer; cdecl;
+var
+  Res: Boolean;
+  Args: TStringArray;
+  Index, Count: Integer;
+  Output, ExeName: String;
+begin
+  Result:= 1;
+  Res:= False;
+  Count:= lua_gettop(L);
+  if Count > 0 then
+  begin
+    // Get executable
+    ExeName:= lua_tostring(L, 1);
+    // Get parameters
+    SetLength(Args, Count - 1);
+    for Index:= 2 to Count do
+    begin
+      Args[Index - 2]:= lua_tostring(L, Index);
+    end;
+    // Execute command
+    Res:= RunCommand(ExeName, Args, Output);
+  end;
+  lua_pushboolean(L, Res);
+  if Res then
+  begin
+    Result:= 2;
+    lua_pushstring(L, Output);
+  end;
+end;
+
 function luaFileSetTime(L : Plua_State) : Integer; cdecl;
 var
   sFile: String;
@@ -1000,6 +1031,7 @@ begin
 
     luaP_register(L, 'Execute', @luaExecute);
     luaP_register(L, 'ExpandEnv', @luaExpandEnv);
+    luaP_register(L, 'RunCommand', @luaRunCommand);
     luaP_register(L, 'FileSetTime', @luaFileSetTime);
     luaP_register(L, 'GetFileProperty', @luaGetFileProperty);
     luaP_register(L, 'GetTempName', @luaGetTempName);
