@@ -105,6 +105,8 @@ type
     FColumnsSortDirections: TColumnsSortDirections;
     FFileNameColumn: Integer;
     FExtensionColumn: Integer;
+    // Location whose file list is currently displayed (empty after a path change)
+    FDisplayedLocation: String;
 
     pmColumnsMenu: TPopupMenu;
     dgPanel: TDrawGridEx;
@@ -454,6 +456,8 @@ end;
 procedure TColumnsFileView.AfterChangePath;
 begin
   inherited AfterChangePath;
+
+  FDisplayedLocation := EmptyStr;
 
   if not IsLoadingFileList then
   begin
@@ -1013,8 +1017,10 @@ end;
 procedure TColumnsFileView.DisplayFileListChanged;
 var
   ScrollTo: Boolean;
+  SameLocation: Boolean;
 begin
   ScrollTo := IsActiveFileVisible;
+  SameLocation := (FDisplayedLocation <> EmptyStr) and (FDisplayedLocation = CurrentLocation);
 
   // Row count updates and Content updates should be grouped in one transaction
   // otherwise, Grids may have subtle synchronization issues.
@@ -1028,8 +1034,16 @@ begin
     RequestedActiveFile := ''
   // Requested file was not found, restore position to last active file.
   else if not SetActiveFileNow(LastActiveFile, ScrollTo, FLastTopRowIndex) then
-  // Make sure at least that the previously active file is still visible after displaying file list.
-    MakeActiveVisible;
+  begin
+    // Make sure at least that the previously active file is still visible after displaying file list.
+    // But when the same location is reloaded (e.g. a file was changed by another program)
+    // and the user had scrolled the active file out of view, keep the scroll position.
+    if ScrollTo or not SameLocation then
+      MakeActiveVisible;
+  end;
+
+  if FFiles.Count > 0 then
+    FDisplayedLocation := CurrentLocation;
 
   Notify([fvnVisibleFilePropertiesChanged]);
 
