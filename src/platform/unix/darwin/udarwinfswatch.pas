@@ -87,7 +87,7 @@ type TDarwinFSWatchEventCategories = set of TDarwinFSWatchEventCategory;
 
 type TDarwinFSWatchState = (
   stateInitializing, stateRunning, stateTerminated,
-  statePathChanged );
+  statePathChanged, stateStreamUpdated );
 
 type TInternalEvent = class
 private
@@ -181,8 +181,7 @@ private
 
   procedure waitPaths;
   procedure waitStream;
-  procedure wakeupAllWaiting;
-  procedure doWakeupAllWaiting;
+  procedure doWakeupAllWaiting(const newState: TDarwinFSWatchState);
 public
   constructor create( const callback:TDarwinFSWatchCallBack; const latency:Integer=300 );
   destructor destroy; override;
@@ -613,7 +612,6 @@ begin
   repeat
     pool:= NSAutoreleasePool.alloc.init;
     self.updateStream;
-    self.wakeupAllWaiting;
     self.waitPaths;
     pool.release;
   until _state = stateTerminated;
@@ -712,6 +710,7 @@ var
       if pathsChanged then
         Exit;
       _stream:= stream;
+      self.doWakeupAllWaiting( stateStreamUpdated );
     finally
       _condition.unlock;
     end;
@@ -789,10 +788,9 @@ var
 begin
   _condition.lock;
   try
-    _state:= stateTerminated;
     stream:= _stream;
     _stream:= nil;
-    doWakeupAllWaiting;
+    doWakeupAllWaiting( stateTerminated );
     CFRunLoopStop( _runLoop );
     _runLoop:= nil;
   finally
@@ -835,7 +833,7 @@ begin
     nsRealPath:= StringToNSString( toRealPath(path) );
     _watchRealPaths.addObject( nsRealPath );
 
-    doWakeupAllWaiting;
+    doWakeupAllWaiting( statePathChanged );
   finally
     _condition.unlock;
   end;
@@ -858,7 +856,7 @@ begin
     _watchPaths.removeObjectAtIndex( index );
     _watchRealPaths.removeObjectAtIndex( index );
 
-    doWakeupAllWaiting;
+    doWakeupAllWaiting( statePathChanged );
   finally
     _condition.unlock;
   end;
@@ -871,7 +869,7 @@ begin
     if _watchPaths.count = 0 then exit;
     _watchPaths.removeAllObjects;
     _watchRealPaths.removeAllObjects;
-    doWakeupAllWaiting;
+    doWakeupAllWaiting( statePathChanged );
   finally
     _condition.unlock;
   end;
@@ -897,20 +895,16 @@ begin
   while (_stream=nil) and (_state<>stateTerminated) do
     _condition.wait;
 
+  if _state <> stateTerminated then
+    _state:= stateRunning;
+
   _condition.unlock;
 end;
 
-procedure TDarwinFSWatcher.wakeupAllWaiting;
-begin
-  _condition.lock;
-  self.doWakeupAllWaiting;
-  _condition.unlock;
-end;
-
-procedure TDarwinFSWatcher.doWakeupAllWaiting;
+procedure TDarwinFSWatcher.doWakeupAllWaiting(const newState: TDarwinFSWatchState);
 begin
   if _state <> stateTerminated then
-    _state:= statePathChanged;
+    _state:= newState;
   _condition.broadcast;
 end;
 
