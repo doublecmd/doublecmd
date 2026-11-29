@@ -1092,7 +1092,7 @@ end;
 
 function TShellTreeView.ShellTreeViewSort(Node1, Node2: TTreeNode): Integer;
 begin
-  Result:= CompareStrings(Node1.Text, Node2.Text, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+  Result:= CompareStringsWithGlobalSetting(Node1.Text, Node2.Text);
 end;
 
 { TfrmMain }

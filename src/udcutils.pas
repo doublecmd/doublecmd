@@ -199,6 +199,7 @@ procedure SplitCmdLine(sCmdLine: String; out sCommand: String; out Args: TDynami
 procedure SplitCmdLine(sCmdLine : String; var sCmd, sParams : String);
 {$ENDIF}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt; inline;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr = 0);
 {en
@@ -999,6 +1000,11 @@ begin
     end;
 end;
 {$ENDIF}
+
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt;
+begin
+  Result:= CompareStrings(s1, s2, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+end;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr);
 var

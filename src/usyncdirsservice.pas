@@ -588,7 +588,7 @@ procedure TSyncDirsSortService.sortDirItem( const dirItem: TTwoLevelTreeDirItem 
     end;
     case _sortIndex of
     0:
-      Result := CompareStrings(sl[i], sl[j], gSortNatural, gSortSpecial, gSortCaseSensitivity);
+      Result := CompareStringsWithGlobalSetting(sl[i], sl[j]);
     1:
       if (r1.hasLeftFile < r2.hasLeftFile)
       or r2.hasLeftFile and (r1.leftFile.Size < r2.leftFile.Size) then
@@ -634,7 +634,7 @@ procedure TSyncDirsSortService.sortDirItem( const dirItem: TTwoLevelTreeDirItem 
       else
         Result := 0;
     6:
-      Result := CompareStrings(sl[i], sl[j], gSortNatural, gSortSpecial, gSortCaseSensitivity);
+      Result := CompareStringsWithGlobalSetting(sl[i], sl[j]);
     end;
     if _sortDesc then
       Result := -Result;
