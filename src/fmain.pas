@@ -834,6 +834,7 @@ type
     procedure GlobalMacOSKeyDownHandler(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure OpenNewWindow(Sender: TObject);
     procedure installMacOSFNKeyTap(Sender: TObject; var Done: Boolean);
+    procedure setThemeColor;
     {$ENDIF}
 
   protected
@@ -3131,6 +3132,7 @@ begin
   Screen.Cursors[crArrowLink] := LoadCursorFromLazarusResource('ArrowLink');
 
 {$IF DEFINED(DARWIN)}
+  setThemeColor;
   setMacOSAppMenu;
   setMacOSDockMenu;
 {$ENDIF}
@@ -8369,6 +8371,10 @@ procedure TfrmMain.AppThemeChange(Sender: TObject);
 var
   Index: Integer;
 begin
+{$IFDEF DARWIN}
+  setThemeColor;
+{$ENDIF}
+
   UpdateNoteBook(LeftTabs);
   UpdateNoteBook(RightTabs);
 
@@ -8422,6 +8428,25 @@ begin
   TDarwinApplicationUtil.installFNKeyTap;
   Application.OnIdle:= nil;
 end;
+
+procedure TfrmMain.setThemeColor;
+var
+  drawEdgeColor: TCocoaConfigDrawEdgeColor;
+begin
+  if ThemeServices.IsDarkTheme then begin
+    drawEdgeColor.outLeftTop:= cl3DShadow;
+    drawEdgeColor.outRightBottom:= clInactiveBorder;
+    drawEdgeColor.innerLeftTop:= cl3DDkShadow;
+    drawEdgeColor.innerRightBottom:= clInactiveBorder;
+  end else begin
+    drawEdgeColor.outLeftTop:= cl3DLight;
+    drawEdgeColor.outRightBottom:= clSilver;
+    drawEdgeColor.innerLeftTop:= cl3DHiLight;
+    drawEdgeColor.innerRightBottom:= clSilver;
+  end;
+  CocoaConfigDrawEdge.color:= drawEdgeColor;
+end;
+
 {$ENDIF}
 
 {$IF (DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)) and not DEFINED(MSWINDOWS)}
