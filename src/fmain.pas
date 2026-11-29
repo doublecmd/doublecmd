@@ -8195,7 +8195,7 @@ begin
     if Drive^.DriveType = dtVirtual then
     begin
       if Drive^.FileSystem = 'VFS' then
-        Commands.DoOpenVirtualFileSystemList(aFileView)
+        Commands.DoOpenVirtualFileSystemList(EmptyStr, aFileView)
       else begin
         ChooseFileSource(aFileView, GetNetworkPath(Drive));
         if ActivateIfNeeded and (tb_activate_panel_on_click in gDirTabOptions) then

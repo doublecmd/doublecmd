@@ -28,6 +28,8 @@ function ParseFileSource(var aPath: String; const CurrentFileSource: IFileSource
 
 function ChooseFileSource(aFileView: TFileView; const aPath: String; bLocal: Boolean = False): Boolean; overload;
 
+function FindVfsPluginFileSource(const plugin: String): IFileSource;
+
 function ChooseArchive(aFileView: TFileView; aFileSource: IFileSource; aFile: TFile; bForce: Boolean = False): Boolean;
 
 function ChooseSpecialFile(aFile: TFile): Boolean;
@@ -181,11 +183,40 @@ begin
     end;
 end;
 
+function FindVfsPluginFileSource(const plugin: String): IFileSource;
+var
+  VfsModule: TVfsModule;
+begin
+  if plugin.IsEmpty then begin
+    Result := TVfsFileSource.Create(gWFXPlugins);
+    Exit;
+  end;
+
+  // Check if there is a registered WFX plugin by file system root name.
+  Result := FileSourceManager.Find(TWfxPluginFileSource, 'wfx://' + plugin);
+  if Assigned(Result) then
+    Exit;
+
+  Result := TWfxPluginFileSource.CreateByRootName(plugin);
+  if Assigned(Result) then
+    Exit;
+
+  // Check if there is a registered Vfs module by file system root name.
+  VfsModule:= gVfsModuleList.VfsModule[plugin];
+  if NOT Assigned(VfsModule) then
+    Exit;
+
+  Result := FileSourceManager.Find(VfsModule.FileSourceClass, VfsModule.Address);
+  if Assigned(Result) then
+    Exit;
+
+  Result := VfsModule.FileSourceClass.Create;
+end;
+
 function ChooseFileSource(aFileView: TFileView; aFileSource: IFileSource;
   aFile: TFile): Boolean;
 var
   FileSource: IFileSource;
-  VfsModule: TVfsModule;
 begin
   Result := False;
 
@@ -199,22 +230,7 @@ begin
   if aFileView.FileSource.IsClass(TVfsFileSource) then
   begin
     // Check if there is a registered WFX plugin by file system root name.
-    FileSource := FileSourceManager.Find(TWfxPluginFileSource, 'wfx://' + aFile.Name);
-    if not Assigned(FileSource) then
-      FileSource := TWfxPluginFileSource.CreateByRootName(aFile.Name);
-
-    if not Assigned(FileSource) then
-    begin
-      // Check if there is a registered Vfs module by file system root name.
-      VfsModule:= gVfsModuleList.VfsModule[aFile.Name];
-      if Assigned(VfsModule) then
-      begin
-        FileSource := FileSourceManager.Find(VfsModule.FileSourceClass, VfsModule.Address);
-        if not Assigned(FileSource) then
-          FileSource := VfsModule.FileSourceClass.Create;
-      end;
-    end;
-
+    FileSource := FindVfsPluginFileSource(aFile.Name);
     if Assigned(FileSource) then
     begin
       aFileView.AddFileSource(FileSource, FileSource.GetRootDir);

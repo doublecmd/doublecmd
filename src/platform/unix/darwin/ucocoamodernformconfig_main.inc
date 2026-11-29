@@ -459,7 +459,7 @@ end;
 
 procedure networkAction( const Sender: id );
 begin
-  frmMain.Commands.DoOpenVirtualFileSystemList( frmMain.ActiveFrame );
+  frmMain.Commands.cm_NetworkConnect( [] );
 end;
 
 procedure stashAction( const Sender: id );
