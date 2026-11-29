@@ -953,6 +953,9 @@ begin
   dgPanel.OnDrawCell:= @darwinFileViewDrawHandler.onDrawCell;
   {$ENDIF}
 
+  // reduce the color contrast of the borders
+  dgPanel.BorderColor:= clInactiveBorder;
+
   pmColumnsMenu := TPopupMenu.Create(Self);
   pmColumnsMenu.Parent := Self;
 
