@@ -72,10 +72,13 @@ object frmSetFileProperties: TfrmSetFileProperties
   object gbTimeSamp: TGroupBox
     AnchorSideLeft.Control = Owner
     AnchorSideTop.Control = Owner
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
     Left = 6
     Height = 113
     Top = 6
     Width = 293
+    Anchors = [akTop, akLeft, akRight]
     AutoSize = True
     BorderSpacing.Around = 6
     Caption = 'Timestamp properties'
@@ -692,32 +695,37 @@ object frmSetFileProperties: TfrmSetFileProperties
       Top = 187
       Width = 80
       BorderSpacing.Top = 6
+      BorderSpacing.Bottom = 6
       MaxLength = 4
       OnKeyPress = edtOctalKeyPress
       OnKeyUp = edtOctalKeyUp
       TabOrder = 12
     end
     object lblAttrTextStr: TLabel
-      AnchorSideLeft.Control = lblAttrOtherStr
+      AnchorSideLeft.Control = edtOctal
+      AnchorSideLeft.Side = asrBottom
       AnchorSideTop.Control = edtOctal
-      AnchorSideTop.Side = asrBottom
-      Left = 7
-      Height = 15
-      Top = 216
-      Width = 24
+      AnchorSideTop.Side = asrCenter
+      Left = 183
+      Height = 18
+      Top = 209
+      Width = 29
+      BorderSpacing.Left = 6
       BorderSpacing.Top = 6
       BorderSpacing.Bottom = 6
       Caption = 'Text:'
       ParentColor = False
     end
     object lblAttrText: TLabel
-      AnchorSideLeft.Control = edtOctal
+      AnchorSideLeft.Control = lblAttrTextStr
+      AnchorSideLeft.Side = asrBottom
       AnchorSideTop.Control = lblAttrTextStr
       AnchorSideTop.Side = asrCenter
-      Left = 97
-      Height = 15
-      Top = 216
-      Width = 55
+      Left = 218
+      Height = 18
+      Top = 209
+      Width = 46
+      BorderSpacing.Left = 6
       BorderSpacing.Bottom = 6
       Caption = '-----------'
       ParentColor = False
@@ -804,6 +812,7 @@ object frmSetFileProperties: TfrmSetFileProperties
       BorderSpacing.Left = 2
       BorderSpacing.Top = 4
       BorderSpacing.Right = 4
+      BorderSpacing.Bottom = 6
       Caption = 'First file in clipboard(&3)'
       TabOrder = 2
       OnClick = btnLoadFromClipboardClick
@@ -821,6 +830,7 @@ object frmSetFileProperties: TfrmSetFileProperties
       Anchors = [akTop, akRight]
       AutoSize = True
       BorderSpacing.Right = 2
+      BorderSpacing.Bottom = 6
       Caption = 'Advanced(&0)...'
       TabOrder = 3
       OnClick = btnLoadAdvClick
