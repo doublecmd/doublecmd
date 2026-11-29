@@ -46,6 +46,10 @@ type
     function acceptsFirstResponder: ObjCBOOL; override;
   end;
 
+  TNSTask1013 = objccategory external (NSTask)
+    function launchAndReturnError(error: NSErrorPtr): Boolean; message 'launchAndReturnError:'; { available in 10_13 }
+  end;
+
 var
   QLContentTypes: NSMutableArray;
   QLContentUTTypes: NSMutableArray;
@@ -196,10 +200,12 @@ var
   I: Integer;
   Task: NSTask;
   Pipe: NSPipe;
-  Output, Line: NSString;
+  Output: NSString = nil;
+  Line: NSString;
   Lines: NSArray;
   Arguments: NSMutableArray;
   Tab: NSRange;
+  error: NSError;
 begin
   DisabledExtensions:= NSMutableSet.alloc.init;
   if not NSFileManager.defaultManager.isExecutableFileAtPath(StringToNSString(PluginKitPath)) then
@@ -217,11 +223,16 @@ begin
   Task.setArguments(Arguments);
   Task.setStandardOutput(Pipe);
   Task.setStandardError(NSFileHandle.fileHandleWithNullDevice);
-  Task.launch;
-  Output:= NSString.alloc.initWithData_encoding(Pipe.fileHandleForReading.readDataToEndOfFile, NSUTF8StringEncoding);
-  Task.waitUntilExit;
+  if Task.launchAndReturnError(@error) then begin
+    Output:= NSString.alloc.initWithData_encoding(Pipe.fileHandleForReading.readDataToEndOfFile, NSUTF8StringEncoding);
+    Task.waitUntilExit;
+  end else begin
+    Writeln( 'Error in MacPreview.LoadDisabledExtensions(): ', error.localizedDescription.UTF8String );
+  end;
   Task.release;
-  if not Assigned(Output) then Exit;
+
+  if not Assigned(Output) then
+    Exit;
 
   Lines:= Output.componentsSeparatedByString(StringToNSString(#10));
   for I:= 0 to Integer(Lines.count) - 1 do
