@@ -811,7 +811,7 @@ const
 
     titleBar: (
       transparent: False;
-      separatorStyle: NSTitlebarSeparatorStyleAutomatic;
+      separatorStyle: NSTitlebarSeparatorStyleNone;
     );
 
     toolBar: (
