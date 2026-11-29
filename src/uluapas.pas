@@ -760,6 +760,12 @@ begin
   lua_pushboolean(L, ExecCmdFork(luaL_optstring(L, 1, nil)));
 end;
 
+function luaEscapeStr(L : Plua_State): Integer; cdecl;
+begin
+  Result:= 1;
+  lua_pushstring(L, QuoteStr(lua_tostring(L, 1)));
+end;
+
 function luaExpandEnv(L : Plua_State) : Integer; cdecl;
 var
   S: String;
@@ -1030,6 +1036,7 @@ begin
     luaP_register(L, 'MatchesMaskList', @luaMatchesMaskList);
 
     luaP_register(L, 'Execute', @luaExecute);
+    luaP_register(L, 'EscapeStr', @luaEscapeStr);
     luaP_register(L, 'ExpandEnv', @luaExpandEnv);
     luaP_register(L, 'RunCommand', @luaRunCommand);
     luaP_register(L, 'FileSetTime', @luaFileSetTime);
