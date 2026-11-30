@@ -179,8 +179,8 @@ private
   procedure updateStream;
   procedure closeStream(const stream: FSEventStreamRef);
 
-  procedure waitPaths;
-  procedure waitStream;
+  procedure waitingForPathsChange;
+  procedure waitingForStreamUpdate;
   procedure doWakeupAllWaiting(const newState: TDarwinFSWatchState);
 public
   constructor create( const callback:TDarwinFSWatchCallBack; const latency:Integer=300 );
@@ -598,7 +598,7 @@ begin
   repeat
     pool:= NSAutoreleasePool.alloc.init;
     CFRunLoopRun;
-    self.waitStream;
+    self.waitingForStreamUpdate;
     pool.release;
   until _state = stateTerminated;
 end;
@@ -612,7 +612,7 @@ begin
   repeat
     pool:= NSAutoreleasePool.alloc.init;
     self.updateStream;
-    self.waitPaths;
+    self.waitingForPathsChange;
     pool.release;
   until _state = stateTerminated;
 end;
@@ -875,27 +875,27 @@ begin
   end;
 end;
 
-procedure TDarwinFSWatcher.waitPaths;
+procedure TDarwinFSWatcher.waitingForPathsChange;
 begin
   _condition.lock;
 
   while NOT (_state in [statePathChanged, stateTerminated]) do
     _condition.wait;
 
-  if _state <> stateTerminated then
+  if _state = statePathChanged then
     _state:= stateRunning;
 
   _condition.unlock;
 end;
 
-procedure TDarwinFSWatcher.waitStream;
+procedure TDarwinFSWatcher.waitingForStreamUpdate;
 begin
   _condition.lock;
 
   while (_stream=nil) and (_state<>stateTerminated) do
     _condition.wait;
 
-  if _state <> stateTerminated then
+  if _state = stateStreamUpdated then
     _state:= stateRunning;
 
   _condition.unlock;
