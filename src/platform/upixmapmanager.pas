@@ -1197,8 +1197,20 @@ begin
     if image = nil then
       Exit;
 
-    image:= TDarwinImageUtil.getBestWithSize( image, AIconSize );
-    bmpBitmap:= TDarwinImageUtil.toBitmap(image);
+    // This runs while the file list is built: an icon that cannot be
+    // converted must not stop the whole listing, the file keeps its usual icon
+    try
+      image:= TDarwinImageUtil.getBestWithSize( image, AIconSize );
+      bmpBitmap:= TDarwinImageUtil.toBitmap(image);
+    except
+      on E: Exception do
+      begin
+        DCDebug(Format('Error: Cannot load icon [%s] : %s', [AFullPath, E.Message]));
+        Exit;
+      end;
+    end;
+    if bmpBitmap = nil then
+      Exit;
 
     fileIndex := FPixmapsFileNames.Find(key);
     if fileIndex >= 0 then begin
