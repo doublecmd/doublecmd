@@ -29,7 +29,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, ExtCtrls, StdCtrls, Buttons,
   uFile, uFileProperty, uFileSourceSetFilePropertyOperation, uFileView,
-  DCBasicTypes, DCOSUtils, DateTimePicker;
+  DCBasicTypes, DCOSUtils, DateTimePicker, LMessages;
 
 type
 
@@ -125,6 +125,8 @@ type
 
     function CreateNewProperties(const f: TFile): TFileProperties;
     procedure LoadProperties(const checked: Boolean);
+  protected
+    function DialogChar(var Message: TLMKey): Boolean; override;
   public
     constructor Create(
       const aOwner: TComponent;
@@ -479,6 +481,16 @@ begin
     if chkLastAccessTime.Enabled then chkLastAccessTime.Checked:= checked;
     self.ActiveControl:= lastActiveControl1;
   end;
+end;
+
+function TfrmSetFileProperties.DialogChar(var Message: TLMKey): Boolean;
+begin
+  if (ActiveControl is TDateTimePicker) and (GetKeyShiftState * [ssAlt] = []) then
+  begin
+    Message.Result:= 0;
+    Exit(True);
+  end;
+  inherited DialogChar(Message);
 end;
 
 function TfrmSetFileProperties.CreateNewProperties(const f: TFile): TFileProperties;
