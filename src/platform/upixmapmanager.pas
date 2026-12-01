@@ -2222,6 +2222,10 @@ begin
     {$IF DEFINED(DARWIN)}
     if DirectAccess and (IconsMode = sim_all_and_exe) then
     begin
+      // A Finder lookup for each file: only when the icon is loaded (for the
+      // files on screen when icons load separately), not for a whole flat view
+      if not LoadIcon then
+        Exit(-1);
       Result:= checkAddFileUniqueIcon(FullPath);
       if Result >= 0 then
         Exit;
