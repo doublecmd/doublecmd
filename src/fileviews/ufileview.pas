@@ -113,7 +113,7 @@ type
     FFileViewWorkers: TFileViewWorkers;
     FFlags: TFileViewFlags;
     FPathAvailable: Boolean;     //<en Cached availability of the current path (used by the tab marker)
-    FHashedFiles: TBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
+    FHashedFiles: TCustomBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
     FHashedNames: TStringHashListUtf8;
     FPendingFilesLockObject: TCriticalSection;
     FPendingFilesChanges: TFPList;
@@ -622,6 +622,42 @@ uses
   uFileViewNotebook, uSearchTemplate, uKeyboard, uFileFunctions,
   fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels,
   LCLVersion;
+
+type
+  {en
+     The set of display files for IsReferenceValid. TBucketList (256 buckets)
+     takes bits 2-9 of the address, which objects of one size class mostly
+     share: on macOS arm64 a list of 110 000 files fell into a few buckets and
+     adding them (each Add first looks for the item) took up to 0.45 s.
+  }
+  TPointerSet = class(TCustomBucketList)
+  private
+    FShift: Integer;
+  protected
+    function BucketFor(AItem: Pointer): Integer; override;
+  public
+    constructor Create(ACount: Integer);
+  end;
+
+constructor TPointerSet.Create(ACount: Integer);
+var
+  Bits: Integer = 8;
+begin
+  inherited Create;
+  // About 4 items per bucket, 256 to 65536 buckets
+  while (Bits < 16) and ((1 shl Bits) * 4 < ACount) do
+    Inc(Bits);
+  FShift := 64 - Bits;
+  BucketCount := 1 shl Bits;
+end;
+
+{$PUSH}{$Q-}{$R-}
+function TPointerSet.BucketFor(AItem: Pointer): Integer;
+begin
+  // Fibonacci hashing: the top bits of the address times 2^64 / golden ratio
+  Result := Integer((QWord(PtrUInt(AItem)) * QWord($9E3779B97F4A7C15)) shr FShift);
+end;
+{$POP}
 
 const
   MinimumReloadInterval  = 1000; // 1 second
@@ -2403,8 +2439,10 @@ var
 begin
   // Cannot use FHashedFiles.Clear because it also destroys the buckets.
   FHashedFiles.Free;
-  // TBucketList seems to do fairly well without needing a proper hash table.
-  FHashedFiles := TBucketList.Create(bl256);
+  if Assigned(FAllDisplayFiles) then
+    FHashedFiles := TPointerSet.Create(FAllDisplayFiles.Count)
+  else
+    FHashedFiles := TPointerSet.Create(0);
   FHashedNames.Clear;
   if Assigned(FAllDisplayFiles) then
   begin
