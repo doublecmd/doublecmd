@@ -1193,22 +1193,29 @@ begin
 
   FPixmapsLock.Acquire;
   try
-    image:= TDarwinFileUtil.getUniqueIcon(AFullPath);
-    if image = nil then
-      Exit;
+    // This runs while the file list is built: an icon that cannot be
+    // converted must not stop the whole listing, the file keeps its usual icon
+    try
+      image:= TDarwinFileUtil.getUniqueIcon(AFullPath);
+      if image = nil then
+        Exit;
 
-    image:= TDarwinImageUtil.getBestWithSize( image, AIconSize );
-    bmpBitmap:= TDarwinImageUtil.toBitmap(image);
+      image:= TDarwinImageUtil.getBestWithSize( image, AIconSize );
+      bmpBitmap:= TDarwinImageUtil.toBitmap(image);
 
-    fileIndex := FPixmapsFileNames.Find(key);
-    if fileIndex >= 0 then begin
-      Result:= PtrInt(FPixmapsFileNames.List[fileIndex]^.Data);
-      oldBmpBitmap:= Graphics.TBitmap(FPixmapList[Result]);
-      FPixmapList[Result]:= bmpBitmap;
-      oldBmpBitmap.Free;
-    end else begin
-      Result := FPixmapList.Add(bmpBitmap);
-      FPixmapsFileNames.Add(key, Pointer(Result));
+      fileIndex := FPixmapsFileNames.Find(key);
+      if fileIndex >= 0 then begin
+        Result:= PtrInt(FPixmapsFileNames.List[fileIndex]^.Data);
+        oldBmpBitmap:= Graphics.TBitmap(FPixmapList[Result]);
+        FPixmapList[Result]:= bmpBitmap;
+        oldBmpBitmap.Free;
+      end else begin
+        Result := FPixmapList.Add(bmpBitmap);
+        FPixmapsFileNames.Add(key, Pointer(Result));
+      end;
+    except
+      on E: Exception do
+        DCDebug(Format('Error: Cannot load icon [%s] : %s', [AFullPath, E.Message]));
     end;
   finally
     FPixmapsLock.Release;
