@@ -440,7 +440,9 @@ var
   begin
     Result:= f.IsDirectory or f.IsLinkToDirectory;
     {$IFDEF DARWIN}
-    if f.MacOSSpecificProperty.IsPackage then
+    // Only folders can be packages: asking a file costs a Finder/File Provider
+    // lookup (NSURL resource values), for every file when sorting a flat view
+    if Result and f.MacOSSpecificProperty.IsPackage then
       Result:= False;
     {$ENDIF}
   end;
