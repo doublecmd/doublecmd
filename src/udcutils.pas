@@ -200,6 +200,12 @@ procedure SplitCmdLine(sCmdLine : String; var sCmd, sParams : String);
 {$ENDIF}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
 function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt; inline;
+{$IF DEFINED(DARWIN)}
+{en
+   CompareStringsWithGlobalSetting for strings already made into CFStringRef
+}
+function CompareCFStringsWithGlobalSetting(const s1, s2: Pointer): PtrInt;
+{$ENDIF}
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr = 0);
 {en
@@ -931,22 +937,30 @@ end;
 
 {$IF DEFINED(DARWIN)}
 // treat 'cstCharValue' as 'cstLocale' on macOS
+function CompareFlags(Natural: Boolean; CaseSensitivity: TCaseSensitivity): CFStringCompareFlags; inline;
+begin
+  Result:= kCFCompareLocalized or kCFCompareNonliteral;
+  if CaseSensitivity = cstNotSensitive then
+    Result:= Result or kCFCompareCaseInsensitive;
+  if Natural then
+    Result:= Result or kCFCompareNumerically;
+end;
+
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
 var
-  flags: CFStringCompareFlags;
   cfs1: CFStringRef;
   cfs2: CFStringRef;
 begin
-  flags:= kCFCompareLocalized or kCFCompareNonliteral;
-  if CaseSensitivity = cstNotSensitive then
-    flags:= flags or kCFCompareCaseInsensitive;
-  if Natural then
-    flags:= flags or kCFCompareNumerically;
   cfs1:= StringToCFStringRef(s1);
   cfs2:= StringToCFStringRef(s2);
-  Result:= CFStringCompare(cfs1, cfs2, flags);
+  Result:= CFStringCompare(cfs1, cfs2, CompareFlags(Natural, CaseSensitivity));
   CFRelease(cfs1);
   CFRelease(cfs2);
+end;
+
+function CompareCFStringsWithGlobalSetting(const s1, s2: Pointer): PtrInt;
+begin
+  Result:= CFStringCompare(CFStringRef(s1), CFStringRef(s2), CompareFlags(gSortNatural, gSortCaseSensitivity));
 end;
 {$ELSE}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt; inline;
