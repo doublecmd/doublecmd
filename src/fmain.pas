@@ -59,7 +59,6 @@ uses
   , CocoaConfig
   , uDarwinApplication
   , uDarwinFileView
-  , uDarwinPanel
   {$ENDIF}
   , Types, LMessages;
 
@@ -979,10 +978,11 @@ type
 
 var
   frmMain: TfrmMain;
-  onFileViewUpdated: TFileViewUpdatedHandler;
   Cons: TCustomPtyDevice = nil;
   ConsLeft: TCustomPtyDevice = nil;
   ConsRight: TCustomPtyDevice = nil;
+
+procedure addFileViewUpdatedHandler(const handler: TFileViewUpdatedHandler);
 
 implementation
 
@@ -1062,6 +1062,23 @@ type
     function CanExpand(Node: TTreeNode): Boolean; override;
     function ShellTreeViewSort(Node1, Node2: TTreeNode): Integer;
   end;
+
+var
+  fileViewUpdatedHandlers: array of TFileViewUpdatedHandler;
+
+procedure addFileViewUpdatedHandler(const handler: TFileViewUpdatedHandler);
+begin
+  SetLength(fileViewUpdatedHandlers, Length(fileViewUpdatedHandlers) + 1);
+  fileViewUpdatedHandlers[High(fileViewUpdatedHandlers)]:= handler;
+end;
+
+procedure notifyFileViewUpdated(const AFileView: TFileView);
+var
+  handler: TFileViewUpdatedHandler;
+begin
+  for handler in fileViewUpdatedHandlers do
+    handler(AFileView);
+end;
 
 function HistoryIndexesToTag(aFileSourceIndex, aPathIndex: Integer): Longint;
 begin
@@ -4360,15 +4377,6 @@ var
 begin
   SetDragCursor(Shift);
 
-  {$IF DEFINED(DARWIN)}
-  // The keys go to the file panel while the Quick Look panel is shown
-  if (Key = VK_ESCAPE) and (Shift = []) and TDarwinPanelUtil.hideQuickLook then
-  begin
-    Key := 0;
-    Exit;
-  end;
-  {$ENDIF}
-
   if ActiveControl = nil then
     ActiveFrame.SetFocus;
 
@@ -5004,8 +5012,7 @@ begin
         ANoteBook.Hint := FileView.CurrentPath;
       end;
 
-      if Assigned(onFileViewUpdated) then
-        onFileViewUpdated(FileView);
+      notifyFileViewUpdated(FileView);
 
       if (fspDirectAccess in FileView.FileSource.GetProperties) then
       begin
@@ -5054,9 +5061,6 @@ begin
       UpdateFreeSpace(Page.Notebook.Side, False);
     end;
   UpdateFileView;
-  {$IF DEFINED(DARWIN)}
-  TDarwinPanelUtil.updateQuickLook;
-  {$ENDIF}
 
   // Sync terminal on tab change when in Panel→Terminal mode
   if gTermWindow and (gTermWindowMode >= twmPerPanel) and
@@ -5160,8 +5164,7 @@ begin
     actBriefView.Checked:= True
   else if AFileView is TThumbFileView then
     actThumbnailsView.Checked:= True;
-  if Assigned(onFileViewUpdated) then
-    onFileViewUpdated(AFileView);
+  notifyFileViewUpdated(AFileView);
 end;
 
 procedure TfrmMain.UpdateShellTreeView;
