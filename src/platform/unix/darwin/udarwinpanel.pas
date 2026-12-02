@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils,
-  Controls, Forms,
+  Controls, Forms, LCLType,
   CocoaAll, QuickLookUI, CocoaUtils, CocoaPrivate,
   uDarwinApplication, uDarwinFinderModel, uDarwinFinder;
 
@@ -16,6 +16,8 @@ type
   { TDarwinPanelUtil }
 
   TDarwinPanelUtil = class
+  private
+    class procedure onApplicationKeyDown( Sender: TObject; var Key: Word; Shift: TShiftState );
   public
     class procedure showQuickLook;
     class procedure updateQuickLook;
@@ -139,6 +141,9 @@ begin
   quickLookMate:= mate;
 end;
 
+var
+  quickLookKeyHandlerInstalled: Boolean = False;
+
 function isQuickLookVisible: Boolean;
 begin
   Result:= Assigned(quickLookMate) and
@@ -164,9 +169,23 @@ begin
   else
     setQuickLookFocusView( nil );
 
+  if not quickLookKeyHandlerInstalled then begin
+    Application.AddOnKeyDownBeforeHandler( onApplicationKeyDown );
+    quickLookKeyHandlerInstalled:= True;
+  end;
+
   panel:= QLPreviewPanel.sharedPreviewPanel;
   setQuickLookItems( panel, TCocoaCollectionUtil.urlArrayToNSArray(lclArray) );
   panel.makeKeyAndOrderFront( nil );
+end;
+
+// The keys go to the file panel while the Quick Look panel is shown,
+// so Escape has to close the Quick Look panel from there too.
+class procedure TDarwinPanelUtil.onApplicationKeyDown( Sender: TObject;
+  var Key: Word; Shift: TShiftState );
+begin
+  if (Key = VK_ESCAPE) and (Shift = []) and hideQuickLook then
+    Key:= VK_UNKNOWN;
 end;
 
 class function TDarwinPanelUtil.hideQuickLook: Boolean;

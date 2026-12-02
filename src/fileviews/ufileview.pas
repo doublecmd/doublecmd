@@ -218,6 +218,8 @@ type
     FOnBeforeChangePath : TOnBeforeChangePath;
     FOnAfterChangePath : TOnAfterChangePath;
     FOnChangeActiveFile: TOnChangeActiveFile;
+    class var FChangeActiveFileObservers: array of TOnChangeActiveFile;
+  private
     FOnActivate : TOnActivate;
     FOnFileListChanged : TOnFileListChanged;
     FLoadingFileListLongTimer: TTimer;
@@ -628,6 +630,11 @@ type
     property OnBeforeChangePath : TOnBeforeChangePath read FOnBeforeChangePath write FOnBeforeChangePath;
     property OnAfterChangePath : TOnAfterChangePath read FOnAfterChangePath write FOnAfterChangePath;
     property OnChangeActiveFile : TOnChangeActiveFile read FOnChangeActiveFile write FOnChangeActiveFile;
+    {en
+       Adds an observer of the active file changes in all the file views,
+       in addition to the OnChangeActiveFile handler of each file view.
+    }
+    class procedure AddChangeActiveFileObserver(const AObserver: TOnChangeActiveFile);
     property OnActivate : TOnActivate read FOnActivate write FOnActivate;
     {en
        Called when files on the file source in the currently displayed path
@@ -691,11 +698,7 @@ uses
   uDCUtils, uLog, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
   uFileViewNotebook, uSearchTemplate, uKeyboard, uFileFunctions,
   fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels,
-  DCClasses, LCLVersion
-  {$IFDEF DARWIN}
-  , uDarwinPanel
-  {$ENDIF}
-  ;
+  DCClasses, LCLVersion;
 
 const
   MinimumReloadInterval  = 1000; // 1 second
@@ -2550,13 +2553,19 @@ begin
 end;
 
 procedure TFileView.DoChangeActiveFile(const aFile: TFile);
+var
+  AObserver: TOnChangeActiveFile;
 begin
   if Assigned(OnChangeActiveFile) then
     OnChangeActiveFile(Self, aFile);
-  {$IFDEF DARWIN}
-  // Let an open Quick Look panel follow the cursor
-  TDarwinPanelUtil.updateQuickLook;
-  {$ENDIF}
+  for AObserver in FChangeActiveFileObservers do
+    AObserver(Self, aFile);
+end;
+
+class procedure TFileView.AddChangeActiveFileObserver(const AObserver: TOnChangeActiveFile);
+begin
+  SetLength(FChangeActiveFileObservers, Length(FChangeActiveFileObservers) + 1);
+  FChangeActiveFileObservers[High(FChangeActiveFileObservers)]:= AObserver;
 end;
 
 procedure TFileView.SetActiveFilename(aFilePath: String);

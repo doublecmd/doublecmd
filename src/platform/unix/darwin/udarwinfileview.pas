@@ -10,7 +10,7 @@ uses
   uiCloudDrive, uSearchResultFileSource, uFileSystemFileSource, uFileSource,
   uFile, uDisplayFile, uFileProperty,
   uFileView, uFileViewNotebook,
-  uDarwinFinderModel, uDarwinFinder, uDarwinImage, uDarwinFile,
+  uDarwinFinderModel, uDarwinFinder, uDarwinImage, uDarwinFile, uDarwinPanel,
   ulng, uGlobs,
   MacOSAll, CocoaAll;
 
@@ -25,6 +25,7 @@ type
   private
     class var _activeNoteBookFunc: TActvieNoteBookFunc;
     class var _activeFrameFunc: TActiveFrameFunc;
+    class procedure onChangeActiveFile( fileView: TFileView; const aFile: TFile );
   public
     class procedure init(
       const activeNoteBookFunc: TActvieNoteBookFunc;
@@ -53,6 +54,9 @@ var
   darwinFileViewDrawHandler: TDarwinFileViewDrawHandler;
 
 implementation
+
+uses
+  fMain;
 
 type
   
@@ -205,12 +209,27 @@ end;
 
 { TDarwinFileViewUtil }
 
+procedure onFileViewUpdated( const fileView: TFileView );
+begin
+  TDarwinPanelUtil.updateQuickLook;
+end;
+
 class procedure TDarwinFileViewUtil.init(
   const activeNoteBookFunc: TActvieNoteBookFunc;
   const activeFrameFunc: TActiveFrameFunc);
 begin
   _activeNoteBookFunc:= activeNoteBookFunc;
   _activeFrameFunc:= activeFrameFunc;
+
+  // let an open Quick Look panel follow the file cursor
+  // and the activated file panel
+  TFileView.AddChangeActiveFileObserver( @onChangeActiveFile );
+  fMain.addFileViewUpdatedHandler( @onFileViewUpdated );
+end;
+
+class procedure TDarwinFileViewUtil.onChangeActiveFile( fileView: TFileView; const aFile: TFile );
+begin
+  TDarwinPanelUtil.updateQuickLook;
 end;
 
 class procedure TDarwinFileViewUtil.addFinderSearchResult(

@@ -221,7 +221,7 @@ begin
   if NOT TDCCocoaModernFormUtils.isEnabled then
     Exit;
 
-  fMain.onFileViewUpdated:= @onFileViewUpdated;
+  fMain.addFileViewUpdatedHandler( @onFileViewUpdated );
   toolBarMenuHandler:= TToolBarMenuHandler.Create;
   TCocoaThemeServices.addObserver( toolBarMenuHandler );
   doInitConfig;
