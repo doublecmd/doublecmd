@@ -91,6 +91,20 @@ type
   { TFileView }
 
   TFileView = class(TCustomControl)
+  protected
+    FDisplayFileInNewThread: TDisplayFile;
+    FFolderModeInNewThread: Boolean;
+    FFileSourceInNewThread: IFileSource;
+    FPathInNewThread: String;
+    procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
+    procedure callChooseFileFromNewThread;
+    procedure callAddFileSourceFromNewThread;
+    procedure doAfterChangePathInMainThread;
+    procedure doBeforeMakeFileListInMainThread;
+    procedure doUpdateViewInMainThread;
+    procedure doUpdateTitleInMainThread;
+  public
+    function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
   private
     {en
        History of viewed paths and file sources.
@@ -626,6 +640,51 @@ uses
 const
   MinimumReloadInterval  = 1000; // 1 second
 
+procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
+begin
+  FDisplayFileInNewThread:= AFile;
+  FFolderModeInNewThread:= FolderMode;
+  TThread.ExecuteInThread(@self.callChooseFileFromNewThread);
+end;
+
+procedure TFileView.callChooseFileFromNewThread;
+begin
+  self.ChooseFile(FDisplayFileInNewThread, FFolderModeInNewThread);
+end;
+
+function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
+begin
+  FFileSourceInNewThread:= aFileSource;
+  FPathInNewThread:= aPath;
+  TThread.ExecuteInThread(@self.callAddFileSourceFromNewThread);
+  Result:= True;
+end;
+
+procedure TFileView.callAddFileSourceFromNewThread;
+begin
+  self.AddFileSource(FFileSourceInNewThread, FPathInNewThread);
+end;
+
+procedure TFileView.doAfterChangePathInMainThread;
+begin
+  TThread.Synchronize(nil, @self.AfterChangePath);
+end;
+
+procedure TFileView.doBeforeMakeFileListInMainThread;
+begin
+  TThread.Synchronize(nil, @self.BeforeMakeFileList);
+end;
+
+procedure TFileView.doUpdateViewInMainThread;
+begin
+  TThread.Synchronize(nil, @self.doUpdateView);
+end;
+
+procedure TFileView.doUpdateTitleInMainThread;
+begin
+  TThread.Synchronize(nil, @self.updateTitle);
+end;
+
 constructor TFileView.Create(AOwner: TWinControl; AFileSource: IFileSource; APath: String; AFlags: TFileViewFlags = []);
 begin
   DisableAutoSizing;
@@ -1024,7 +1083,7 @@ begin
           // Only if there are items in the panel.
           if not IsEmpty then
           begin
-            ChooseFile(GetActiveDisplayFile);
+            ChooseFileInNewThread(GetActiveDisplayFile);
             Key := 0;
           end;
         end
@@ -1642,7 +1701,7 @@ begin
     FFlatView:= False;
     EnableWatcher(False);
     FHistory.AddPath(NewPath); // Sets CurrentPath.
-    AfterChangePath;
+    doAfterChangePathInMainThread;
     EnableWatcher(True);
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
@@ -2248,12 +2307,12 @@ begin
   if gListFilesInThread and not (fspListOnMainThread in FileSource.GetProperties) then
   begin
     ClearRecentlyUpdatedFiles;
-    BeforeMakeFileList;
+    doBeforeMakeFileListInMainThread;
     AThread.QueueFunction(@Worker.StartParam);
   end
   else
   begin
-    BeforeMakeFileList;
+    doBeforeMakeFileListInMainThread;
     Worker.Start;
   end;
 end;
@@ -2348,9 +2407,9 @@ begin
           uFileSourceUtil.ChooseFile(Self, FileSource, FSFile);
         except
           on e: EInvalidCommandLine do
-            MessageDlg(rsMsgInvalidCommandLine, rsMsgInvalidCommandLine + ': ' + e.Message, mtError, [mbOK], 0);
+            msgError(nil, rsMsgInvalidCommandLine + ': ' + e.Message);
           on e: Exception do
-            MessageDlg('Error', e.Message, mtError, [mbOK], 0);
+            msgError(nil, rsSimpleWordError + ': ' + e.Message);
         end;
     finally
       FSFile.Free;
@@ -2969,7 +3028,7 @@ begin
   bLoadingFilelist := GetCurrentWorkType = fvwtCreate;
   StopWorkers;
 
-  DoUpdateView;
+  doUpdateViewInMainThread;
 
   if bLoadingFilelist then
     MakeFileSourceFileList
@@ -2981,7 +3040,7 @@ begin
   end;
 
   EnableWatcher(IsFileSystemWatcher);
-  UpdateTitle;
+  doUpdateTitleInMainThread;
 end;
 
 procedure TFileView.ApplySettings;
@@ -3019,7 +3078,7 @@ begin
       AForm:= GetParentForm(Self);
       if Assigned(AForm) and AForm.Visible then
       begin
-        msgError(Format(rsMsgChDirFailed, [NewPath]));
+        msgError(nil, Format(rsMsgChDirFailed, [NewPath]));
       end;
       DCDebug(rsMsgChDirFailed, [NewPath]);
       Exit(False);
@@ -3121,11 +3180,11 @@ begin
 
     FHistory.Add(aFileSource, aPath);
 
-    AfterChangePath;
+    doAfterChangePathInMainThread;
 
     if Assigned(FileSource) and IsNewFileSource then
     begin
-      UpdatePath(True);
+      doUpdateViewInMainThread;
       FileSource.AddEventListener(@FileSourceEventListener);
     end;
 
@@ -3159,7 +3218,7 @@ begin
         EnableWatcher(False);
 
         FHistory.Clear;
-        AfterChangePath;
+        doAfterChangePathInMainThread;
       end
     else
       begin
@@ -3179,7 +3238,7 @@ begin
 
           FHistory.DeleteFromCurrentFileSource;
 
-          AfterChangePath;
+          doAfterChangePathInMainThread;
 
           if Assigned(FileSource) and IsNewFileSource then
           begin
@@ -3207,7 +3266,7 @@ begin
     EnableWatcher(False);
     FHistory.Clear;
 
-    if not (csDestroying in ComponentState) then AfterChangePath;
+    if not (csDestroying in ComponentState) then doAfterChangePathInMainThread;
 
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
@@ -3222,7 +3281,7 @@ begin
   FHistory.Assign(otherFileView.FHistory);
   UpdatePath(True);
   FileSource.AddEventListener(@FileSourceEventListener);
-  AfterChangePath;
+  doAfterChangePathInMainThread;
   EnableWatcher(True);
 end;
 
@@ -3641,7 +3700,7 @@ begin
       FileSource.AddEventListener(@FileSourceEventListener);
     end;
 
-    AfterChangePath;
+    doAfterChangePathInMainThread;
     EnableWatcher(True);
 
     if FilenameFromHistory <> '' then

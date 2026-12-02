@@ -767,7 +767,7 @@ begin
     Sleep(100);
     Application.ProcessMessages;
 {$ENDIF}
-    ChooseFile(FFiles[FileIndex]);
+    ChooseFileInNewThread(FFiles[FileIndex]);
   end
   else if gDblClickToParent and AtFileList then
   begin

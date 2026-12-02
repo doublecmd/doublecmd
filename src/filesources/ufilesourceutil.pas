@@ -291,13 +291,13 @@ begin
     begin
       // If path is URI
       if RemotePath <> aPath then
-        aFileView.AddFileSource(FileSource, RemotePath)
+        aFileView.AddFileSourceInNewThread(FileSource, RemotePath)
       // If found FileSource is same as current then simply change path
       else if aFileView.FileSource.Equals(FileSource) then
         aFileView.CurrentPath := aPath
       // Else create new FileSource with given path
       else
-        aFileView.AddFileSource(FileSource, aPath);
+        aFileView.AddFileSourceInNewThread(FileSource, aPath);
     end
   // If current FileSource has address
   else if bLocal and (Length(aFileView.CurrentAddress) > 0) then
