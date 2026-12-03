@@ -43,7 +43,9 @@ type
     FFileName: String;
     FTempFileSource: IFileSource;
     FLastFocusedControl: TWinControl;
+    FShownFile: TFile;
   private
+    function IsShownFile(const aFile: TFile): Boolean;
     procedure LoadFile(const aFileName: String);
     procedure OnChangeFileView(Sender: TObject);
     procedure CreateViewer(aFileView: TFileView);
@@ -69,7 +71,7 @@ var
 implementation
 
 uses
-  LCLProc, Forms, DCOSUtils, DCStrUtils, fMain, uTempFileSystemFileSource, uLng,
+  LCLProc, Forms, DCOSUtils, DCStrUtils, fMain, uTempFileSystemFileSource, uLng, uFileProperty,
   uFileSourceProperty, uFileSourceOperation, uFileSourceOperationTypes,
   uGlobs, uShellExecute;
 
@@ -126,6 +128,7 @@ begin
   FViewer.ExitQuickView;
   FFileViewPage.FileView.Visible:= True;
   FreeAndNil(FViewer);
+  FreeAndNil(FShownFile);
   FFileSource:= nil;
   FFileView.SetFocus;
   inherited Destroy;
@@ -172,11 +175,28 @@ begin
   FFileView.OnChangeActiveFile:= @FileViewChangeActiveFile;
 end;
 
+// The file view reports the active file again after each refresh of its file
+// list, and the list is refreshed for any change in the folder (on a network
+// share even reading a file's attributes is one, so showing the file caused the
+// next refresh). Show the file again only when it is another file or changed.
+function TQuickViewPanel.IsShownFile(const aFile: TFile): Boolean;
+begin
+  Result:= Assigned(FShownFile) and Assigned(aFile) and
+           mbCompareFileNames(FShownFile.FullPath, aFile.FullPath);
+  if Result and (fpSize in aFile.SupportedProperties) and (fpSize in FShownFile.SupportedProperties) then
+    Result:= (FShownFile.Size = aFile.Size);
+  if Result and (fpModificationTime in aFile.SupportedProperties) and (fpModificationTime in FShownFile.SupportedProperties) then
+    Result:= (FShownFile.ModificationTime = aFile.ModificationTime);
+end;
+
 procedure TQuickViewPanel.FileViewChangeActiveFile(Sender: TFileView; const aFile: TFile);
 var
   fullPath: String;
   showMsg: String;
 begin
+  if (fspDirectAccess in Sender.FileSource.Properties) and IsShownFile(aFile) then
+    Exit;
+
   fullPath:= EmptyStr;
   showMsg:= EmptyStr;
   FLastFocusedControl:= TCustomForm(Self.GetTopParent).ActiveControl;
@@ -201,8 +221,10 @@ begin
     end;
   end;
 
+  FreeAndNil(FShownFile);
   if not fullPath.IsEmpty() then
   begin
+    FShownFile:= aFile.Clone;
     PrepareView(aFile, fullPath);
     LoadFile( fullPath );
   end else begin
