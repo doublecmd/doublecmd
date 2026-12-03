@@ -2408,11 +2408,16 @@ begin
   FHashedNames.Clear;
   if Assigned(FAllDisplayFiles) then
   begin
-    for i := 0 to FAllDisplayFiles.Count - 1 do
-    begin
-      AFile := FAllDisplayFiles[i].FSFile;
-      FHashedFiles.Add(FAllDisplayFiles[i], nil);
-      FHashedNames.Add( calcFileHashKey(AFile.Name,AFile.Path) , FAllDisplayFiles[i] );
+    FHashedNames.BeginUpdate;
+    try
+      for i := 0 to FAllDisplayFiles.Count - 1 do
+      begin
+        AFile := FAllDisplayFiles[i].FSFile;
+        FHashedFiles.Add(FAllDisplayFiles[i], nil);
+        FHashedNames.Add( calcFileHashKey(AFile.Name,AFile.Path) , FAllDisplayFiles[i] );
+      end;
+    finally
+      FHashedNames.EndUpdate;
     end;
   end;
 end;
