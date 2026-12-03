@@ -29,7 +29,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, uDragDropEx
-  {$IFDEF LCLCOCOA}, CocoaAll{$ENDIF};
+  {$IFDEF LCLCOCOA}, CocoaAll, uDarwinFilePromise{$ENDIF};
 
 type
   TDragDropSourceCocoa = class(TDragDropSource)
@@ -63,9 +63,14 @@ type
   private
     FView: NSObject;          // the NSView registered as the destination
     FEntered: Boolean;
+    { Drops of file promises whose files have not all arrived yet. }
+    FPendingPromises: TFPList;
     function ProposedEffect(sender: NSDraggingInfoProtocol): TDropEffect;
     function ScreenPoint(sender: NSDraggingInfoProtocol): TPoint;
     function FileNames(sender: NSDraggingInfoProtocol): TStringList;
+    function IsPromiseOnlyDrag(sender: NSDraggingInfoProtocol): Boolean;
+    function DropPromises(sender: NSDraggingInfoProtocol): Boolean;
+    procedure PromisesArrived(Sender: TFilePromiseDrop; Received, Failed: TStringList);
   public
     destructor Destroy; override;
 
@@ -87,7 +92,7 @@ implementation
 
 uses
   {$IFNDEF LCLCOCOA}CocoaAll,{$ENDIF} uDarwinUtil, uDebug, uKeyboard, uGlobs
-  {$IFDEF LCLCOCOA}, CocoaPrivate, CocoaUtils{$ENDIF};
+  {$IFDEF LCLCOCOA}, CocoaPrivate, CocoaUtils, uOSUtils, DCOSUtils, uFileProcs, uShowMsg{$ENDIF};
 
 const
   // Size of the drag image drawn for a dragged file.
@@ -308,6 +313,9 @@ begin
   Types := NSMutableArray.arrayWithCapacity(2);
   Types.addObject(NSSTR('public.file-url'));
   Types.addObject(NSFilenamesPboardType);
+  // Sources that do not have the file on disk yet (Safari images, some mail
+  // clients) offer only a file promise.
+  Types.addObjectsFromArray(NSFilePromiseReceiver.readableDraggedTypes);
   AView.registerForDraggedTypes(Types);
 
   FView := AView;
@@ -317,7 +325,17 @@ begin
 end;
 
 procedure TDragDropTargetCocoa.UnregisterEvents;
+var
+  I: Integer;
 begin
+  // Files still on their way must not be dropped onto a panel that is gone.
+  if Assigned(FPendingPromises) then
+  begin
+    for I := 0 to FPendingPromises.Count - 1 do
+      TFilePromiseDrop(FPendingPromises[I]).Detach;
+    FreeAndNil(FPendingPromises);
+  end;
+
   if Assigned(FView) then
   begin
     NSView(FView).unregisterDraggedTypes;
@@ -342,6 +360,9 @@ function TDragDropTargetCocoa.ProposedEffect(sender: NSDraggingInfoProtocol): TD
 var
   Mask: NSDragOperation;
 begin
+  // A promised file has no original that could be moved or linked to.
+  if IsPromiseOnlyDrag(sender) then Exit(DropCopyEffect);
+
   // The same expression the rest of the program uses to turn the held
   // modifiers into a drop effect, so that what happens to a dropped file does
   // not depend on which widgetset delivered it.
@@ -381,10 +402,14 @@ begin
   Result := TStringList.Create;
   Pb := sender.draggingPasteboard;
 
-  // Modern file URLs first, the legacy property list as a fallback.
+  // Modern file URLs first, the legacy property list as a fallback. Only file
+  // URLs: a web address dragged along (Safari puts one with an image) is not
+  // a local path.
   AClass := NSURL.classClass;
   Classes := NSArray.arrayWithObjects_count(@AClass, 1);
-  Objects := Pb.readObjectsForClasses_options(Classes, nil);
+  Objects := Pb.readObjectsForClasses_options(Classes,
+    NSDictionary.dictionaryWithObject_forKey(NSNumber.numberWithBool(True),
+                                             NSPasteboardURLReadingFileURLsOnlyKey));
   if Assigned(Objects) and (Objects.count > 0) then
   begin
     for I := 0 to Objects.count - 1 do
@@ -446,11 +471,65 @@ begin
   Effect := ProposedEffect(sender);
   Names := FileNames(sender);
   try
-    if (Names.Count > 0) and Assigned(GetDropEvent) then
+    if Names.Count = 0 then
+      Result := DropPromises(sender)
+    else if Assigned(GetDropEvent) then
       Result := GetDropEvent()(Names, Effect, ScreenPoint(sender));
   finally
     Names.Free;
   end;
+end;
+
+function TDragDropTargetCocoa.IsPromiseOnlyDrag(sender: NSDraggingInfoProtocol): Boolean;
+var
+  Pb: NSPasteboard;
+  FileTypes: NSMutableArray;
+begin
+  // Decided from the declared types alone: this runs on every mouse move.
+  Pb := sender.draggingPasteboard;
+  FileTypes := NSMutableArray.arrayWithCapacity(2);
+  FileTypes.addObject(NSSTR('public.file-url'));
+  FileTypes.addObject(NSFilenamesPboardType);
+  Result := (Pb.availableTypeFromArray(FileTypes) = nil) and
+            (Pb.availableTypeFromArray(NSFilePromiseReceiver.readableDraggedTypes) <> nil);
+end;
+
+function TDragDropTargetCocoa.DropPromises(sender: NSDraggingInfoProtocol): Boolean;
+var
+  Promises: NSArray;
+  StagingDir: String;
+  Drop: TFilePromiseDrop;
+begin
+  Result := False;
+  Promises := PasteboardFilePromises(sender.draggingPasteboard);
+  if Promises = nil then Exit;
+
+  // The files are received into a directory of their own under the temporary
+  // folder that is deleted when the program exits, and from there take the
+  // same way as any other dropped file.
+  StagingDir := GetTempName(GetTempFolderDeletableAtTheEnd, EmptyStr);
+  if not mbForceDirectory(StagingDir) then
+  begin
+    msgError(mbSysErrorMessage(GetLastOSError));
+    Exit;
+  end;
+
+  Drop := TFilePromiseDrop.Create(@PromisesArrived, ScreenPoint(sender));
+  if FPendingPromises = nil then
+    FPendingPromises := TFPList.Create;
+  FPendingPromises.Add(Drop);
+  Drop.Start(Promises, StagingDir);
+  Result := True;
+end;
+
+procedure TDragDropTargetCocoa.PromisesArrived(Sender: TFilePromiseDrop;
+  Received, Failed: TStringList);
+begin
+  FPendingPromises.Remove(Sender);
+  if Failed.Count > 0 then
+    msgError(Trim(Failed.Text));
+  if (Received.Count > 0) and Assigned(GetDropEvent) then
+    GetDropEvent()(Received, DropCopyEffect, Sender.DropPoint);
 end;
 {$ENDIF}
 
