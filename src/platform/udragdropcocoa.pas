@@ -524,12 +524,25 @@ end;
 
 procedure TDragDropTargetCocoa.PromisesArrived(Sender: TFilePromiseDrop;
   Received, Failed: TStringList);
+var
+  RunningDragSource: TWinControl;
 begin
   FPendingPromises.Remove(Sender);
   if Failed.Count > 0 then
     msgError(Trim(Failed.Text));
   if (Received.Count > 0) and Assigned(GetDropEvent) then
-    GetDropEvent()(Received, DropCopyEffect, Sender.DropPoint);
+  begin
+    // The files may arrive while a drag started in this program is running.
+    // That drag's source panel must not be taken for the source of these
+    // files, or its selection would be dropped instead of them.
+    RunningDragSource := uDragDropEx.ExternalDragSourceControl;
+    uDragDropEx.ExternalDragSourceControl := nil;
+    try
+      GetDropEvent()(Received, DropCopyEffect, Sender.DropPoint);
+    finally
+      uDragDropEx.ExternalDragSourceControl := RunningDragSource;
+    end;
+  end;
 end;
 {$ENDIF}
 
