@@ -84,6 +84,10 @@ type
   { TFileViewWithMainCtrl }
 
   TFileViewWithMainCtrl = class(TOrderedFileView)
+  protected
+    procedure onFullyAsyncLoadStarting; override;
+    procedure onFullyAsyncLoadFinished; override;
+
   private
 {$IFDEF LCLGTK2}
     FLastDoubleClickTime : TDateTime;
@@ -731,7 +735,8 @@ begin
   DoMainControlFileWork();
 
   NewTabIndex := TFileViewPage(NotebookPage).Notebook.ActivePageIndex;
-  if NewTabIndex<> OldTabIndex then TControl(Sender).Perform(LM_LBUTTONUP,0,0);
+  if NewTabIndex<> OldTabIndex then
+    TControl(Sender).Perform(LM_LBUTTONUP,0,0);
 end;
 {$ELSE}
 begin
@@ -1369,6 +1374,18 @@ begin
   FWindowProc(TheMessage);
 end;
 
+procedure TFileViewWithMainCtrl.onFullyAsyncLoadStarting;
+begin
+  MainControl.Cursor:= crHourGlass;
+  inherited onFullyAsyncLoadStarting;
+end;
+
+procedure TFileViewWithMainCtrl.onFullyAsyncLoadFinished;
+begin
+  inherited onFullyAsyncLoadFinished;
+  MainControl.Cursor:= crDefault;
+end;
+
 function TFileViewWithMainCtrl.OnExDragBegin: Boolean;
 begin
   Result := True;
@@ -1858,7 +1875,6 @@ end;
 procedure TFileViewWithMainCtrl.WorkerFinished(const Worker: TFileViewWorker);
 begin
   inherited WorkerFinished(Worker);
-  MainControl.Cursor := crDefault;
   // Update status line only
   if not (csDestroying in ComponentState) then UpdateInfoPanel;
 end;
@@ -2038,7 +2054,6 @@ end;
 procedure TFileViewWithMainCtrl.WorkerStarting(const Worker: TFileViewWorker);
 begin
   inherited WorkerStarting(Worker);
-  MainControl.Cursor := crHourGlass;
   UpdateInfoPanel; // Update status line only
 end;
 

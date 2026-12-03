@@ -75,7 +75,6 @@ type
     function GetFileViewGridClass: TFileViewGridClass; virtual; abstract;
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
-    procedure BeforeMakeFileList; override;
     procedure ClearAfterDragDrop; override;
     procedure AfterChangePath; override;
     procedure DisplayFileListChanged; override;
@@ -603,11 +602,6 @@ begin
                            ,fpMacOSSpecific   // macOS
                            {$ENDIF}
                           ];
-end;
-
-procedure TFileViewWithGrid.BeforeMakeFileList;
-begin
-  inherited BeforeMakeFileList;
 end;
 
 procedure TFileViewWithGrid.FileSourceFileListLoaded;

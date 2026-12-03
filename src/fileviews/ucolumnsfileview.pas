@@ -102,6 +102,8 @@ type
   { TColumnsFileView }
 
   TColumnsFileView = class(TFileViewWithMainCtrl)
+  protected
+    procedure onFullyAsyncLoadStarting; override;
 
   private
     FColumnsFunctions: String;
@@ -159,7 +161,6 @@ type
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
 
-    procedure BeforeMakeFileList; override;
     procedure ClearAfterDragDrop; override;
     procedure DisplayFileListChanged; override;
     procedure DoColumnResized(Sender: TObject; ColumnIndex: Integer; ColumnNewSize: Integer);
@@ -1005,16 +1006,6 @@ begin
   end;
 end;
 
-procedure TColumnsFileView.BeforeMakeFileList;
-begin
-  inherited;
-  if gListFilesInThread then
-  begin
-    // Display info that file list is being loaded.
-    UpdateInfoPanel;
-  end;
-end;
-
 procedure TColumnsFileView.ClearAfterDragDrop;
 begin
   inherited ClearAfterDragDrop;
@@ -1141,6 +1132,16 @@ begin
   Result := dgPanel.GetVisibleRows;
   Dec(Result.First, dgPanel.FixedRows);
   Dec(Result.Last, dgPanel.FixedRows);
+end;
+
+procedure TColumnsFileView.onFullyAsyncLoadStarting;
+begin
+  inherited onFullyAsyncLoadStarting;
+  if gListFilesInThread then
+  begin
+    // Display info that file list is being loaded.
+    UpdateInfoPanel;
+  end;
 end;
 
 function TColumnsFileView.GetColumnsClass: TPanelColumnsClass;

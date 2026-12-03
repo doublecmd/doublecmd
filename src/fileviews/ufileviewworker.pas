@@ -367,11 +367,11 @@ begin
 
       if not Aborted then
         Execute; // virtual call
-
-      if Assigned(FOnFinished) then
-        TThread.Synchronize(Thread, @DoFinished);
     end;
   finally
+    if Assigned(FOnFinished) then
+      TThread.Synchronize(Thread, @DoFinished);
+
     FWorking := False;
     FCanBeDestroyed := True;
   end;

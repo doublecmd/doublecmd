@@ -62,6 +62,14 @@ type
   // in the panel (external, internal and via menu).
   TDragDropOperation = (ddoCopy, ddoMove, ddoSymLink, ddoHardLink);
 
+  // fully non-blocking loading
+  TFileViewFullyAsyncLoadState = (
+    alsNone,         // no async / both threads are finished
+    alsRunning,      // async loading thread / workder thread are running
+    alsLoadedOne     // async loading thread or worker thread is finished
+  );
+
+
   TFileViewWorkers = specialize TFPGObjectList<TFileViewWorker>;
 
   TFileViewFlag = (fvfDelayLoadingFiles, fvfDontLoadFiles, fvfDontWatch);
@@ -92,6 +100,16 @@ type
 
   TFileView = class(TCustomControl)
   protected
+    FFullyAsyncLoadState: TFileViewFullyAsyncLoadState;
+    FFullyAsyncLoadLock: TCriticalSection;
+    procedure startFullyAsyncLoad;
+    procedure updateFullyAsyncLoadState;
+    procedure onFullyAsyncLoadStarting; virtual;
+    procedure onFullyAsyncLoadFinished; virtual;
+    procedure onLoadThreadStarting; virtual;
+    procedure onLoadThreadFinished; virtual;
+
+  protected
     FDisplayFileInNewThread: TDisplayFile;
     FFolderModeInNewThread: Boolean;
     FFileSourceInNewThread: IFileSource;
@@ -100,7 +118,6 @@ type
     procedure callChooseFileFromNewThread;
     procedure callAddFileSourceFromNewThread;
     procedure doAfterChangePathInMainThread;
-    procedure doBeforeMakeFileListInMainThread;
     procedure doUpdateViewInMainThread;
     procedure doUpdateTitleInMainThread;
   public
@@ -301,11 +318,6 @@ type
     }
     procedure SetActiveFile(const {%H-}aFile: TFile); virtual; overload;
 
-    {en
-       Executed before file list has been retrieved.
-       Runs from GUI thread.
-    }
-    procedure BeforeMakeFileList; virtual;
     function BeginDragExternal(DragFile: TDisplayFile; DragDropSource: uDragDropEx.TDragDropSource;
                                MouseButton: TMouseButton; ScreenStartPoint: TPoint): Boolean;
     procedure ChooseFile(const AFile: TDisplayFile; FolderMode: Boolean = False); virtual;
@@ -640,39 +652,90 @@ uses
 const
   MinimumReloadInterval  = 1000; // 1 second
 
+procedure TFileView.startFullyAsyncLoad;
+begin
+  FFullyAsyncLoadLock.Acquire;
+  try
+    FFullyAsyncLoadState:= alsRunning;
+    self.onFullyAsyncLoadStarting;
+  finally
+    FFullyAsyncLoadLock.Release;
+  end;
+end;
+
+procedure TFileView.onFullyAsyncLoadStarting;
+begin
+  FLoadingFileListLongTimer.Enabled := True;
+end;
+
+procedure TFileView.onFullyAsyncLoadFinished;
+begin
+  SetLoadingFileListLongTime(False);
+end;
+
+procedure TFileView.onLoadThreadStarting;
+begin
+end;
+
+procedure TFileView.onLoadThreadFinished;
+begin
+  self.updateFullyAsyncLoadState;
+end;
+
+procedure TFileView.updateFullyAsyncLoadState;
+begin
+  FFullyAsyncLoadLock.Acquire;
+  try
+    case FFullyAsyncLoadState of
+      alsRunning:
+        FFullyAsyncLoadState:= alsLoadedOne;
+      alsLoadedOne: begin
+        FFullyAsyncLoadState:= alsNone;
+        self.onFullyAsyncLoadFinished;
+      end;
+    end;
+  finally
+    FFullyAsyncLoadLock.Release;
+  end;
+end;
+
 procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
 begin
-  FDisplayFileInNewThread:= AFile;
+  FDisplayFileInNewThread:= AFile.Clone(True);
   FFolderModeInNewThread:= FolderMode;
+  self.startFullyAsyncLoad;
   TThread.ExecuteInThread(@self.callChooseFileFromNewThread);
+  // FDisplayFileInNewThread Freed in callChooseFileFromNewThread()
 end;
 
 procedure TFileView.callChooseFileFromNewThread;
 begin
   self.ChooseFile(FDisplayFileInNewThread, FFolderModeInNewThread);
+  self.onLoadThreadFinished;
+  FreeAndNil(FDisplayFileInNewThread);
 end;
 
 function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
 begin
+  self.startFullyAsyncLoad;
   FFileSourceInNewThread:= aFileSource;
   FPathInNewThread:= aPath;
   TThread.ExecuteInThread(@self.callAddFileSourceFromNewThread);
   Result:= True;
+  // FFileSourceInNewThread / FPathInNewThread set to nil in callAddFileSourceFromNewThread
 end;
 
 procedure TFileView.callAddFileSourceFromNewThread;
 begin
   self.AddFileSource(FFileSourceInNewThread, FPathInNewThread);
+  self.onLoadThreadFinished;
+  FFileSourceInNewThread:= nil;
+  FPathInNewThread:= EmptyStr;
 end;
 
 procedure TFileView.doAfterChangePathInMainThread;
 begin
   TThread.Synchronize(nil, @self.AfterChangePath);
-end;
-
-procedure TFileView.doBeforeMakeFileListInMainThread;
-begin
-  TThread.Synchronize(nil, @self.BeforeMakeFileList);
 end;
 
 procedure TFileView.doUpdateViewInMainThread;
@@ -744,6 +807,7 @@ end;
 
 procedure TFileView.CreateDefault(AOwner: TWinControl);
 begin
+  FFullyAsyncLoadLock:= syncobjs.TCriticalSection.Create;
   FMethods := TFormCommands.Create(Self);
   FHistory := TFileViewHistory.Create;
   FSavedSelection:= TStringListEx.Create;
@@ -818,6 +882,7 @@ begin
   FreeAndNil(FRecentlyUpdatedFiles);
   FreeAndNil(FPendingFilesChanges);
   FreeAndNil(FPendingFilesLockObject);
+  FreeAndNil(FFullyAsyncLoadLock);
 end;
 
 function TFileView.Clone(NewParent: TWinControl): TFileView;
@@ -1739,7 +1804,7 @@ begin
   if FLoadingFileListLongTime <> AValue then
   begin
     FLoadingFileListLongTime := AValue;
-    DoLoadingFileListLongTime;
+    TThread.Synchronize(nil, @self.DoLoadingFileListLongTime);
   end;
 end;
 
@@ -2307,12 +2372,10 @@ begin
   if gListFilesInThread and not (fspListOnMainThread in FileSource.GetProperties) then
   begin
     ClearRecentlyUpdatedFiles;
-    doBeforeMakeFileListInMainThread;
     AThread.QueueFunction(@Worker.StartParam);
   end
   else
   begin
-    doBeforeMakeFileListInMainThread;
     Worker.Start;
   end;
 end;
@@ -2344,11 +2407,6 @@ begin
   end
   else
     Result := fvaprNotExisting;
-end;
-
-procedure TFileView.BeforeMakeFileList;
-begin
-  FLoadingFileListLongTimer.Enabled := True;
 end;
 
 function TFileView.BeginDragExternal(DragFile: TDisplayFile; DragDropSource: uDragDropEx.TDragDropSource; MouseButton: TMouseButton; ScreenStartPoint: TPoint): Boolean;
@@ -2687,7 +2745,6 @@ begin
       Inc(i);
     end;
   end;
-  SetLoadingFileListLongTime(False);
 end;
 
 procedure TFileView.LoadConfiguration(AConfig: TXmlConfig; ANode: TXmlNode);
@@ -3704,7 +3761,7 @@ begin
     EnableWatcher(True);
 
     if FilenameFromHistory <> '' then
-      SetActiveFile(FilenameFromHistory)
+      SetActiveFile(FilenameFromHistory);
 
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
@@ -3833,8 +3890,6 @@ begin
       FReloadTimer.Interval := Interval;
       FReloadTimer.Enabled  := True;
     end;
-
-    SetLoadingFileListLongTime(False);
   end;
 
   if (Worker is TCalculateSpaceWorker) and (Worker.Aborted = False) then
@@ -3845,6 +3900,8 @@ begin
       ReDisplayFileList;
     end;
   end;
+
+  self.updateFullyAsyncLoadState;
 end;
 
 { TDropParams }
