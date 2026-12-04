@@ -113,7 +113,7 @@ type
     FFileViewWorkers: TFileViewWorkers;
     FFlags: TFileViewFlags;
     FPathAvailable: Boolean;     //<en Cached availability of the current path (used by the tab marker)
-    FHashedFiles: TBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
+    FHashedFiles: TCustomBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
     FHashedNames: TStringHashListUtf8;
     FPendingFilesLockObject: TCriticalSection;
     FPendingFilesChanges: TFPList;
@@ -621,7 +621,7 @@ uses
   uDCUtils, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
   uFileViewNotebook, uSearchTemplate, uKeyboard, uFileFunctions,
   fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels,
-  LCLVersion;
+  DCClasses, LCLVersion;
 
 const
   MinimumReloadInterval  = 1000; // 1 second
@@ -2403,8 +2403,10 @@ var
 begin
   // Cannot use FHashedFiles.Clear because it also destroys the buckets.
   FHashedFiles.Free;
-  // TBucketList seems to do fairly well without needing a proper hash table.
-  FHashedFiles := TBucketList.Create(bl256);
+  if Assigned(FAllDisplayFiles) then
+    FHashedFiles := THashedBucketList.Create(FAllDisplayFiles.Count)
+  else
+    FHashedFiles := THashedBucketList.Create(0);
   FHashedNames.Clear;
   if Assigned(FAllDisplayFiles) then
   begin
