@@ -610,6 +610,7 @@ var
 begin
   inherited;
 
+  FHoldActiveFileChange := True;
   ADone:= ResetPosition;
 
   dgPanel.CalculateColRowCount;
