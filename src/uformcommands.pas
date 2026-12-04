@@ -494,12 +494,12 @@ end;
 class procedure TFormCommands.GetMethodsList(Instance: TObject; MethodsList: TStringHashList; ActionList: TActionList);
 type
   pmethodnamerec = ^tmethodnamerec;
-  tmethodnamerec = {$ifndef FPC_REQUIRES_PROPER_ALIGNMENT}packed{$endif} record
+  tmethodnamerec = {$ifndef CPULOONGARCH64}packed{$endif} record
     name : pshortstring;
     addr : pointer;
   end;
 
-  tmethodnametable = {$ifndef FPC_REQUIRES_PROPER_ALIGNMENT}packed{$endif} record
+  tmethodnametable = {$ifndef CPULOONGARCH64}packed{$endif} record
     count : dword;
     entries : tmethodnamerec; // first entry
     // subsequent tmethodnamerec records follow
