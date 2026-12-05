@@ -1025,6 +1025,7 @@ begin
   inherited;
 
   FUpdatingActiveFile := True;
+  FHoldActiveFileChange := True;
   dgPanel.Row := 0;
   FUpdatingActiveFile := False;
 end;
