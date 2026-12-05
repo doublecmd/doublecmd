@@ -117,6 +117,11 @@ type
     FHashedNames: TStringHashListUtf8;
     FPendingFilesLockObject: TCriticalSection;
     FPendingFilesChanges: TFPList;
+    {en
+       Whether applying FPendingFilesChanges is already queued on the main
+       thread. Guarded by FPendingFilesLockObject.
+    }
+    FPendingFilesApplyQueued: Boolean;
     FReloadNeeded: Boolean;     //<en If file list should be reloaded
     FWorkersThread: TFunctionThread;
     FReloadTimer: TTimer;
@@ -204,7 +209,7 @@ type
     procedure UpdateFile(const FileName, APath: String; NewFilesPosition: TNewFilesPosition; UpdatedFilesPosition: TUpdatedFilesPosition);
     procedure UpdatedFilesTimerEvent(Sender: TObject);
     procedure UpdatePath({%H-}UpdateAddressToo: Boolean);
-    procedure UpdatePendingOnIdle(Sender: TObject; var Done: Boolean);
+    procedure ApplyPendingFilesChangesAsync({%H-}Data: PtrInt);
     procedure UpdateTitle;
     procedure VisualizeFileUpdate(AFile: TDisplayFile);
     {en
@@ -697,7 +702,6 @@ begin
   FHashedNames := TStringHashListUtf8.Create(True);
   FPendingFilesLockObject := syncobjs.TCriticalSection.Create;
   FPendingFilesChanges := TFPList.Create;
-  Application.AddOnIdleHandler(@UpdatePendingOnIdle);
   FFileViewWorkers := TFileViewWorkers.Create(False);
   FReloadTimer := TTimer.Create(Self);
   FReloadTimer.Enabled := False;
@@ -867,6 +871,7 @@ procedure TFileView.AddEventToPendingFilesChanges(const EventData: TFSWatcherEve
   end;
 var
   pEvent: PFSWatcherEventData;
+  QueueApply: Boolean = False;
 begin
   FPendingFilesLockObject.Acquire;
   try
@@ -901,10 +906,19 @@ begin
     if pEvent^.EventType = fswNeedReload then
       ClearPendingFilesChanges;
     FPendingFilesChanges.Add(pEvent);
+
+    QueueApply := not FPendingFilesApplyQueued;
+    FPendingFilesApplyQueued := True;
   finally
     FPendingFilesLockObject.Release;
   end;
-  WakeMainThread(self);
+
+  // Not left to OnIdle: under Cocoa, waking the main thread runs the queued
+  // asynchronous calls, but the OnIdle handlers only run after the next event,
+  // so changes made while the program was in the background stayed unapplied
+  // until the mouse moved over its window.
+  if QueueApply then
+    Application.QueueAsyncCall(@ApplyPendingFilesChangesAsync, 0);
 end;
 
 procedure TFileView.ApplyPendingFilesChanges(NewFilesPosition: TNewFilesPosition;
@@ -1077,7 +1091,7 @@ procedure TFileView.Clear;
 var
   i: Integer;
 begin
-  Application.RemoveOnIdleHandler(@UpdatePendingOnIdle);
+  Application.RemoveAsyncCalls(Self);
   StopWorkers;
 
   for i := 0 to FHistory.Count - 1 do
@@ -1414,8 +1428,16 @@ begin
   UpdateView;
 end;
 
-procedure TFileView.UpdatePendingOnIdle(Sender: TObject; var Done: Boolean);
+procedure TFileView.ApplyPendingFilesChangesAsync(Data: PtrInt);
 begin
+  // Cleared before applying: a change that arrives while applying queues
+  // another call.
+  FPendingFilesLockObject.Acquire;
+  try
+    FPendingFilesApplyQueued := False;
+  finally
+    FPendingFilesLockObject.Release;
+  end;
   ApplyPendingFilesChanges(gNewFilesPosition, gUpdatedFilesPosition);
 end;
 
