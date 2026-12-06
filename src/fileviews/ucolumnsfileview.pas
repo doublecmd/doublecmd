@@ -383,7 +383,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not IsLoadingFileList then
+  if not self.isFullyAsyncLoading then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomIn()) then
@@ -410,7 +410,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not IsLoadingFileList then
+  if not self.isFullyAsyncLoading then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomOut()) then
@@ -2064,7 +2064,7 @@ var
   Background: Boolean;
 
 begin
-  if ColumnsView.IsLoadingFileList then Exit;
+  if ColumnsView.isFullyAsyncLoading then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseUp event is sent just after doubleclick, so if we drop
@@ -2187,7 +2187,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if ColumnsView.IsLoadingFileList then Exit;
+  if ColumnsView.isFullyAsyncLoading then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseDown event is sent just before doubleclick, so if we drop
@@ -2353,7 +2353,7 @@ procedure TDrawGridEx.KeyDown(var Key: Word; Shift: TShiftState);
 var
   SavedKey: Word;
 begin
-  if ColumnsView.IsLoadingFileList then
+  if ColumnsView.isFullyAsyncLoading then
   begin
     ColumnsView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;

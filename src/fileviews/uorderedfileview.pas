@@ -174,7 +174,7 @@ end;
 
 procedure TOrderedFileView.cm_GoToFirstEntry(const Params: array of string);
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isFullyAsyncLoading) then
   begin
     SetFocus;
     SetActiveFile(0);
@@ -183,7 +183,7 @@ end;
 
 procedure TOrderedFileView.cm_GoToLastEntry(const Params: array of string);
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isFullyAsyncLoading) then
   begin
     SetFocus;
     SetActiveFile(FFiles.Count - 1);
@@ -216,7 +216,7 @@ procedure TOrderedFileView.cm_GoToFirstFile(const Params: array of string);
 var
   I: Integer;
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isFullyAsyncLoading) then
   begin
     SetFocus;
     for I:= 0 to FFiles.Count - 1 do
@@ -232,7 +232,7 @@ procedure TOrderedFileView.cm_GoToLastFile(const Params: array of string);
 var
   I: Integer;
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isFullyAsyncLoading) then
   begin
     SetFocus;
     for I:= FFiles.Count - 1 downto 0 do
@@ -246,13 +246,13 @@ end;
 
 procedure TOrderedFileView.cm_QuickFilter(const Params: array of string);
 begin
-  if not IsLoadingFileList then
+  if not self.isFullyAsyncLoading then
     quickSearch.Execute(qsFilter, Params);
 end;
 
 procedure TOrderedFileView.cm_QuickSearch(const Params: array of string);
 begin
-  if not IsLoadingFileList then
+  if not self.isFullyAsyncLoading then
     quickSearch.Execute(qsSearch, Params);
 end;
 
@@ -366,7 +366,7 @@ begin
     VK_ESCAPE:
       if GetCurrentWorkType <> fvwtNone then
       begin
-        bLoading := IsLoadingFileList;
+        bLoading := self.isFullyAsyncLoading;
         StopWorkers;
         if bLoading then
           CancelLastPathChange;

@@ -102,6 +102,7 @@ type
   protected
     FFullyAsyncLoadState: TFileViewFullyAsyncLoadState;
     FFullyAsyncLoadLock: TCriticalSection;
+    function isFullyAsyncLoading: Boolean; inline;
     procedure startFullyAsyncLoad;
     procedure updateFullyAsyncLoadState;
     procedure onFullyAsyncLoadStarting; virtual;
@@ -651,6 +652,12 @@ uses
 
 const
   MinimumReloadInterval  = 1000; // 1 second
+
+function TFileView.isFullyAsyncLoading: Boolean;
+begin
+  Result:= FFullyAsyncLoadState <> alsNone;
+  Result:= Result or self.IsLoadingFileList; // todo: for temporary compatibility
+end;
 
 procedure TFileView.startFullyAsyncLoad;
 begin
@@ -1659,7 +1666,7 @@ var
   AFileList: TFVWorkerFileList;
   AFile: TDisplayFile;
 begin
-  if IsLoadingFileList then Exit;
+  if self.isFullyAsyncLoading then Exit;
 
   AFileList := TFVWorkerFileList.Create;
   try
@@ -2289,7 +2296,7 @@ var
   SortingProperties: TFilePropertiesTypes;
 begin
   FSortings := CloneSortings(NewSortings);
-  if not IsLoadingFileList then
+  if not self.isFullyAsyncLoading then
   begin
     SortingProperties:= GetSortingProperties;
     // Force reload if new sorting properties needed

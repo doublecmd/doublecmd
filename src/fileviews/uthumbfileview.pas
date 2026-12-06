@@ -192,7 +192,7 @@ var
   FileIndex: Integer;
   ACol, ARow: Integer;
 begin
-  if FThumbView.IsLoadingFileList then
+  if FThumbView.isFullyAsyncLoading then
   begin
     FThumbView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;

@@ -254,7 +254,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if FFileView.IsLoadingFileList then Exit;
+  if FFileView.isFullyAsyncLoading then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -290,7 +290,7 @@ var
   BackgroundClick: Boolean;
   Point: TPoint;
 begin
-  if FFileView.IsLoadingFileList then Exit;
+  if FFileView.isFullyAsyncLoading then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
