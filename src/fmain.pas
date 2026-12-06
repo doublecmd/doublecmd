@@ -3744,7 +3744,7 @@ begin
   if Sender is TMenuItem then
   begin
     HistoryIndexesFromTag((Sender as TMenuItem).Tag, FileSourceIndex, PathIndex);
-    ActiveFrame.GoToHistoryIndex(FileSourceIndex, PathIndex);
+    ActiveFrame.GoToHistoryIndexInNewThread(FileSourceIndex, PathIndex);
   end;
 end;
 

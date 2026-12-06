@@ -115,14 +115,18 @@ type
     FFolderModeInNewThread: Boolean;
     FFileSourceInNewThread: IFileSource;
     FPathInNewThread: String;
+    FFileSourceIndexInNewThread: Integer;
+    FPathIndexInNewThread: Integer;
     procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
     procedure callChooseFileFromNewThread;
     procedure callAddFileSourceFromNewThread;
+    procedure callGoToHistoryIndexFromThread;
     procedure doAfterChangePathInMainThread;
     procedure doUpdateViewInMainThread;
     procedure doUpdateTitleInMainThread;
   public
     function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
+    procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
   private
     {en
        History of viewed paths and file sources.
@@ -738,6 +742,20 @@ begin
   self.onLoadThreadFinished;
   FFileSourceInNewThread:= nil;
   FPathInNewThread:= EmptyStr;
+end;
+
+procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
+begin
+  self.startFullyAsyncLoad;
+  FFileSourceIndexInNewThread:= aFileSourceIndex;
+  FPathIndexInNewThread:= aPathIndex;
+  TThread.ExecuteInThread(@self.callGoToHistoryIndexFromThread);
+end;
+
+procedure TFileView.callGoToHistoryIndexFromThread;
+begin
+  self.GoToHistoryIndex(FFileSourceIndexInNewThread, FPathIndexInNewThread);
+  self.onLoadThreadFinished;
 end;
 
 procedure TFileView.doAfterChangePathInMainThread;
@@ -3191,7 +3209,7 @@ begin
       // to the parent when the current FileSource is at the Root.
       // in this way, for example, in SearchResults, after clicking "..",
       // we can navigation by cm_ViewHistoryPrev/cm_ViewHistoryNext.
-      GoToPrevFileSourceHistory
+      GoToPrevFileSourceHistory;
     end;
   end
   else
@@ -3760,7 +3778,7 @@ begin
 
     if Assigned(FileSource) and IsNewFileSource then
     begin
-      UpdatePath(True);
+      doUpdateViewInMainThread;
       FileSource.AddEventListener(@FileSourceEventListener);
     end;
 
@@ -3783,7 +3801,7 @@ begin
   if FHistory.CurrentFileSourceIndex > 0 then begin
     aFileSourceIndex := FHistory.CurrentFileSourceIndex - 1;
     aPathIndex := FHistory.PathsCount[aFileSourceIndex] - 1;
-    GoToHistoryIndex(aFileSourceIndex, aPathIndex);
+    GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex);
   end;
 end;
 
@@ -3813,7 +3831,7 @@ begin
   else
     Exit;
 
-  GoToHistoryIndex(aFileSourceIndex, aPathIndex);
+  GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex);
 end;
 
 function TFileView.hasNextHistory: Boolean;
@@ -3846,7 +3864,7 @@ begin
     else
       Exit;
 
-    GoToHistoryIndex(aFileSourceIndex, aPathIndex);
+    GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex);
   end;
 end;
 
