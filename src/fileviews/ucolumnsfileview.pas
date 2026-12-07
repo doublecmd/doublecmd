@@ -104,6 +104,7 @@ type
   TColumnsFileView = class(TFileViewWithMainCtrl)
   protected
     procedure onLoadProcessStarting; override;
+    procedure doInteralAfterChangePathInMain;
 
   private
     FColumnsFunctions: String;
@@ -455,16 +456,19 @@ begin
   Notify([fvnVisibleFilePropertiesChanged]);
 end;
 
+procedure TColumnsFileView.doInteralAfterChangePathInMain;
+begin
+  FUpdatingActiveFile := True;
+  dgPanel.Row := 0;
+  FUpdatingActiveFile := False;
+end;
+
 procedure TColumnsFileView.AfterChangePath;
 begin
   inherited AfterChangePath;
 
   if not isCreateWorkerWorking then
-  begin
-    FUpdatingActiveFile := True;
-    dgPanel.Row := 0;
-    FUpdatingActiveFile := False;
-  end;
+    TThread.Synchronize(nil, @doInteralAfterChangePathInMain);
 end;
 
 function TColumnsFileView.GetVariantFileProperties: TDynamicStringArray;
