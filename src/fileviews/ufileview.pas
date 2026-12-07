@@ -65,8 +65,7 @@ type
   // fully non-blocking loading
   TFileViewFullyAsyncLoadState = (
     alsNone,         // no async / both threads are finished
-    alsRunning,      // async loading thread / workder thread are running
-    alsLoadedOne     // async loading thread or worker thread is finished
+    alsRunning       // async loading thread are running
   );
 
 
@@ -103,12 +102,10 @@ type
     FFullyAsyncLoadState: TFileViewFullyAsyncLoadState;
     FFullyAsyncLoadLock: TCriticalSection;
     function isFullyAsyncLoading: Boolean; inline;
-    procedure startFullyAsyncLoad;
-    procedure updateFullyAsyncLoadState;
+    procedure beginFullyAsyncLoad;
+    procedure endFullyAsyncLoad;
     procedure onFullyAsyncLoadStarting; virtual;
     procedure onFullyAsyncLoadFinished; virtual;
-    procedure onLoadThreadStarting; virtual;
-    procedure onLoadThreadFinished; virtual;
 
   protected
     FDisplayFileInNewThread: TDisplayFile;
@@ -117,14 +114,17 @@ type
     FPathInNewThread: String;
     FFileSourceIndexInNewThread: Integer;
     FPathIndexInNewThread: Integer;
-    procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
     procedure callChooseFileFromNewThread;
     procedure callAddFileSourceFromNewThread;
     procedure callGoToHistoryIndexFromThread;
-    procedure doAfterChangePathInMainThread;
+    procedure callOnAfterChangePathFromMainThread;
+    procedure callSetActiveFileFromMainThread;
     procedure doUpdateViewInMainThread;
     procedure doUpdateTitleInMainThread;
+    procedure doOnAfterChangePathInMainThread;
+    procedure SetActiveFileInMainThread(aFilePath: String);
   public
+    procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
     function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
     procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
   private
@@ -660,15 +660,27 @@ const
 function TFileView.isFullyAsyncLoading: Boolean;
 begin
   Result:= FFullyAsyncLoadState <> alsNone;
-  Result:= Result or self.IsLoadingFileList; // todo: for temporary compatibility
 end;
 
-procedure TFileView.startFullyAsyncLoad;
+procedure TFileView.beginFullyAsyncLoad;
 begin
   FFullyAsyncLoadLock.Acquire;
   try
     FFullyAsyncLoadState:= alsRunning;
     self.onFullyAsyncLoadStarting;
+  finally
+    FFullyAsyncLoadLock.Release;
+  end;
+end;
+
+procedure TFileView.endFullyAsyncLoad;
+begin
+  FFullyAsyncLoadLock.Acquire;
+  try
+    if FFullyAsyncLoadState = alsRunning then begin
+      FFullyAsyncLoadState:= alsNone;
+      self.onFullyAsyncLoadFinished;
+    end;
   finally
     FFullyAsyncLoadLock.Release;
   end;
@@ -684,37 +696,11 @@ begin
   SetLoadingFileListLongTime(False);
 end;
 
-procedure TFileView.onLoadThreadStarting;
-begin
-end;
-
-procedure TFileView.onLoadThreadFinished;
-begin
-  self.updateFullyAsyncLoadState;
-end;
-
-procedure TFileView.updateFullyAsyncLoadState;
-begin
-  FFullyAsyncLoadLock.Acquire;
-  try
-    case FFullyAsyncLoadState of
-      alsRunning:
-        FFullyAsyncLoadState:= alsLoadedOne;
-      alsLoadedOne: begin
-        FFullyAsyncLoadState:= alsNone;
-        self.onFullyAsyncLoadFinished;
-      end;
-    end;
-  finally
-    FFullyAsyncLoadLock.Release;
-  end;
-end;
-
 procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
 begin
   FDisplayFileInNewThread:= AFile.Clone(True);
   FFolderModeInNewThread:= FolderMode;
-  self.startFullyAsyncLoad;
+  self.beginFullyAsyncLoad;
   TThread.ExecuteInThread(@self.callChooseFileFromNewThread);
   // FDisplayFileInNewThread Freed in callChooseFileFromNewThread()
 end;
@@ -722,31 +708,31 @@ end;
 procedure TFileView.callChooseFileFromNewThread;
 begin
   self.ChooseFile(FDisplayFileInNewThread, FFolderModeInNewThread);
-  self.onLoadThreadFinished;
   FreeAndNil(FDisplayFileInNewThread);
+  self.endFullyAsyncLoad;
 end;
 
 function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
 begin
-  self.startFullyAsyncLoad;
+  self.beginFullyAsyncLoad;
   FFileSourceInNewThread:= aFileSource;
   FPathInNewThread:= aPath;
   TThread.ExecuteInThread(@self.callAddFileSourceFromNewThread);
   Result:= True;
-  // FFileSourceInNewThread / FPathInNewThread set to nil in callAddFileSourceFromNewThread
+  // FFileSourceInNewThread / FPathInNewThread reset in callAddFileSourceFromNewThread
 end;
 
 procedure TFileView.callAddFileSourceFromNewThread;
 begin
   self.AddFileSource(FFileSourceInNewThread, FPathInNewThread);
-  self.onLoadThreadFinished;
   FFileSourceInNewThread:= nil;
   FPathInNewThread:= EmptyStr;
+  self.endFullyAsyncLoad;
 end;
 
 procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
 begin
-  self.startFullyAsyncLoad;
+  self.beginFullyAsyncLoad;
   FFileSourceIndexInNewThread:= aFileSourceIndex;
   FPathIndexInNewThread:= aPathIndex;
   TThread.ExecuteInThread(@self.callGoToHistoryIndexFromThread);
@@ -755,12 +741,7 @@ end;
 procedure TFileView.callGoToHistoryIndexFromThread;
 begin
   self.GoToHistoryIndex(FFileSourceIndexInNewThread, FPathIndexInNewThread);
-  self.onLoadThreadFinished;
-end;
-
-procedure TFileView.doAfterChangePathInMainThread;
-begin
-  TThread.Synchronize(nil, @self.AfterChangePath);
+  self.endFullyAsyncLoad;
 end;
 
 procedure TFileView.doUpdateViewInMainThread;
@@ -771,6 +752,30 @@ end;
 procedure TFileView.doUpdateTitleInMainThread;
 begin
   TThread.Synchronize(nil, @self.updateTitle);
+end;
+
+procedure TFileView.doOnAfterChangePathInMainThread;
+begin
+  if Assigned(OnAfterChangePath) then begin
+    TThread.Synchronize(nil, @self.callOnAfterChangePathFromMainThread);
+  end;
+end;
+
+procedure TFileView.callOnAfterChangePathFromMainThread;
+begin
+  self.OnAfterChangePath(Self);
+end;
+
+procedure TFileView.SetActiveFileInMainThread(aFilePath: String);
+begin
+  FPathInNewThread:= aFilePath;
+  TThread.Synchronize(nil, @self.callSetActiveFileFromMainThread);
+  FPathInNewThread:= EmptyStr;
+end;
+
+procedure TFileView.callSetActiveFileFromMainThread;
+begin
+  self.SetActiveFile(FPathInNewThread);
 end;
 
 constructor TFileView.Create(AOwner: TWinControl; AFileSource: IFileSource; APath: String; AFlags: TFileViewFlags = []);
@@ -1791,7 +1796,7 @@ begin
     FFlatView:= False;
     EnableWatcher(False);
     FHistory.AddPath(NewPath); // Sets CurrentPath.
-    doAfterChangePathInMainThread;
+    AfterChangePath;
     EnableWatcher(True);
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
@@ -2355,7 +2360,7 @@ begin
 
   StopWorkers;
 
-  if gListFilesInThread and not (fspListOnMainThread in FileSource.GetProperties) then
+  if gListFilesInThread and (GetCurrentThreadID=MainThreadID) then
     AThread := GetWorkersThread;
 
   if FileSource.Equals(FLastLoadedFileSource) and
@@ -2394,7 +2399,7 @@ begin
 
   ClearPendingFilesChanges;
 
-  if gListFilesInThread and not (fspListOnMainThread in FileSource.GetProperties) then
+  if gListFilesInThread and (GetCurrentThreadID=MainThreadID) then
   begin
     ClearRecentlyUpdatedFiles;
     AThread.QueueFunction(@Worker.StartParam);
@@ -3183,10 +3188,8 @@ begin
   FLoadFilesFinishTime := 0;
   FLoadFilesNoDelayCount := 0;
 
-  if Assigned(OnAfterChangePath) then
-    OnAfterChangePath(Self);
-
-  UpdateTitle;
+  doOnAfterChangePathInMainThread;
+  doUpdateTitleInMainThread;
 
   MakeFileSourceFileList;
   UpdatePathAvailability;
@@ -3220,7 +3223,7 @@ begin
     if sUpLevel <> EmptyStr then
     begin
       CurrentPath := sUpLevel;
-      SetActiveFile(PreviousSubDirectory);
+      SetActiveFileInMainThread(PreviousSubDirectory);
     end;
   end;
 end;
@@ -3262,7 +3265,7 @@ begin
 
     FHistory.Add(aFileSource, aPath);
 
-    doAfterChangePathInMainThread;
+    AfterChangePath;
 
     if Assigned(FileSource) and IsNewFileSource then
     begin
@@ -3300,7 +3303,7 @@ begin
         EnableWatcher(False);
 
         FHistory.Clear;
-        doAfterChangePathInMainThread;
+        AfterChangePath;
       end
     else
       begin
@@ -3320,7 +3323,7 @@ begin
 
           FHistory.DeleteFromCurrentFileSource;
 
-          doAfterChangePathInMainThread;
+          AfterChangePath;
 
           if Assigned(FileSource) and IsNewFileSource then
           begin
@@ -3330,7 +3333,7 @@ begin
 
           EnableWatcher(True);
 
-          SetActiveFile(FocusedFile);
+          SetActiveFileInMainThread(FocusedFile);
 
           {$IFDEF DEBUG_HISTORY}
           FHistory.DebugShow;
@@ -3348,7 +3351,7 @@ begin
     EnableWatcher(False);
     FHistory.Clear;
 
-    if not (csDestroying in ComponentState) then doAfterChangePathInMainThread;
+    if not (csDestroying in ComponentState) then AfterChangePath;
 
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
@@ -3363,7 +3366,7 @@ begin
   FHistory.Assign(otherFileView.FHistory);
   UpdatePath(True);
   FileSource.AddEventListener(@FileSourceEventListener);
-  doAfterChangePathInMainThread;
+  AfterChangePath;
   EnableWatcher(True);
 end;
 
@@ -3629,8 +3632,7 @@ begin
     FPathAvailable := mbFileSystemEntryExists(CurrentPath)
   else
     FPathAvailable := True;
-  if Parent is TFileViewPage then
-    TFileViewPage(Parent).UpdateTitle;
+  doUpdateTitleInMainThread;
 end;
 
 procedure TFileView.ActivateEvent(Sender: TObject);
@@ -3782,11 +3784,11 @@ begin
       FileSource.AddEventListener(@FileSourceEventListener);
     end;
 
-    doAfterChangePathInMainThread;
+    AfterChangePath;
     EnableWatcher(True);
 
     if FilenameFromHistory <> '' then
-      SetActiveFile(FilenameFromHistory);
+      SetActiveFileInMainThread(FilenameFromHistory);
 
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
@@ -3925,8 +3927,6 @@ begin
       ReDisplayFileList;
     end;
   end;
-
-  self.updateFullyAsyncLoadState;
 end;
 
 { TDropParams }

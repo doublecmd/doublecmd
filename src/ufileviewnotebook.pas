@@ -128,6 +128,11 @@ type
   { TFileViewNotebook }
 
   TFileViewNotebook = class(TPageControl)
+  protected
+    FFileViewInMainThread: TFileView;
+    FNewPageResultInMainThread: TFileViewPage;
+    procedure doNewPageInMainThread;
+
   private
     FNotebookSide: TFilePanelSelect;
     FStartDrag: Boolean;
@@ -177,6 +182,7 @@ type
     function NewEmptyPage: TFileViewPage;
     function NewPage(CloneFromPage: TFileViewPage): TFileViewPage;
     function NewPage(CloneFromView: TFileView): TFileViewPage;
+    function NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
     procedure RemovePage(Index: Integer); reintroduce;
     procedure RemovePage(var aPage: TFileViewPage);
     procedure DestroyAllPages;
@@ -553,6 +559,20 @@ begin
   end
   else
     Result := nil;
+end;
+
+procedure TFileViewNotebook.doNewPageInMainThread;
+begin
+  FNewPageResultInMainThread:= self.NewPage(FFileViewInMainThread);
+end;
+
+function TFileViewNotebook.NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
+begin
+  FFileViewInMainThread:= CloneFromView;
+  TThread.Synchronize(nil, @doNewPageInMainThread);
+  Result:= FNewPageResultInMainThread;
+  FFileViewInMainThread:= nil;
+  FNewPageResultInMainThread:= nil;
 end;
 
 procedure TFileViewNotebook.RemovePage(Index: Integer);

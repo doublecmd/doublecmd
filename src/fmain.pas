@@ -4857,7 +4857,7 @@ begin
 
     tlsLockStateToEvaluate:=Page.LockState;
     if tlsLockStateToEvaluate=tlsPathLocked then
-      if MsgBox(Format(rsMsgTabForOpeningInNewTab,[Page.Caption]), [msmbYes, msmbCancel], msmbCancel, msmbCancel) = mmrYes then
+      if MsgBox(nil, Format(rsMsgTabForOpeningInNewTab,[Page.Caption]), [msmbYes, msmbCancel], msmbCancel, msmbCancel) = mmrYes then
         tlsLockStateToEvaluate:=tlsDirsInNewTab;
 
     case tlsLockStateToEvaluate of
@@ -4888,10 +4888,10 @@ begin
             if not PageAlreadyExists then
             begin
               // Open in a new page, cloned view.
-              NewPage := ANotebook.NewPage(Page.FileView);
+              NewPage := ANotebook.NewPageInMainThread(Page.FileView);
               NewPage.FileView.AddFileSource(NewFileSource, NewPath);
             end;
-            NewPage.MakeActive;
+            TThread.Synchronize(nil, @NewPage.MakeActive);
           end;
         end;
     end;
@@ -5451,9 +5451,9 @@ begin
        if CloseLocked then
        begin
          if ShowButtonAll then
-           UserAnswer := MsgBox(Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbAll, msmbNo, msmbCancel], msmbYes, msmbCancel)
+           UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbAll, msmbNo, msmbCancel], msmbYes, msmbCancel)
          else
-           UserAnswer := MsgBox(Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbNo, msmbCancel], msmbYes, msmbCancel);
+           UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbNo, msmbCancel], msmbYes, msmbCancel);
 
          case UserAnswer of
           mmrNo:
