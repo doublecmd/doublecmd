@@ -62,10 +62,11 @@ type
   // in the panel (external, internal and via menu).
   TDragDropOperation = (ddoCopy, ddoMove, ddoSymLink, ddoHardLink);
 
-  // fully non-blocking loading
-  TFileViewFullyAsyncLoadState = (
-    alsNone,         // no async / both threads are finished
-    alsRunning       // async loading thread are running
+  // the state of loading file list
+  TFileViewLoadProcessState = (
+    lpsNotLoading,            // not loading
+    lpsLoadingInMainThread,   // loading in Main Thread (sync/blocking)
+    lpsLoadingInBackground    // loading in Separate Thread (async/non-blocking)
   );
 
 
@@ -99,13 +100,14 @@ type
 
   TFileView = class(TCustomControl)
   protected
-    FFullyAsyncLoadState: TFileViewFullyAsyncLoadState;
-    FFullyAsyncLoadLock: TCriticalSection;
-    function isFullyAsyncLoading: Boolean; inline;
-    procedure beginFullyAsyncLoad;
-    procedure endFullyAsyncLoad;
-    procedure onFullyAsyncLoadStarting; virtual;
-    procedure onFullyAsyncLoadFinished; virtual;
+    FLoadProcessState: TFileViewLoadProcessState;
+    FLoadProcessLock: TCriticalSection;
+    function isLoadProcessing: Boolean; inline;
+    function isCreateWorkerWorking: Boolean; inline;
+    procedure beginLoadProcess;
+    procedure endLoadProcess;
+    procedure onLoadProcessStarting; virtual;
+    procedure onLoadProcessFinished; virtual;
 
   protected
     FDisplayFileInNewThread: TDisplayFile;
@@ -308,7 +310,6 @@ type
     function GetActiveDisplayFile: TDisplayFile; virtual; abstract;
     function GetWorkersThread: TFunctionThread;
     procedure InvertFileSelection(AFile: TDisplayFile; bNotify: Boolean = True);
-    function IsLoadingFileList: Boolean; inline;
     function IsVisibleToUser: Boolean;
     procedure Notify(NewNotifications: TFileViewNotifications);
     procedure PropertiesRetrieverOnUpdate(const UpdatedFile: TDisplayFile;
@@ -657,41 +658,47 @@ uses
 const
   MinimumReloadInterval  = 1000; // 1 second
 
-function TFileView.isFullyAsyncLoading: Boolean;
+function TFileView.isLoadProcessing: Boolean;
 begin
-  Result:= FFullyAsyncLoadState <> alsNone;
+  Result:= FLoadProcessState <> lpsNotLoading;
 end;
 
-procedure TFileView.beginFullyAsyncLoad;
+function TFileView.isCreateWorkerWorking: Boolean;
 begin
-  FFullyAsyncLoadLock.Acquire;
+  Result := GetCurrentWorkType = fvwtCreate;
+end;
+
+procedure TFileView.beginLoadProcess;
+begin
+  FLoadProcessLock.Acquire;
   try
-    FFullyAsyncLoadState:= alsRunning;
-    self.onFullyAsyncLoadStarting;
+    if gListFilesInThread then
+      FLoadProcessState:= lpsLoadingInBackground
+    else
+      FLoadProcessState:= lpsLoadingInMainThread;
+    self.onLoadProcessStarting;
   finally
-    FFullyAsyncLoadLock.Release;
+    FLoadProcessLock.Release;
   end;
 end;
 
-procedure TFileView.endFullyAsyncLoad;
+procedure TFileView.endLoadProcess;
 begin
-  FFullyAsyncLoadLock.Acquire;
+  FLoadProcessLock.Acquire;
   try
-    if FFullyAsyncLoadState = alsRunning then begin
-      FFullyAsyncLoadState:= alsNone;
-      self.onFullyAsyncLoadFinished;
-    end;
+    FLoadProcessState:= lpsNotLoading;
+    self.onLoadProcessFinished;
   finally
-    FFullyAsyncLoadLock.Release;
+    FLoadProcessLock.Release;
   end;
 end;
 
-procedure TFileView.onFullyAsyncLoadStarting;
+procedure TFileView.onLoadProcessStarting;
 begin
   FLoadingFileListLongTimer.Enabled := True;
 end;
 
-procedure TFileView.onFullyAsyncLoadFinished;
+procedure TFileView.onLoadProcessFinished;
 begin
   SetLoadingFileListLongTime(False);
 end;
@@ -700,8 +707,11 @@ procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode:
 begin
   FDisplayFileInNewThread:= AFile.Clone(True);
   FFolderModeInNewThread:= FolderMode;
-  self.beginFullyAsyncLoad;
-  TThread.ExecuteInThread(@self.callChooseFileFromNewThread);
+  self.beginLoadProcess;
+  if gListFilesInThread then
+    TThread.ExecuteInThread(@self.callChooseFileFromNewThread)
+  else
+    self.callChooseFileFromNewThread;
   // FDisplayFileInNewThread Freed in callChooseFileFromNewThread()
 end;
 
@@ -709,15 +719,18 @@ procedure TFileView.callChooseFileFromNewThread;
 begin
   self.ChooseFile(FDisplayFileInNewThread, FFolderModeInNewThread);
   FreeAndNil(FDisplayFileInNewThread);
-  self.endFullyAsyncLoad;
+  self.endLoadProcess;
 end;
 
 function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
 begin
-  self.beginFullyAsyncLoad;
+  self.beginLoadProcess;
   FFileSourceInNewThread:= aFileSource;
   FPathInNewThread:= aPath;
-  TThread.ExecuteInThread(@self.callAddFileSourceFromNewThread);
+  if gListFilesInThread then
+    TThread.ExecuteInThread(@self.callAddFileSourceFromNewThread)
+  else
+    self.callAddFileSourceFromNewThread;
   Result:= True;
   // FFileSourceInNewThread / FPathInNewThread reset in callAddFileSourceFromNewThread
 end;
@@ -727,21 +740,24 @@ begin
   self.AddFileSource(FFileSourceInNewThread, FPathInNewThread);
   FFileSourceInNewThread:= nil;
   FPathInNewThread:= EmptyStr;
-  self.endFullyAsyncLoad;
+  self.endLoadProcess;
 end;
 
 procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
 begin
-  self.beginFullyAsyncLoad;
+  self.beginLoadProcess;
   FFileSourceIndexInNewThread:= aFileSourceIndex;
   FPathIndexInNewThread:= aPathIndex;
-  TThread.ExecuteInThread(@self.callGoToHistoryIndexFromThread);
+  if gListFilesInThread then
+    TThread.ExecuteInThread(@self.callGoToHistoryIndexFromThread)
+  else
+    self.callGoToHistoryIndexFromThread;
 end;
 
 procedure TFileView.callGoToHistoryIndexFromThread;
 begin
   self.GoToHistoryIndex(FFileSourceIndexInNewThread, FPathIndexInNewThread);
-  self.endFullyAsyncLoad;
+  self.endLoadProcess;
 end;
 
 procedure TFileView.doUpdateViewInMainThread;
@@ -837,7 +853,7 @@ end;
 
 procedure TFileView.CreateDefault(AOwner: TWinControl);
 begin
-  FFullyAsyncLoadLock:= syncobjs.TCriticalSection.Create;
+  FLoadProcessLock:= syncobjs.TCriticalSection.Create;
   FMethods := TFormCommands.Create(Self);
   FHistory := TFileViewHistory.Create;
   FSavedSelection:= TStringListEx.Create;
@@ -912,7 +928,7 @@ begin
   FreeAndNil(FRecentlyUpdatedFiles);
   FreeAndNil(FPendingFilesChanges);
   FreeAndNil(FPendingFilesLockObject);
-  FreeAndNil(FFullyAsyncLoadLock);
+  FreeAndNil(FLoadProcessLock);
 end;
 
 function TFileView.Clone(NewParent: TWinControl): TFileView;
@@ -1086,7 +1102,7 @@ begin
         Reload;
       end
       // Check if another reload was not issued.
-      else if FileListLoaded and (GetCurrentWorkType <> fvwtCreate) then
+      else if FileListLoaded and NOT isCreateWorkerWorking then
       begin
         for i := 0 to FPendingFilesChanges.Count - 1 do
         begin
@@ -1665,7 +1681,7 @@ procedure TFileView.CalculateSpace(var AFileList: TFVWorkerFileList);
 var
   Worker: TFileViewWorker;
 begin
-  if GetCurrentWorkType = fvwtCreate then
+  if isCreateWorkerWorking then
     Exit;
 
   if AFileList.Count > 0 then
@@ -1689,7 +1705,7 @@ var
   AFileList: TFVWorkerFileList;
   AFile: TDisplayFile;
 begin
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 
   AFileList := TFVWorkerFileList.Create;
   try
@@ -1819,7 +1835,7 @@ begin
 
   if ([fvfDelayLoadingFiles, fvfDontLoadFiles] * RemovedFlags <> []) then
   begin
-    if not (FileListLoaded or (GetCurrentWorkType = fvwtCreate)) then
+    if not (FileListLoaded or isCreateWorkerWorking) then
       Reload;
     EnableWatcher(True);
   end;
@@ -2319,7 +2335,7 @@ var
   SortingProperties: TFilePropertiesTypes;
 begin
   FSortings := CloneSortings(NewSortings);
-  if not self.isFullyAsyncLoading then
+  if not self.isLoadProcessing then
   begin
     SortingProperties:= GetSortingProperties;
     // Force reload if new sorting properties needed
@@ -2480,7 +2496,7 @@ procedure TFileView.ChooseFile(const AFile: TDisplayFile; FolderMode: Boolean = 
 var
   FSFile: TFile;
 begin
-  if Assigned(AFile) and not IsLoadingFileList then
+  if Assigned(AFile) and not isCreateWorkerWorking then
   begin
     FSFile := AFile.FSFile.Clone;
     try
@@ -2654,11 +2670,6 @@ begin
     Result := False;
 end;
 
-function TFileView.IsLoadingFileList: Boolean;
-begin
-  Result := GetCurrentWorkType = fvwtCreate;
-end;
-
 function TFileView.Reload(const PathsToReload: TPathsArray = nil): Boolean;
 var
   i: Integer;
@@ -2693,7 +2704,7 @@ begin
   end
   else
   begin
-    if GetCurrentWorkType = fvwtCreate then
+    if isCreateWorkerWorking then
     begin
       Result := False;
 
@@ -3112,7 +3123,7 @@ procedure TFileView.UpdateView;
 var
   bLoadingFilelist: Boolean;
 begin
-  bLoadingFilelist := GetCurrentWorkType = fvwtCreate;
+  bLoadingFilelist := isCreateWorkerWorking;
   StopWorkers;
 
   doUpdateViewInMainThread;
@@ -3893,7 +3904,7 @@ end;
 
 procedure TFileView.WorkerStarting(const Worker: TFileViewWorker);
 begin
-  if (Worker.WorkType = fvwtCreate) and not Worker.Aborted then
+  if isCreateWorkerWorking and not Worker.Aborted then
   begin
     FLoadFilesStartTime := SysUtils.Now;
   end;
@@ -3903,7 +3914,7 @@ procedure TFileView.WorkerFinished(const Worker: TFileViewWorker);
 var
   Interval: Integer;
 begin
-  if (Worker.WorkType = fvwtCreate) and not Worker.Aborted then
+  if isCreateWorkerWorking and not Worker.Aborted then
   begin
     FLoadFilesFinishTime := SysUtils.Now;
 

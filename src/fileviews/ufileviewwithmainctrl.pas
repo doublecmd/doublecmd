@@ -85,8 +85,8 @@ type
 
   TFileViewWithMainCtrl = class(TOrderedFileView)
   protected
-    procedure onFullyAsyncLoadStarting; override;
-    procedure onFullyAsyncLoadFinished; override;
+    procedure onLoadProcessStarting; override;
+    procedure onLoadProcessFinished; override;
 
   private
 {$IFDEF LCLGTK2}
@@ -497,7 +497,7 @@ var
   UserWishForContextMenu: TUserWishForContextMenu = uwcmComplete;
   bUserWishJustActionMenu: boolean;
 begin
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 
   if Length(Params)>0 then
   begin
@@ -753,7 +753,7 @@ begin
   // Needed for rename on mouse
   tmRenameFile.Enabled := False;
   FRenameFileIndex := -1;
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   if TooManyDoubleClicks then Exit;
@@ -949,7 +949,7 @@ procedure TFileViewWithMainCtrl.MainControlKeyDown(Sender: TObject; var Key: Wor
 var
   ScreenPoint: TPoint;
 begin
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 
   case Key of
 
@@ -1025,7 +1025,7 @@ begin
     Exit;
   end;
 
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 
   if IsFileIndexInRange(FileIndex) then
   begin
@@ -1283,7 +1283,7 @@ var
   FileIndex: PtrInt;
   AtFileList: Boolean;
 begin
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 
   FStartDrag := False;
   FRangeSelecting := False;
@@ -1349,7 +1349,7 @@ end;
 
 procedure TFileViewWithMainCtrl.MainControlUTF8KeyPress(Sender: TObject; var UTF8Key: TUTF8Char);
 begin
-  if self.isFullyAsyncLoading then Exit;
+  if self.isLoadProcessing then Exit;
 
   // check if ShiftState is equal to quick search / filter modes
   if quickSearch.CheckSearchOrFilter(UTF8Key) then
@@ -1374,15 +1374,15 @@ begin
   FWindowProc(TheMessage);
 end;
 
-procedure TFileViewWithMainCtrl.onFullyAsyncLoadStarting;
+procedure TFileViewWithMainCtrl.onLoadProcessStarting;
 begin
   MainControl.Cursor:= crHourGlass;
-  inherited onFullyAsyncLoadStarting;
+  inherited onLoadProcessStarting;
 end;
 
-procedure TFileViewWithMainCtrl.onFullyAsyncLoadFinished;
+procedure TFileViewWithMainCtrl.onLoadProcessFinished;
 begin
-  inherited onFullyAsyncLoadFinished;
+  inherited onLoadProcessFinished;
   MainControl.Cursor:= crDefault;
 end;
 
@@ -1621,7 +1621,7 @@ var
   withExt: Boolean;
   extensionParam: String;
 begin
-  if self.isFullyAsyncLoading then
+  if self.isLoadProcessing then
     Exit;
 
   if NOT (fsoSetFileProperty in FileSource.GetOperationsTypes) then

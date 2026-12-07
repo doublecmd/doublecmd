@@ -254,7 +254,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if FFileView.isFullyAsyncLoading then Exit;
+  if FFileView.isLoadProcessing then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -290,7 +290,7 @@ var
   BackgroundClick: Boolean;
   Point: TPoint;
 begin
-  if FFileView.isFullyAsyncLoading then Exit;
+  if FFileView.isLoadProcessing then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -630,7 +630,7 @@ procedure TFileViewWithGrid.AfterChangePath;
 begin
   inherited AfterChangePath;
 
-  if not IsLoadingFileList then
+  if not isCreateWorkerWorking then
   begin
     ResetPosition;
   end;
@@ -719,7 +719,7 @@ function TFileViewWithGrid.AddFileSource(aFileSource: IFileSource; aPath: String
 begin
   Result:= inherited AddFileSource(aFileSource, aPath);
 
-  if Result and (not IsLoadingFileList) then
+  if Result and (not isCreateWorkerWorking) then
   begin
     ResetPosition;
   end;

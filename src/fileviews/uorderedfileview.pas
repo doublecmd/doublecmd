@@ -174,7 +174,7 @@ end;
 
 procedure TOrderedFileView.cm_GoToFirstEntry(const Params: array of string);
 begin
-  if not (IsEmpty or self.isFullyAsyncLoading) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     SetActiveFile(0);
@@ -183,7 +183,7 @@ end;
 
 procedure TOrderedFileView.cm_GoToLastEntry(const Params: array of string);
 begin
-  if not (IsEmpty or self.isFullyAsyncLoading) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     SetActiveFile(FFiles.Count - 1);
@@ -216,7 +216,7 @@ procedure TOrderedFileView.cm_GoToFirstFile(const Params: array of string);
 var
   I: Integer;
 begin
-  if not (IsEmpty or self.isFullyAsyncLoading) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     for I:= 0 to FFiles.Count - 1 do
@@ -232,7 +232,7 @@ procedure TOrderedFileView.cm_GoToLastFile(const Params: array of string);
 var
   I: Integer;
 begin
-  if not (IsEmpty or self.isFullyAsyncLoading) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     for I:= FFiles.Count - 1 downto 0 do
@@ -246,13 +246,13 @@ end;
 
 procedure TOrderedFileView.cm_QuickFilter(const Params: array of string);
 begin
-  if not self.isFullyAsyncLoading then
+  if not self.isLoadProcessing then
     quickSearch.Execute(qsFilter, Params);
 end;
 
 procedure TOrderedFileView.cm_QuickSearch(const Params: array of string);
 begin
-  if not self.isFullyAsyncLoading then
+  if not self.isLoadProcessing then
     quickSearch.Execute(qsSearch, Params);
 end;
 
@@ -366,7 +366,7 @@ begin
     VK_ESCAPE:
       if GetCurrentWorkType <> fvwtNone then
       begin
-        bLoading := self.isFullyAsyncLoading;
+        bLoading := self.isLoadProcessing;
         StopWorkers;
         if bLoading then
           CancelLastPathChange;
@@ -428,7 +428,7 @@ var
   AFilePropertiesNeeded: TFilePropertiesTypes;
 begin
   if (csDestroying in ComponentState) or
-     (GetCurrentWorkType = fvwtCreate) or
+     isCreateWorkerWorking or
      IsEmpty then
     Exit;
 
@@ -846,7 +846,7 @@ end;
 
 procedure TOrderedFileView.SetActiveFile(aFilePath: String);
 begin
-  if GetCurrentWorkType = fvwtCreate then
+  if isCreateWorkerWorking then
   begin
     // File list is currently loading - remember requested file for later.
     RequestedActiveFile := aFilePath;

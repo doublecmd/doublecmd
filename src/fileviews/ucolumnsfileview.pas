@@ -103,7 +103,7 @@ type
 
   TColumnsFileView = class(TFileViewWithMainCtrl)
   protected
-    procedure onFullyAsyncLoadStarting; override;
+    procedure onLoadProcessStarting; override;
 
   private
     FColumnsFunctions: String;
@@ -383,7 +383,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not self.isFullyAsyncLoading then
+  if not self.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomIn()) then
@@ -410,7 +410,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not self.isFullyAsyncLoading then
+  if not self.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomOut()) then
@@ -459,7 +459,7 @@ procedure TColumnsFileView.AfterChangePath;
 begin
   inherited AfterChangePath;
 
-  if not IsLoadingFileList then
+  if not isCreateWorkerWorking then
   begin
     FUpdatingActiveFile := True;
     dgPanel.Row := 0;
@@ -998,7 +998,7 @@ function TColumnsFileView.AddFileSource(aFileSource: IFileSource; aPath: String)
 begin
   Result:= inherited AddFileSource(aFileSource, aPath);
 
-  if Result and (not IsLoadingFileList) then
+  if Result and (not isCreateWorkerWorking) then
   begin
     FUpdatingActiveFile := True;
     dgPanel.Row := 0;
@@ -1134,9 +1134,9 @@ begin
   Dec(Result.Last, dgPanel.FixedRows);
 end;
 
-procedure TColumnsFileView.onFullyAsyncLoadStarting;
+procedure TColumnsFileView.onLoadProcessStarting;
 begin
-  inherited onFullyAsyncLoadStarting;
+  inherited onLoadProcessStarting;
   if gListFilesInThread then
   begin
     // Display info that file list is being loaded.
@@ -2064,7 +2064,7 @@ var
   Background: Boolean;
 
 begin
-  if ColumnsView.isFullyAsyncLoading then Exit;
+  if ColumnsView.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseUp event is sent just after doubleclick, so if we drop
@@ -2187,7 +2187,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if ColumnsView.isFullyAsyncLoading then Exit;
+  if ColumnsView.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseDown event is sent just before doubleclick, so if we drop
@@ -2353,7 +2353,7 @@ procedure TDrawGridEx.KeyDown(var Key: Word; Shift: TShiftState);
 var
   SavedKey: Word;
 begin
-  if ColumnsView.isFullyAsyncLoading then
+  if ColumnsView.isLoadProcessing then
   begin
     ColumnsView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;

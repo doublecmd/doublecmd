@@ -250,7 +250,7 @@ var
   FileIndex: Integer;
   ACol, ARow: Integer;
 begin
-  if FBriefView.isFullyAsyncLoading then
+  if FBriefView.isLoadProcessing then
   begin
     FBriefView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;
@@ -369,7 +369,7 @@ end;
 function TBriefDrawGrid.DoMouseWheelDown(Shift: TShiftState; MousePos: TPoint): Boolean;
 begin
 
-  if not FBriefView.isFullyAsyncLoading then
+  if not FBriefView.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomOut()) then
@@ -388,7 +388,7 @@ end;
 function TBriefDrawGrid.DoMouseWheelUp(Shift: TShiftState; MousePos: TPoint): Boolean;
 begin
 
-  if not FBriefView.isFullyAsyncLoading then
+  if not FBriefView.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomIn()) then

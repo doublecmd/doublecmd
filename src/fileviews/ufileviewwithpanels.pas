@@ -201,7 +201,7 @@ var
   SizeProperty: TFileSizeProperty;
 begin
   FSelectedCount := 0;
-  if GetCurrentWorkType = fvwtCreate then
+  if isCreateWorkerWorking then
   begin
     lblInfo.Caption := rsMsgLoadingFileList;
   end
