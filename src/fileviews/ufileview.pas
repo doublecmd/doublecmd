@@ -190,6 +190,7 @@ type
     FLoadingFileListLongTime: Boolean;
     FMethods: TFormCommands;
     FForceReload: Boolean;
+    FKeepFolderSizes: Boolean;       //<en The file list being loaded is a reload of the same folder
 
     FOnBeforeChangePath : TOnBeforeChangePath;
     FOnAfterChangePath : TOnAfterChangePath;
@@ -258,7 +259,8 @@ type
     procedure SetFlatView(AFlatView: Boolean);
 
     procedure ActivateEvent(Sender: TObject);
-    function CheckIfDelayReload: Boolean;
+    function CheckIfDelayReload(AFinishedWorker: TFileViewWorker = nil): Boolean;
+    function IsCalculatingSpace(AFinishedWorker: TFileViewWorker = nil): Boolean;
     procedure DoReload;
     procedure HandleFSWatcherEvent(const EventData: TFSWatcherEventData;
                                    NewFilesPosition: TNewFilesPosition;
@@ -823,6 +825,60 @@ end;
 procedure TFileView.callSetActiveFileFromMainThread;
 begin
   self.SetActiveFile(FPathInNewThread);
+end;
+
+{en
+   Gives NewFile the size that was calculated for OldFile (Show Occupied
+   Space) if both are the same folder and its modification time is unchanged.
+}
+function KeepFolderSize(OldFile, NewFile: TFile): Boolean;
+begin
+  Result := NewFile.IsDirectory and OldFile.IsDirectory and
+            (not NewFile.IsLinkToDirectory) and
+            (fpSize in NewFile.SupportedProperties) and
+            (fpSize in OldFile.SupportedProperties) and
+            ((OldFile.Size > 0) or (OldFile.Size = FOLDER_SIZE_ZERO) or
+             (OldFile.Size = FOLDER_SIZE_ERRO));
+  if Result and (fpModificationTime in NewFile.SupportedProperties) and
+     (fpModificationTime in OldFile.SupportedProperties) then
+    Result := (NewFile.ModificationTime = OldFile.ModificationTime);
+  if Result then
+    NewFile.Size := OldFile.Size;
+end;
+
+{en
+   Keeps the calculated folder sizes when a folder is loaded again.
+}
+procedure KeepFolderSizes(OldFiles, NewFiles: TDisplayFiles);
+var
+  I, J: Integer;
+  AFile: TFile;
+  OldFolders: TStringHashListUtf8;
+begin
+  OldFolders := TStringHashListUtf8.Create(True);
+  try
+    for I := 0 to OldFiles.Count - 1 do
+    begin
+      AFile := OldFiles[I].FSFile;
+      if Assigned(AFile) and AFile.IsDirectory and
+         (fpSize in AFile.SupportedProperties) and (AFile.Size <> FOLDER_SIZE_UNKN) then
+        OldFolders.Add(AFile.FullPath, AFile);
+    end;
+    if OldFolders.Count = 0 then
+      Exit;
+    for I := 0 to NewFiles.Count - 1 do
+    begin
+      AFile := NewFiles[I].FSFile;
+      if Assigned(AFile) and AFile.IsDirectory then
+      begin
+        J := OldFolders.Find(AFile.FullPath);
+        if J >= 0 then
+          KeepFolderSize(TFile(OldFolders.List[J]^.Data), AFile);
+      end;
+    end;
+  finally
+    OldFolders.Free;
+  end;
 end;
 
 constructor TFileView.Create(AOwner: TWinControl; AFileSource: IFileSource; APath: String; AFlags: TFileViewFlags = []);
@@ -1541,6 +1597,7 @@ begin
     try
       try
         FileSource.RetrieveProperties(AFile, FilePropertiesNeeded, GetVariantFileProperties);
+        KeepFolderSize(OldFile, AFile);
         propertiesChanged:= AFile.Compare(OldFile);
         if propertiesChanged = [] then Exit;
       finally
@@ -2410,11 +2467,13 @@ begin
   if gListFilesInThread and (GetCurrentThreadID=MainThreadID) then
     AThread := GetWorkersThread;
 
+  FKeepFolderSizes := False;
   if FileSource.Equals(FLastLoadedFileSource) and
      (FLastLoadedPath = CurrentPath) and
      (FAllDisplayFiles.Count > 0) and
      (FForceReload = False) then
   begin
+    FKeepFolderSizes := True;
     // Clone all properties of display files, but don't clone the FS files
     // themselves because new ones will be retrieved from FileSource.
     ClonedDisplayFiles := FAllDisplayFiles.Clone(False);
@@ -3596,6 +3655,10 @@ var
 begin
   ClearRecentlyUpdatedFiles;
 
+  if FKeepFolderSizes and Assigned(FAllDisplayFiles) then
+    KeepFolderSizes(FAllDisplayFiles, NewAllDisplayFiles);
+  FKeepFolderSizes := False;
+
   FFiles.Free;
   FFiles := NewFilteredDisplayFiles;
   NewFilteredDisplayFiles := nil;
@@ -3690,10 +3753,26 @@ begin
   UpdatePathAvailability;
 end;
 
-function TFileView.CheckIfDelayReload: Boolean;
+function TFileView.CheckIfDelayReload(AFinishedWorker: TFileViewWorker): Boolean;
 begin
   Result := ((watch_only_foreground in gWatchDirs) and (not Application.Active)) or
-            (not IsVisibleToUser);
+            (not IsVisibleToUser) or
+            // Reloading would stop the calculation (Show Occupied Space)
+            IsCalculatingSpace(AFinishedWorker);
+end;
+
+function TFileView.IsCalculatingSpace(AFinishedWorker: TFileViewWorker): Boolean;
+var
+  I: Integer;
+begin
+  for I := 0 to FFileViewWorkers.Count - 1 do
+  begin
+    if (FFileViewWorkers[I] <> AFinishedWorker) and
+       (FFileViewWorkers[I] is TCalculateSpaceWorker) and
+       FFileViewWorkers[I].Working then
+      Exit(True);
+  end;
+  Result := False;
 end;
 
 procedure TFileView.DoReload;
@@ -3765,7 +3844,10 @@ end;
 procedure TFileView.ReloadTimerEvent(Sender: TObject);
 begin
   FReloadTimer.Enabled := False;
-  DoReload;
+  if IsCalculatingSpace then
+    FReloadNeeded := True
+  else
+    DoReload;
 end;
 
 procedure TFileView.WatcherEvent(const EventData: TFSWatcherEventData);
@@ -3973,6 +4055,14 @@ begin
     begin
       SortAllDisplayFiles;
       ReDisplayFileList;
+    end;
+
+    // Reload delayed while calculating.
+    if FReloadNeeded and not FReloadTimer.Enabled and
+       not CheckIfDelayReload(Worker) then
+    begin
+      FReloadTimer.Interval := MinimumReloadInterval;
+      FReloadTimer.Enabled  := True;
     end;
   end;
 end;
