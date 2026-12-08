@@ -757,14 +757,12 @@ procedure TFileView.SetCurrentPathInNewThread(const NewPath: String);
 begin
   self.beginLoadProcess;
   FPathInNewThread:= NewPath;
-  Writeln(FPathInNewThread);
   TThread.ExecuteInThread(@self.callSetCurrentPathFromNewThread);
   // FPathInNewThread reset in callSetCurrentPathFromNewThread
 end;
 
 procedure TFileView.callSetCurrentPathFromNewThread;
 begin
-  Writeln(FPathInNewThread);
   self.SetCurrentPath(FPathInNewThread);
   self.endLoadProcess;
   FPathInNewThread:= EmptyStr;
