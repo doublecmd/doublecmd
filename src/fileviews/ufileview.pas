@@ -128,12 +128,12 @@ type
     procedure doUpdateViewInMainThread;
     procedure doUpdateTitleInMainThread;
     procedure doOnAfterChangePathInMainThread;
-    procedure SetActiveFileInMainThread(aFilePath: String);
   public
     procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
     function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
     procedure SetCurrentPathInNewThread(const NewPath: String);
     procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
+    procedure SetActiveFileInMainThread(aFilePath: String);
   private
     {en
        History of viewed paths and file sources.
@@ -402,6 +402,7 @@ type
     property WorkersThread: TFunctionThread read GetWorkersThread;
 
   public
+    property OnLoadProcessFinishedCallback: TThreadMethod read FOnLoadProcessFinishedCallback write FOnLoadProcessFinishedCallback;
     property  DisplayFiles: TDisplayFiles read FFiles;
     property Active: Boolean read FActive write SetActive;
 

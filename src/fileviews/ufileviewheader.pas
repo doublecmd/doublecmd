@@ -14,6 +14,9 @@ type
 
   TFileViewHeader = class(TPanel, IKASPathEditMate)
   private
+    FActiveFileAtLoadProcessFinished: String;
+    procedure callSetActiveFileAtLoadProcessFinished;
+  private
     FFileView: TFileView;
     FAddressLabel: TPathLabel;
     FPathLabel: TPathLabel;
@@ -108,6 +111,12 @@ begin
   FPathEdit.Visible := False;
 end;
 
+procedure TFileViewHeader.callSetActiveFileAtLoadProcessFinished;
+begin
+  FFileView.SetActiveFileInMainThread(FActiveFileAtLoadProcessFinished);
+  FActiveFileAtLoadProcessFinished:= EmptyStr;
+end;
+
 procedure TFileViewHeader.PathLabelClick(Sender: TObject);
 var
   walkPath, selectedDir, dirNameToSelect: String;
@@ -119,14 +128,15 @@ begin
     // User clicked on a subdirectory of the path.
     walkPath := FFileView.CurrentPath;
     selectedDir := FPathLabel.SelectedDir;
-    FFileView.CurrentPath := selectedDir;
-
     while (Length(walkPath) > Length(selectedDir) + 1) do
     begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-    FFileView.SetActiveFile(dirNameToSelect);
+
+    FActiveFileAtLoadProcessFinished:= dirNameToSelect;
+    FFileView.OnLoadProcessFinishedCallback:= @self.callSetActiveFileAtLoadProcessFinished;
+    FFileView.SetCurrentPathInNewThread(selectedDir);
   end
   else
     tmViewHistoryMenu.Enabled:=TRUE; //Let's start timer. If it's a double-click, we'll abort timer otherwise we'll show history as before but 250ms later.
