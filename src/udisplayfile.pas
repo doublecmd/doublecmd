@@ -46,6 +46,7 @@ type
     FDisplayName: String;
     FDisplayNameNoExt: String;
     FDisplayExt: String;
+    FSortKeys: Pointer;
     procedure SetIcon(AValue: TBitmap);
     procedure SetDisplayName(const AName: String);
 
@@ -89,6 +90,11 @@ type
     property RecentlyUpdatedPct: Integer read FRecentlyUpdatedPct write FRecentlyUpdatedPct;
     property Busy: TDisplayFileBusy read FBusy write FBusy;
     property Tag: PtrInt read FTag write FTag;
+    {en
+       Set by the file sorter only while it sorts a list (macOS: the names
+       as CFStrings, so they are not made again for every comparison).
+    }
+    property SortKeys: Pointer read FSortKeys write FSortKeys;
 
   end;
 
