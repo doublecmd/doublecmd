@@ -102,6 +102,7 @@ type
   protected
     FLoadProcessState: TFileViewLoadProcessState;
     FLoadProcessLock: TCriticalSection;
+    FOnLoadProcessFinishedCallback: TThreadMethod;
     function isLoadProcessing: Boolean; inline;
     function isCreateWorkerWorking: Boolean; inline;
     procedure beginLoadProcess;
@@ -113,12 +114,15 @@ type
     FDisplayFileInNewThread: TDisplayFile;
     FFolderModeInNewThread: Boolean;
     FFileSourceInNewThread: IFileSource;
+    FActiveFileAtLoadProcessFinished: String;
     FPathInNewThread: String;
     FFileSourceIndexInNewThread: Integer;
     FPathIndexInNewThread: Integer;
     procedure callChooseFileFromNewThread;
     procedure callAddFileSourceFromNewThread;
-    procedure callGoToHistoryIndexFromThread;
+    procedure callSetCurrentPathFromNewThread;
+    procedure callGoToHistoryIndexFromNewThread;
+    procedure callSetActiveFileAtLoadProcessFinished;
     procedure callOnAfterChangePathFromMainThread;
     procedure callSetActiveFileFromMainThread;
     procedure doUpdateViewInMainThread;
@@ -128,6 +132,7 @@ type
   public
     procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
     function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
+    procedure SetCurrentPathInNewThread(const NewPath: String);
     procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
   private
     {en
@@ -701,6 +706,10 @@ end;
 procedure TFileView.onLoadProcessFinished;
 begin
   SetLoadingFileListLongTime(False);
+  if Assigned(FOnLoadProcessFinishedCallback) then begin
+    FOnLoadProcessFinishedCallback();
+    FOnLoadProcessFinishedCallback:= nil;
+  end;
 end;
 
 procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
@@ -743,21 +752,44 @@ begin
   self.endLoadProcess;
 end;
 
+procedure TFileView.SetCurrentPathInNewThread(const NewPath: String);
+begin
+  self.beginLoadProcess;
+  FPathInNewThread:= NewPath;
+  Writeln(FPathInNewThread);
+  TThread.ExecuteInThread(@self.callSetCurrentPathFromNewThread);
+  // FPathInNewThread reset in callSetCurrentPathFromNewThread
+end;
+
+procedure TFileView.callSetCurrentPathFromNewThread;
+begin
+  Writeln(FPathInNewThread);
+  self.SetCurrentPath(FPathInNewThread);
+  self.endLoadProcess;
+  FPathInNewThread:= EmptyStr;
+end;
+
 procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
 begin
   self.beginLoadProcess;
   FFileSourceIndexInNewThread:= aFileSourceIndex;
   FPathIndexInNewThread:= aPathIndex;
   if gListFilesInThread then
-    TThread.ExecuteInThread(@self.callGoToHistoryIndexFromThread)
+    TThread.ExecuteInThread(@self.callGoToHistoryIndexFromNewThread)
   else
-    self.callGoToHistoryIndexFromThread;
+    self.callGoToHistoryIndexFromNewThread;
 end;
 
-procedure TFileView.callGoToHistoryIndexFromThread;
+procedure TFileView.callGoToHistoryIndexFromNewThread;
 begin
   self.GoToHistoryIndex(FFileSourceIndexInNewThread, FPathIndexInNewThread);
   self.endLoadProcess;
+end;
+
+procedure TFileView.callSetActiveFileAtLoadProcessFinished;
+begin
+  self.SetActiveFileInMainThread(FActiveFileAtLoadProcessFinished);
+  FActiveFileAtLoadProcessFinished:= EmptyStr;
 end;
 
 procedure TFileView.doUpdateViewInMainThread;
@@ -3233,8 +3265,14 @@ begin
     sUpLevel:= FileSource.GetParentDir(CurrentPath);
     if sUpLevel <> EmptyStr then
     begin
-      CurrentPath := sUpLevel;
-      SetActiveFileInMainThread(PreviousSubDirectory);
+      if FLoadProcessState = lpsLoadingInBackground then begin
+        CurrentPath := sUpLevel;
+        SetActiveFileInMainThread(PreviousSubDirectory);
+      end else begin
+        FActiveFileAtLoadProcessFinished:= PreviousSubDirectory;
+        FOnLoadProcessFinishedCallback:= @self.callSetActiveFileAtLoadProcessFinished;
+        self.SetCurrentPathInNewThread(sUpLevel);
+      end;
     end;
   end;
 end;
