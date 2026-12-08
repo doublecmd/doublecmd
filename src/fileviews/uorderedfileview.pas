@@ -62,6 +62,13 @@ type
     FRangeSelectionEndIndex: Integer;
     FRangeSelectionState: Boolean;
     FUpdatingActiveFile: Boolean;
+    {en
+       Set while the cursor is put on the first file after loading a file
+       list: that position is not reported to OnChangeActiveFile, because
+       DisplayFileListChanged moves the cursor back to the previous file.
+    }
+    FHoldActiveFileChange: Boolean;
+    FActiveFileChangePending: Boolean;
     procedure InvertActiveFile;
     procedure AfterChangePath; override;
     procedure CreateDefault(AOwner: TWinControl); override;
@@ -70,6 +77,7 @@ type
     procedure DoHandleKeyDownWhenLoading(var Key: Word; Shift: TShiftState); override;
     procedure DoSelectionChanged; override; overload;
     procedure DoSelectionChanged(FileIndex: PtrInt); overload;
+    procedure DisplayFileListChanged; override;
     procedure EnsureDisplayProperties; override;
     function GetActiveDisplayFile: TDisplayFile; override;
     function GetActiveFileIndex: PtrInt; virtual; abstract;
@@ -299,8 +307,13 @@ begin
       SetLastActiveFile(NewFileIndex, TopRowIndex);
     end;
 
-    if Assigned(OnChangeActiveFile) then
+    if FHoldActiveFileChange then
+      FActiveFileChangePending := True
+    else if Assigned(OnChangeActiveFile) then
+    begin
+      FActiveFileChangePending := False;
       OnChangeActiveFile(Self, FFiles[NewFileIndex].FSFile);
+    end;
 
     if FlatView and (FSelectedCount = 0) then UpdateFlatFileName;
   end;
@@ -413,6 +426,24 @@ begin
   if IsFileIndexInRange(FileIndex) then
     RedrawFile(FileIndex);
   UpdateRangeSelectionState;
+end;
+
+procedure TOrderedFileView.DisplayFileListChanged;
+var
+  Index: PtrInt;
+begin
+  inherited DisplayFileListChanged;
+
+  // The cursor was put on the first file when the file list was loaded and
+  // has not been reported since: report the file that is now active.
+  FHoldActiveFileChange := False;
+  if FActiveFileChangePending then
+  begin
+    FActiveFileChangePending := False;
+    Index := GetActiveFileIndex;
+    if IsFileIndexInRange(Index) and Assigned(OnChangeActiveFile) then
+      OnChangeActiveFile(Self, FFiles[Index].FSFile);
+  end;
 end;
 
 procedure TOrderedFileView.EnsureDisplayProperties;
@@ -912,6 +943,7 @@ begin
       if Result then
       begin
           SetUpdate(Index);
+          FActiveFileChangePending := False;
           if Assigned(OnChangeActiveFile) then
             OnChangeActiveFile(Self, FFiles[Index].FSFile);
           Exit(True);
@@ -934,6 +966,7 @@ begin
           else begin
             SetUpdate(FFiles.Count - 1);
           end;
+          FActiveFileChangePending := False;
           if Assigned(OnChangeActiveFile) then
             OnChangeActiveFile(Self, FFiles[FLastActiveFileIndex].FSFile);
         end;
