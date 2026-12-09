@@ -46,6 +46,20 @@ var
 begin
   try
     configPath:= StartupInfo^.PluginConfDir + 'MacCloud.json';
+
+    // the initialization of WFX plugins is somewhat unique， it is possible that:
+    // 1. first call FsInit(), then call ExtensionInitialize(), and subsequently
+    //    call other functions (ExtensionInitialize() may be called multiple times)
+    //    it is what happens during normal use of WFX Plugins
+    // 2. First call ExtensionInitialize(), then call other functions;
+    //    do not call FsInit() at all.
+    //    for example, when opening the properties of a WFX Plugin within
+    //    the VFS list, the WFXPluginFileSource is not created;
+    //    however, LoadModule() is invoked.
+    // therefore, a WFX Plugin cannot rely on FsInit() necessarily being called
+    if WFXMacCloudPlugin = nil then
+      WFXMacCloudPlugin:= TWFXMacCloudPlugin.Create( 0, nil, nil );
+
     if WFXMacCloudPlugin <> nil then begin
       WFXMacCloudPlugin.configPath:= configPath;
       WFXMacCloudPlugin.pluginPath:= StartupInfo^.PluginDir;
