@@ -117,11 +117,13 @@ type
     FFileSourceInNewThread: IFileSource;
     FActiveFileAtLoadProcessFinished: String;
     FPathInNewThread: String;
+    FURIInNewThread: String;
     FFileSourceIndexInNewThread: Integer;
     FPathIndexInNewThread: Integer;
     procedure callChooseFileFromNewThread;
     procedure callAddFileSourceFromNewThread;
     procedure callSetCurrentPathFromNewThread;
+    procedure callSetURIFromNewThread;
     procedure callGoToHistoryIndexFromNewThread;
     procedure callSetActiveFileAtLoadProcessFinished;
     procedure callOnAfterChangePathFromMainThread;
@@ -133,6 +135,7 @@ type
     procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
     function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
     procedure SetCurrentPathInNewThread(const NewPath: String);
+    procedure SetURIInNewThread(const uri: String);
     procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
     procedure SetActiveFileInMainThread(aFilePath: String);
   private
@@ -313,6 +316,7 @@ type
     function GetCurrentPath: String; virtual;
     function GetCurrentRealPath: String; virtual;
     procedure SetCurrentPath(NewPath: String); virtual;
+    procedure SetURI(const uri: String);
     function GetActiveDisplayFile: TDisplayFile; virtual; abstract;
     function GetWorkersThread: TFunctionThread;
     procedure InvertFileSelection(AFile: TDisplayFile; bNotify: Boolean = True);
@@ -765,6 +769,23 @@ begin
     self.callAddFileSourceFromNewThread;
   Result:= True;
   // FFileSourceInNewThread / FPathInNewThread reset in callAddFileSourceFromNewThread
+end;
+
+procedure TFileView.SetURIInNewThread(const uri: String);
+begin
+  self.beginLoadProcess;
+  FURIInNewThread:= uri;
+  if gListFilesInThread then
+    TThread.ExecuteInThread(@self.callSetURIFromNewThread)
+  else
+    self.callAddFileSourceFromNewThread;
+end;
+
+procedure TFileView.callSetURIFromNewThread;
+begin
+  self.SetURI(FURIInNewThread);
+  FURIInNewThread:= EmptyStr;
+  self.endLoadProcess;
 end;
 
 procedure TFileView.callAddFileSourceFromNewThread;
@@ -1880,6 +1901,25 @@ begin
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
     {$ENDIF}
+  end;
+end;
+
+procedure TFileView.SetURI(const uri: String);
+var
+  AClass: TFileSourceClass;
+begin
+  AClass:= gVfsModuleList.GetFileSource(uri);
+
+  // Check file name on the local file system only
+  if not ((AClass = nil) and FileExists(FileSource,uri)) then
+  begin
+    if not ChooseFileSource(self, IncludeTrailingPathDelimiter(uri), True) then
+      Exit;
+  end
+  else begin
+    if not ChooseFileSource(self, IncludeTrailingPathDelimiter(ExtractFileDir(uri)), True) then
+      Exit;
+    self.SetActiveFile(ExtractFileName(uri));
   end;
 end;
 
