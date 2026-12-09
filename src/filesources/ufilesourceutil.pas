@@ -294,14 +294,14 @@ begin
         aFileView.AddFileSourceInNewThread(FileSource, RemotePath)
       // If found FileSource is same as current then simply change path
       else if aFileView.FileSource.Equals(FileSource) then
-        aFileView.CurrentPath := aPath
+        aFileView.SetCurrentPathInNewThread(aPath)
       // Else create new FileSource with given path
       else
         aFileView.AddFileSourceInNewThread(FileSource, aPath);
     end
   // If current FileSource has address
   else if bLocal and (Length(aFileView.CurrentAddress) > 0) then
-     aFileView.CurrentPath := aPath
+     aFileView.SetCurrentPathInNewThread(aPath)
   // Else use FileSystemFileSource
   else
     begin
@@ -402,9 +402,9 @@ begin
   with aFileView do
   begin
     if TFileSystemFileSource.ClassNameIs(FileSource.ClassName) then
-      CurrentPath := aPath
+      SetCurrentPathInNewThread(aPath)
     else
-      AddFileSource(TFileSystemFileSource.GetFileSource, aPath);
+      AddFileSourceInNewThread(TFileSystemFileSource.GetFileSource, aPath);
   end;
 end;
 

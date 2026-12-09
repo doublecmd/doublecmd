@@ -105,6 +105,7 @@ type
     FOnLoadProcessFinishedCallback: TThreadMethod;
     function isLoadProcessing: Boolean; inline;
     function isCreateWorkerWorking: Boolean; inline;
+    procedure SetOnLoadProcessFinishedCallback(const callback: TThreadMethod);
     procedure beginLoadProcess;
     procedure endLoadProcess;
     procedure onLoadProcessStarting; virtual;
@@ -402,7 +403,7 @@ type
     property WorkersThread: TFunctionThread read GetWorkersThread;
 
   public
-    property OnLoadProcessFinishedCallback: TThreadMethod read FOnLoadProcessFinishedCallback write FOnLoadProcessFinishedCallback;
+    property OnLoadProcessFinishedCallback: TThreadMethod read FOnLoadProcessFinishedCallback write SetOnLoadProcessFinishedCallback;
     property  DisplayFiles: TDisplayFiles read FFiles;
     property Active: Boolean read FActive write SetActive;
 
@@ -656,7 +657,7 @@ implementation
 uses
   Clipbrd, Dialogs, LCLProc, LCLType, Forms, dmCommonData,
   uShellExecute, fMaskInputDlg, uMasks, DCOSUtils, uOSUtils, DCStrUtils,
-  uDCUtils, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
+  uDCUtils, uLog, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
   uFileViewNotebook, uSearchTemplate, uKeyboard, uFileFunctions,
   fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels,
   DCClasses, LCLVersion;
@@ -674,13 +675,24 @@ begin
   Result := GetCurrentWorkType = fvwtCreate;
 end;
 
+procedure TFileView.SetOnLoadProcessFinishedCallback(const callback: TThreadMethod);
+begin
+  if FLoadProcessState <> lpsNotLoading then
+    LogWrite( 'TFileView.SetOnLoadProcessFinishedCallback: Non-Blocking: Reentrancy error occurred!', lmtError );
+  {$IFDEF DEVELOPER_ASSERT}Assert( FLoadProcessState=lpsNotLoading, 'Non-Blocking: Reentrancy error occurred!' );{$ENDIF}
+  FOnLoadProcessFinishedCallback:= callback;
+end;
+
 procedure TFileView.beginLoadProcess;
 begin
   FLoadProcessLock.Acquire;
   try
-    if gListFilesInThread then
-      FLoadProcessState:= lpsLoadingInBackground
-    else
+    if gListFilesInThread then begin
+      if FLoadProcessState <> lpsNotLoading then
+        LogWrite( 'TFileView.beginLoadProcess: Non-Blocking: Reentrancy error occurred!', lmtError );
+      {$IFDEF DEVELOPER_ASSERT}Assert( FLoadProcessState=lpsNotLoading, 'Non-Blocking: Reentrancy error occurred!' );{$ENDIF}
+      FLoadProcessState:= lpsLoadingInBackground;
+    end else
       FLoadProcessState:= lpsLoadingInMainThread;
     self.onLoadProcessStarting;
   finally
@@ -715,9 +727,14 @@ end;
 
 procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
 begin
+  if self.isLoadProcessing then begin
+    self.ChooseFile(AFile, FolderMode);
+    Exit;
+  end;
+
+  self.beginLoadProcess;
   FDisplayFileInNewThread:= AFile.Clone(True);
   FFolderModeInNewThread:= FolderMode;
-  self.beginLoadProcess;
   if gListFilesInThread then
     TThread.ExecuteInThread(@self.callChooseFileFromNewThread)
   else
@@ -734,6 +751,11 @@ end;
 
 function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
 begin
+  if self.isLoadProcessing then begin
+    self.AddFileSource(aFileSource, aPath);
+    Exit;
+  end;
+
   self.beginLoadProcess;
   FFileSourceInNewThread:= aFileSource;
   FPathInNewThread:= aPath;
@@ -755,6 +777,11 @@ end;
 
 procedure TFileView.SetCurrentPathInNewThread(const NewPath: String);
 begin
+  if self.isLoadProcessing then begin
+    self.SetCurrentPath(NewPath);
+    Exit;
+  end;
+
   self.beginLoadProcess;
   FPathInNewThread:= NewPath;
   TThread.ExecuteInThread(@self.callSetCurrentPathFromNewThread);
@@ -770,6 +797,11 @@ end;
 
 procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
 begin
+  if self.isLoadProcessing then begin
+    self.GoToHistoryIndex(aFileSourceIndex, aPathIndex);
+    Exit;
+  end;
+
   self.beginLoadProcess;
   FFileSourceIndexInNewThread:= aFileSourceIndex;
   FPathIndexInNewThread:= aPathIndex;
