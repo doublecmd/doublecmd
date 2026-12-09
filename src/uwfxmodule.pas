@@ -62,6 +62,13 @@ type
 
   TWFXModule = class(TPluginWDX)
   private
+    FMainWinInMainThread: HWND;
+    FRemoteNameInMainThread: String;
+    FVerbInMainThread: String;
+    FWfxExecuteFileResultInMainThread: Integer;
+    procedure callWfxExecuteFileFromMainThread;
+    function doWfxExecuteFileInMainThread(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+  private
     FBackgroundFlags: Integer;
     FIconMutex: TRTLCriticalSection;
   public
@@ -345,6 +352,23 @@ end;
 
 { TWFXModule }
 
+function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+begin
+  FMainWinInMainThread:= MainWin;
+  FRemoteNameInMainThread:= RemoteName;
+  FVerbInMainThread:= Verb;
+  TThread.Synchronize(nil, @self.callWfxExecuteFileFromMainThread);
+  Result:= FWfxExecuteFileResultInMainThread;
+  FMainWinInMainThread:= 0;
+  FRemoteNameInMainThread:= EmptyStr;
+  FVerbInMainThread:= EmptyStr;
+end;
+
+procedure TWFXModule.callWfxExecuteFileFromMainThread;
+begin
+  FWfxExecuteFileResultInMainThread:= self.doWfxExecuteFileInMainThread(FMainWinInMainThread, FRemoteNameInMainThread, FVerbInMainThread);
+end;
+
 function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
 begin
   try
@@ -390,7 +414,7 @@ begin
     FsStatusInfo(PAnsiChar(CeUtf8ToSys(RemoteDir)), InfoStartEnd, InfoOperation);
 end;
 
-function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+function TWFXModule.doWfxExecuteFileInMainThread(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
 var
   pacRemoteName: PAnsiChar;
   pwcRemoteName: PWideChar;
