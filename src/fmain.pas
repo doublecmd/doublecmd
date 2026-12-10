@@ -979,10 +979,11 @@ type
 
 var
   frmMain: TfrmMain;
-  onFileViewUpdated: TFileViewUpdatedHandler;
   Cons: TCustomPtyDevice = nil;
   ConsLeft: TCustomPtyDevice = nil;
   ConsRight: TCustomPtyDevice = nil;
+
+procedure addFileViewUpdatedHandler(const handler: TFileViewUpdatedHandler);
 
 implementation
 
@@ -1062,6 +1063,23 @@ type
     function CanExpand(Node: TTreeNode): Boolean; override;
     function ShellTreeViewSort(Node1, Node2: TTreeNode): Integer;
   end;
+
+var
+  fileViewUpdatedHandlers: array of TFileViewUpdatedHandler;
+
+procedure addFileViewUpdatedHandler(const handler: TFileViewUpdatedHandler);
+begin
+  SetLength(fileViewUpdatedHandlers, Length(fileViewUpdatedHandlers) + 1);
+  fileViewUpdatedHandlers[High(fileViewUpdatedHandlers)]:= handler;
+end;
+
+procedure notifyFileViewUpdated(const AFileView: TFileView);
+var
+  handler: TFileViewUpdatedHandler;
+begin
+  for handler in fileViewUpdatedHandlers do
+    handler(AFileView);
+end;
 
 function HistoryIndexesToTag(aFileSourceIndex, aPathIndex: Integer): Longint;
 begin
@@ -4996,8 +5014,7 @@ begin
         ANoteBook.Hint := FileView.CurrentPath;
       end;
 
-      if Assigned(onFileViewUpdated) then
-        onFileViewUpdated(FileView);
+      notifyFileViewUpdated(FileView);
 
       if (fspDirectAccess in FileView.FileSource.GetProperties) then
       begin
@@ -5149,8 +5166,7 @@ begin
     actBriefView.Checked:= True
   else if AFileView is TThumbFileView then
     actThumbnailsView.Checked:= True;
-  if Assigned(onFileViewUpdated) then
-    onFileViewUpdated(AFileView);
+  notifyFileViewUpdated(AFileView);
 end;
 
 procedure TfrmMain.UpdateShellTreeView;
