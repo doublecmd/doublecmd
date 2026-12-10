@@ -658,6 +658,9 @@ var
   FtpSend: TFTPSendEx;
   Directory: UnicodeString;
 begin
+  if Path = '' then
+    Path := PathDelim;
+
   New(ListRec);
   ListRec.Index := 0;
   ListRec.Path := Path;
