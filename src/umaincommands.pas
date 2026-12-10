@@ -2412,6 +2412,7 @@ var
   Param, AValue: String;
   sStartPath: String = '';
   ACursor: Boolean = False;
+  AFolderAction: Boolean;
   SelectedFiles: TFiles = nil;
 begin
   with frmMain do
@@ -2434,10 +2435,16 @@ begin
       end;
     end;
 
+    // Keep a single local directory, if the "folder" file type has its own "Edit" action
+    AFolderAction := (SelectedFiles.Count = 1) and
+                     (SelectedFiles[0].IsDirectory or SelectedFiles[0].IsLinkToDirectory) and
+                     ([fspDirectAccess, fspLinksToLocalFiles] * ActiveFrame.FileSource.Properties <> []) and
+                     gExts.GetExtActionCmd(SelectedFiles[0], 'edit', sCmd, sParams, sStartPath, False);
+
     for I := SelectedFiles.Count - 1 downto 0 do
     begin
       aFile := SelectedFiles[I];
-      if aFile.IsDirectory or aFile.IsLinkToDirectory then
+      if (aFile.IsDirectory or aFile.IsLinkToDirectory) and not AFolderAction then
         SelectedFiles.Delete(I);
     end;
 
