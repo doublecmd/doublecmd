@@ -708,8 +708,8 @@ procedure TFileView.endLoadProcess;
 begin
   FLoadProcessLock.Acquire;
   try
-    FLoadProcessState:= lpsNotLoading;
     self.onLoadProcessFinished;
+    FLoadProcessState:= lpsNotLoading;
   finally
     FLoadProcessLock.Release;
   end;
