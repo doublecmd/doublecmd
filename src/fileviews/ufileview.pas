@@ -1919,7 +1919,7 @@ begin
   else begin
     if not ChooseFileSource(self, IncludeTrailingPathDelimiter(ExtractFileDir(uri)), True) then
       Exit;
-    self.SetActiveFile(ExtractFileName(uri));
+    self.SetActiveFileInMainThread(ExtractFileName(uri));
   end;
 end;
 
