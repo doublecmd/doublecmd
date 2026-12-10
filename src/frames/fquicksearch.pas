@@ -60,6 +60,14 @@ type
     procedure btnCancelMouseUp(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
   private
+    FSearchTextInMainThread: String;
+    FSearchOptionsInMainThread: TQuickSearchOptions;
+    FSearchInvertSelectionInMainThread: Boolean;
+    procedure doOnChangeSearchInMainThread(ASearchText: String; const ASearchOptions: TQuickSearchOptions; InvertSelection: Boolean = False);
+    procedure doOnChangeFilterInMainThread(AFilterText: String; const AFilterOptions: TQuickSearchOptions);
+    procedure callOnChangeSearchFromMainThread;
+    procedure callOnChangeFilterFromMainThread;
+  private
     Options: TQuickSearchOptions;
     Mode: TQuickSearchMode;
     Active: Boolean;
@@ -73,7 +81,7 @@ type
     procedure CheckFilesOrDirectoriesDown;
     procedure EndUpdate;
     procedure DoHide;
-    procedure DoOnChangeSearch;
+    procedure DoOnChangeSearchFilter;
     {en
        Loads control states from options values
     }
@@ -235,7 +243,7 @@ begin
     AQuickSearch.FrameExit(nil); // do autohide if needed
 end;
 
-procedure TfrmQuickSearch.DoOnChangeSearch;
+procedure TfrmQuickSearch.DoOnChangeSearchFilter;
 begin
   if FUpdateCount > 0 then
     FNeedsChangeSearch := True
@@ -244,11 +252,9 @@ begin
     Options.LastSearchMode:=Self.Mode;
     case Self.Mode of
       qsSearch:
-        if Assigned(Self.OnChangeSearch) then
-          Self.OnChangeSearch(Self, edtSearch.Text, Options);
+        doOnChangeSearchInMainThread(edtSearch.Text, Options);
       qsFilter:
-        if Assigned(Self.OnChangeFilter) then
-          Self.OnChangeFilter(Self, edtSearch.Text, Options);
+        doOnChangeFilterInMainThread(edtSearch.Text, Options);
     end;
     FNeedsChangeSearch := False;
   end;
@@ -283,8 +289,8 @@ end;
 
 procedure TfrmQuickSearch.Finalize;
 begin
-  Reset;
-  Hide;
+  TThread.Synchronize(nil, @self.Reset);
+  TThread.Synchronize(nil, @self.Hide);
 end;
 
 { TfrmQuickSearch.ProcessParams }
@@ -552,8 +558,7 @@ begin
   FilterText := EmptyStr;
   FilterOptions := Options;
 
-  if Assigned(Self.OnChangeFilter) then
-    Self.OnChangeFilter(Self, EmptyStr, FilterOptions);
+  doOnChangeFilterInMainThread(EmptyStr, FilterOptions);
 end;
 
 procedure TfrmQuickSearch.CancelFilter;
@@ -601,12 +606,47 @@ end;
 procedure TfrmQuickSearch.edtSearchChange(Sender: TObject);
 begin
   Options.Direction := qsdNone;
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.BeginUpdate;
 begin
   Inc(FUpdateCount);
+end;
+
+procedure TfrmQuickSearch.doOnChangeSearchInMainThread(ASearchText: String;
+  const ASearchOptions: TQuickSearchOptions; InvertSelection: Boolean);
+begin
+  if NOT Assigned(Self.OnChangeSearch) then
+    Exit;
+
+  FSearchTextInMainThread:= ASearchText;
+  FSearchOptionsInMainThread:= ASearchOptions;
+  FSearchInvertSelectionInMainThread:= InvertSelection;
+  TThread.Synchronize(nil, @Self.callOnChangeSearchFromMainThread);
+  FSearchTextInMainThread:= EmptyStr;
+end;
+
+procedure TfrmQuickSearch.callOnChangeSearchFromMainThread;
+begin
+  Self.OnChangeSearch(Self, FSearchTextInMainThread, FSearchOptionsInMainThread, FSearchInvertSelectionInMainThread);
+end;
+
+procedure TfrmQuickSearch.doOnChangeFilterInMainThread(
+  AFilterText: String; const AFilterOptions: TQuickSearchOptions);
+begin
+  if NOT Assigned(Self.OnChangeFilter) then
+    Exit;
+
+  FSearchTextInMainThread:= AFilterText;
+  FSearchOptionsInMainThread:= AFilterOptions;
+  TThread.Synchronize(nil, @Self.callOnChangeFilterFromMainThread);
+  FSearchTextInMainThread:= EmptyStr;
+end;
+
+procedure TfrmQuickSearch.callOnChangeFilterFromMainThread;
+begin
+  Self.OnChangeFilter(Self, FSearchTextInMainThread, FSearchOptionsInMainThread);
 end;
 
 procedure TfrmQuickSearch.btnCancelClick(Sender: TObject);
@@ -625,22 +665,16 @@ begin
     begin
       Key := 0;
 
-      if Assigned(Self.OnChangeSearch) then
-      begin
-        Options.Direction:=qsdNext;
-        Self.OnChangeSearch(Self, edtSearch.Text, Options, ssShift in Shift);
-      end;
+      Options.Direction:=qsdNext;
+      doOnChangeSearchInMainThread(edtSearch.Text, Options, ssShift in Shift);
     end;
 
     VK_UP:
     begin
       Key := 0;
 
-      if Assigned(Self.OnChangeSearch) then
-      begin
-        Options.Direction:=qsdPrevious;
-        Self.OnChangeSearch(Self, edtSearch.Text, Options, ssShift in Shift);
-      end;
+      Options.Direction:=qsdPrevious;
+      doOnChangeSearchInMainThread(edtSearch.Text, Options, ssShift in Shift);
     end;
 
     // Request to have CTRL pressed at the same time.
@@ -651,11 +685,8 @@ begin
       begin
         Key := 0;
 
-        if Assigned(Self.OnChangeSearch) then
-        begin
-          Options.Direction := qsdFirst;
-          Self.OnChangeSearch(Self, edtSearch.Text, Options, ssShift in Shift);
-        end;
+        Options.Direction := qsdFirst;
+        doOnChangeSearchInMainThread(edtSearch.Text, Options, ssShift in Shift);
       end;
     end;
 
@@ -667,11 +698,8 @@ begin
       begin
         Key := 0;
 
-        if Assigned(Self.OnChangeSearch) then
-        begin
-          Options.Direction := qsdLast;
-          Self.OnChangeSearch(Self, edtSearch.Text, Options, ssShift in Shift);
-        end;
+        Options.Direction := qsdLast;
+        doOnChangeSearchInMainThread(edtSearch.Text, Options, ssShift in Shift);
       end;
     end;
 
@@ -681,11 +709,8 @@ begin
       begin
         Key := 0;
 
-        if Assigned(Self.OnChangeSearch) then
-        begin
-          Options.Direction := qsdNext;
-          Self.OnChangeSearch(Self, edtSearch.Text, Options, True);
-        end;
+        Options.Direction := qsdLast;
+        doOnChangeSearchInMainThread(edtSearch.Text, Options, True);
       end;
     end;
 
@@ -722,7 +747,7 @@ begin
   if FUpdateCount = 0 then
   begin
     if FNeedsChangeSearch then
-      DoOnChangeSearch;
+      DoOnChangeSearchFilter;
   end;
 end;
 
@@ -775,7 +800,7 @@ begin
 
   Options.Direction := qsdNone;
 
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.sbCaseSensitiveClick(Sender: TObject);
@@ -789,7 +814,7 @@ begin
 
   Options.Direction := qsdNone;
 
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.sbFilesAndDirectoriesClick(Sender: TObject);
@@ -810,7 +835,7 @@ begin
 
   Options.Direction := qsdNone;
 
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.sbMatchBeginningClick(Sender: TObject);
@@ -824,7 +849,7 @@ begin
 
   Options.Direction := qsdNone;
 
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.sbMatchEndingClick(Sender: TObject);
@@ -838,7 +863,7 @@ begin
 
   Options.Direction := qsdNone;
 
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.tglFilterChange(Sender: TObject);
@@ -859,7 +884,7 @@ begin
 
   Options.Direction := qsdNone;
 
-  DoOnChangeSearch;
+  DoOnChangeSearchFilter;
 end;
 
 procedure TfrmQuickSearch.btnMouseUp(Sender: TObject; Button: TMouseButton;
