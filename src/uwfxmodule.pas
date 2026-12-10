@@ -359,6 +359,7 @@ begin
   FVerbInMainThread:= Verb;
   TThread.Synchronize(nil, @self.callWfxExecuteFileFromMainThread);
   Result:= FWfxExecuteFileResultInMainThread;
+  RemoteName:= FRemoteNameInMainThread;
   FMainWinInMainThread:= 0;
   FRemoteNameInMainThread:= EmptyStr;
   FVerbInMainThread:= EmptyStr;
