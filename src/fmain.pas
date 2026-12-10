@@ -720,6 +720,13 @@ type
     procedure WindowStateUpdate(Data: PtrInt);
 {$ENDIF}
   private
+    FFileSourceInMainThread: IFileSource;
+    FFileViewInMainThread: TFileView;
+    FDoFileSourceDefaultViewResultInMainThread: Boolean;
+    function doFileSourceDefaultViewInMainThread(FileSource: IFileSource; var FileView: TFileView): Boolean;
+    procedure callDoFileSourceDefaultViewFromMainThread;
+    function doFileSourceDefaultView(FileSource: IFileSource; var FileView: TFileView): Boolean;
+  private
     { Private declarations }
     FMainSplitterPos: Double;
     PanelSelected: TFilePanelSelect;
@@ -4722,8 +4729,7 @@ begin
   FileView.Free;
 end;
 
-function TfrmMain.FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView;
-  Reason: TChangePathReason; const NewPath: String): Boolean;
+function TfrmMain.doFileSourceDefaultView(FileSource: IFileSource; var FileView: TFileView): Boolean;
 var
   AName: String;
   Index: Integer;
@@ -4734,6 +4740,71 @@ var
   RestoreFocus: Boolean;
   ColSe: TPanelColumnsClass;
   DefaultView: TFileSourceFields;
+begin
+  Result:= True;
+  Page:= TFileViewPage(FileView.NotebookPage);
+  RestoreFocus:= (ActiveFrame = FileView);
+
+  AName:= '<' + FileSource.FileSystem + '>';
+  ColSe:= ColSet.GetColumnSet(AName, FileSource.FileSystem);
+  if (ColSe = nil) then
+  begin
+    if FileSource.GetDefaultView(DefaultView) then
+    begin
+      AWidth:= 0;
+      for Index:= 0 to High(DefaultView) do
+      begin
+        AWidth += DefaultView[Index].Width;
+      end;
+      AClientWidth:= FileView.ClientWidth;
+      // Scale columns width
+      if AWidth < AClientWidth then
+      begin
+        for Index:= 0 to High(DefaultView) do
+        begin
+          Percent:= DefaultView[Index].Width / AWidth;
+          DefaultView[Index].Width:= Floor(AClientWidth * Percent);
+        end;
+      end;
+      ColSe:= TPanelColumnsClass.Create;
+      for Index:= 0 to High(DefaultView) do
+      begin
+        with DefaultView[Index] do
+          ColSe.Add(Header, Content, Width, Align);
+      end;
+      ColSe.FileSystem:= FileSource.FileSystem;
+      ColSe.Name:= AName;
+      ColSet.Add(ColSe);
+    end;
+  end;
+  if Assigned(ColSe) then
+  begin
+    // Save current file view type
+    Page.BackupViewClass := TFileViewClass(FileView.ClassType);
+
+    if (FileView is TColumnsFileView) then
+    begin
+      // Save current columns set name
+      Page.BackupColumnSet:= TColumnsFileView(FileView).ActiveColm;
+      TColumnsFileView(Page.FileView).SetColumnSet(ColSe.Name);
+    end
+    else begin
+      Result:= False;
+      Page.RemoveComponent(FileView);
+      Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(FileView));
+      FileView:= TColumnsFileView.Create(Page, FileView, ColSe.Name);
+      if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
+      if RestoreFocus then Page.FileView.SetFocus;
+    end;
+    Page.BackupViewMode:= FileSource.FileSystem;
+  end;
+end;
+
+function TfrmMain.FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView;
+  Reason: TChangePathReason; const NewPath: String): Boolean;
+var
+  Page: TFileViewPage;
+  RestoreFocus: Boolean;
 begin
   Result:= True;
 
@@ -4749,59 +4820,7 @@ begin
     RestoreFocus:= (ActiveFrame = FileView);
     if (fspDefaultView in FileSource.Properties) then
     begin
-      AName:= '<' + FileSource.FileSystem + '>';
-      ColSe:= ColSet.GetColumnSet(AName, FileSource.FileSystem);
-      if (ColSe = nil) then
-      begin
-        if FileSource.GetDefaultView(DefaultView) then
-        begin
-          AWidth:= 0;
-          for Index:= 0 to High(DefaultView) do
-          begin
-            AWidth += DefaultView[Index].Width;
-          end;
-          AClientWidth:= FileView.ClientWidth;
-          // Scale columns width
-          if AWidth < AClientWidth then
-          begin
-            for Index:= 0 to High(DefaultView) do
-            begin
-              Percent:= DefaultView[Index].Width / AWidth;
-              DefaultView[Index].Width:= Floor(AClientWidth * Percent);
-            end;
-          end;
-          ColSe:= TPanelColumnsClass.Create;
-          for Index:= 0 to High(DefaultView) do
-          begin
-            with DefaultView[Index] do
-              ColSe.Add(Header, Content, Width, Align);
-          end;
-          ColSe.FileSystem:= FileSource.FileSystem;
-          ColSe.Name:= AName;
-          ColSet.Add(ColSe);
-        end;
-      end;
-      if Assigned(ColSe) then
-      begin
-        // Save current file view type
-        Page.BackupViewClass := TFileViewClass(FileView.ClassType);
-
-        if (FileView is TColumnsFileView) then
-        begin
-          // Save current columns set name
-          Page.BackupColumnSet:= TColumnsFileView(FileView).ActiveColm;
-          TColumnsFileView(Page.FileView).SetColumnSet(ColSe.Name);
-        end
-        else begin
-          Result:= False;
-          Page.RemoveComponent(FileView);
-          Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(FileView));
-          FileView:= TColumnsFileView.Create(Page, FileView, ColSe.Name);
-          if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
-          if RestoreFocus then Page.FileView.SetFocus;
-        end;
-        Page.BackupViewMode:= FileSource.FileSystem;
-      end;
+      Result:= doFileSourceDefaultViewInMainThread(FileSource, FileView);
     end
     else if (Length(Page.BackupViewMode) > 0) then
     begin
@@ -8159,6 +8178,23 @@ begin
   AllProgressOnUpdateTimer(Timer);
   Timer.Enabled := (gPanelOfOp or gProgInMenuBar) and
                    (OperationsManager.OperationsCount > 0);
+end;
+
+function TfrmMain.doFileSourceDefaultViewInMainThread(FileSource: IFileSource; var FileView: TFileView): Boolean;
+begin
+  FFileSourceInMainThread:= FileSource;
+  FFileViewInMainThread:= FileView;
+  TThread.Synchronize(nil, @self.callDoFileSourceDefaultViewFromMainThread);
+  FileView:= FFileViewInMainThread;
+  Result:= FDoFileSourceDefaultViewResultInMainThread;
+
+  FFileSourceInMainThread:= nil;
+  FFileViewInMainThread:= nil;
+end;
+
+procedure TfrmMain.callDoFileSourceDefaultViewFromMainThread;
+begin
+  FDoFileSourceDefaultViewResultInMainThread:= self.doFileSourceDefaultView(FFileSourceInMainThread, FFileViewInMainThread);
 end;
 
 procedure TfrmMain.SetPanelDrive(aPanel: TFilePanelSelect; Drive: PDrive; ActivateIfNeeded: Boolean);
