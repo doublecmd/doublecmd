@@ -129,10 +129,7 @@ type
 
   TFileViewNotebook = class(TPageControl)
   protected
-    FFileViewInMainThread: TFileView;
-    FNewPageResultInMainThread: TFileViewPage;
-    procedure doNewPageInMainThread;
-
+    procedure doNewPageInMainThread(const param: TObject);
   private
     FNotebookSide: TFilePanelSelect;
     FStartDrag: Boolean;
@@ -215,6 +212,7 @@ uses
   LCLIntf,
   LazUTF8,
   uGlobs,
+  uThreadCoordinator,
   uColumnsFileView,
   uFileSource
   {$IF DEFINED(LCLGTK2)}
@@ -561,18 +559,28 @@ begin
     Result := nil;
 end;
 
-procedure TFileViewNotebook.doNewPageInMainThread;
+type
+  TMTNewPageParam = class
+    CloneFromView: TFileView;
+    ret: TFileViewPage;
+  end;
+
+procedure TFileViewNotebook.doNewPageInMainThread(const param: TObject);
+var
+  npParam: TMTNewPageParam absolute param;
 begin
-  FNewPageResultInMainThread:= self.NewPage(FFileViewInMainThread);
+  npParam.ret:= self.NewPage(npParam.CloneFromView);
 end;
 
 function TFileViewNotebook.NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
+var
+  npParam: TMTNewPageParam;
 begin
-  FFileViewInMainThread:= CloneFromView;
-  TThread.Synchronize(nil, @doNewPageInMainThread);
-  Result:= FNewPageResultInMainThread;
-  FFileViewInMainThread:= nil;
-  FNewPageResultInMainThread:= nil;
+  npParam:= TMTNewPageParam.Create;
+  npParam.CloneFromView:= CloneFromView;
+  TMTCoordinator.ui(@doNewPageInMainThread, npParam);
+  Result:= npParam.ret;
+  npParam.Free;
 end;
 
 procedure TFileViewNotebook.RemovePage(Index: Integer);
