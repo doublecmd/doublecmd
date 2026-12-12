@@ -180,6 +180,61 @@ type
     destructor Destroy; override;
   end;
 
+procedure FormatProcess(Process: TProcessUTF8;
+                        const ExtTool: TExternalToolOptions;
+                        Files: TStringList; Count: Integer);
+var
+  I: Integer;
+  sCmd, sParams, ACommand: String;
+begin
+  with ExtTool do
+  begin
+    sCmd:= ReplaceEnvVars(Path);
+
+    if not RunInTerminal then
+    begin
+      if Parameters <> EmptyStr then
+        CommandToList(Parameters, Process.Parameters);
+
+      for I := 0 to Count - 1 do
+        Process.Parameters.Add(Files[I]);
+    end
+    else begin
+      ACommand := QuoteStr(sCmd);
+
+      if Parameters <> EmptyStr then
+        ACommand := ACommand + ' ' + Parameters;
+
+      for I := 0 to Count - 1 do
+        ACommand := ACommand + ' ' + QuoteStr(Files[I]);
+
+      if KeepTerminalOpen = termStayOpen then
+      begin
+        sCmd := gRunInTermStayOpenCmd;
+        sParams := gRunInTermStayOpenParams;
+      end
+      else begin
+        sCmd := gRunInTermCloseCmd;
+        sParams := gRunInTermCloseParams;
+      end;
+
+      CommandToList(sParams, Process.Parameters);
+
+      for I:= 0 to Process.Parameters.Count - 1 do
+      begin
+        if Pos(CnstUserCommand, Process.Parameters[I]) > 0 then
+        begin
+          Process.Parameters[I] := StringReplace(Process.Parameters[I], CnstUserCommand, ACommand, []);
+          Break;
+        end;
+      end;
+    end;
+  end;
+
+  Process.Executable := sCmd;
+  Process.Options := [poWaitOnExit];
+end;
+
 procedure RunExtTool(const ExtTool: TExternalToolOptions; sFileName: String);
 var
   sCmd: String;
@@ -633,41 +688,16 @@ end;
 
 procedure TExtToolWaitThread.Execute;
 var
-  I: Integer;
   StartTime: QWord;
   Process : TProcessUTF8;
-  sCmd, sSecureEmptyStr: String;
 begin
   try
     Process := TProcessUTF8.Create(nil);
     try
-      with gExternalTools[FExternalTool] do
-      begin
-        sCmd := ReplaceEnvVars(Path);
-        // TProcess arguments must be enclosed with double quotes and not escaped.
-        if RunInTerminal then
-        begin
-          sCmd := QuoteStr(sCmd);
-          if Parameters <> EmptyStr then
-            sCmd := sCmd + ' ' + Parameters;
-          for I := 0 to FFileList.Count - 1 do
-            sCmd := sCmd + ' ' + QuoteStr(FFileList[I]);
-          sSecureEmptyStr := EmptyStr; // Let's play safe and don't let EmptyStr being passed as "VAR" parameter of "FormatTerminal"
-          FormatTerminal(sCmd, sSecureEmptyStr, False);
-        end
-        else
-        begin
-          sCmd := '"' + sCmd + '"';
-          if Parameters <> EmptyStr then
-            sCmd := sCmd + ' ' + Parameters;
-          for I := 0 to FFileList.Count - 1 do
-            sCmd := sCmd + ' "' + FFileList[I] + '"';
-        end;
-      end;
+      FormatProcess(Process, gExternalTools[FExternalTool], FFileList, FFileList.Count);
 
-      Process.CommandLine := sCmd;
-      Process.Options := [poWaitOnExit];
       StartTime:= GetTickCount64;
+
       Process.Execute;
 
       // If an editor closes within gEditWaitTime amount of milliseconds,
@@ -740,36 +770,14 @@ end;
 procedure TViewerWaitThread.Execute;
 var
   Process : TProcessUTF8;
-  sCmd, sSecureEmptyStr: String;
 begin
   Process := TProcessUTF8.Create(nil);
-
-  with gExternalTools[etViewer] do
-  begin
-    sCmd := ReplaceEnvVars(Path);
-    // TProcess arguments must be enclosed with double quotes and not escaped.
-    if RunInTerminal then
-    begin
-      sCmd := QuoteStr(sCmd);
-      if Parameters <> EmptyStr then
-        sCmd := sCmd + ' ' + Parameters;
-      sCmd := sCmd + ' ' + QuoteStr(FFileList.Strings[0]);
-      sSecureEmptyStr := EmptyStr; //Let's play safe and don't let EmptyStr being passed as "VAR" parameter of "FormatTerminal"
-      FormatTerminal(sCmd, sSecureEmptyStr, False);
-    end
-    else
-    begin
-      sCmd := '"' + sCmd + '"';
-      if Parameters <> EmptyStr then
-        sCmd := sCmd + ' ' + Parameters;
-      sCmd := sCmd + ' "' + FFileList.Strings[0] + '"';
-    end;
+  try
+    FormatProcess(Process, gExternalTools[etViewer], FFileList, 1);
+    Process.Execute;
+  finally
+    Process.Free;
   end;
-
-  Process.CommandLine := sCmd;
-  Process.Options := [poWaitOnExit];
-  Process.Execute;
-  Process.Free;
 end;
 
 { PrepareData }
