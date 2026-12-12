@@ -240,7 +240,8 @@ const
   // 15 -  Move custom columns colors to colors.json
   // 16 -  Move DirectoryHotList to localconfig.xml
   // 17 -  add focDeleteReadOnly/focDeleteHiddenSystem to gFileOperationsConfirmations, and they need to be enabled by default
-  ConfigVersion = 17;
+  // 18 -  fixed terminal parameters
+  ConfigVersion = 18;
 
   twmSingle = 0;
   twmPerPanel = 1;
@@ -2819,6 +2820,14 @@ begin
       gRunInTermCloseParams := GetValue(Node, 'RunInTerminalCloseParams', RunInTermCloseParams);
       gRunInTermStayOpenCmd := GetValue(Node, 'RunInTerminalStayOpenCmd', RunInTermStayOpenCmd);
       gRunInTermStayOpenParams := GetValue(Node, 'RunInTerminalStayOpenParams', RunInTermStayOpenParams);
+
+      if LoadedConfigVersion < 18 then
+      begin
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '''{command}''', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '''{command}''', '{command}', [rfIgnoreCase]);
+      end;
 
       gOnlyOneAppInstance := GetValue(Node, 'OnlyOneAppInstance', gOnlyOneAppInstance);
       gLynxLike := GetValue(Node, 'LynxLike', gLynxLike);

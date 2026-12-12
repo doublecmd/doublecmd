@@ -1262,6 +1262,8 @@ begin
 end;
 
 procedure TFileView.DoHandleKeyDown(var Key: Word; Shift: TShiftState);
+var
+  ACommand: String;
 begin
   case Key of
 
@@ -1287,7 +1289,8 @@ begin
         begin
           if IsActiveItemValid then
           begin
-            ProcessExtCommandFork(CurrentPath + GetActiveDisplayFile.FSFile.Name, '', CurrentPath, nil, True, True);
+            ACommand:= QuoteStr(GetActiveDisplayFile.FSFile.FullPath);
+            ProcessExtCommandFork(ACommand, '', CurrentPath, nil, True, True);
             Key := 0;
           end;
         end;
