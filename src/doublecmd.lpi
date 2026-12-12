@@ -2227,6 +2227,11 @@ end;"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="uFlatViewListOperation"/>
       </Unit>
+      <Unit>
+        <Filename Value="uthreadcoordinator.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uThreadCoordinator"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
