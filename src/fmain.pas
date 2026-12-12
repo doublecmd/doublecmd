@@ -996,7 +996,7 @@ implementation
 {$R *.lfm}
 
 uses
-  Themes, uFileProcs, uShellContextMenu, fTreeViewMenu,
+  Themes, uThreadCoordinator, uFileProcs, uShellContextMenu, fTreeViewMenu,
   Math, LCLIntf, Dialogs, uGlobs, uLng, uMasks, fCopyMoveDlg, uQuickViewPanel,
   uShowMsg, uDCUtils, uLog, uGlobsPaths, LCLProc, uOSUtils, uPixMapManager, LazUTF8,
   LazLogger, uKeyboard,
@@ -4829,7 +4829,7 @@ begin
       if (FileView is Page.BackupViewClass) then
       begin
         if (FileView is TColumnsFileView) then
-          TColumnsFileView(FileView).SetColumnSet(Page.BackupColumnSet)
+          TMTCoordinator.ui(@TColumnsFileView(FileView).SetColumnSet, Page.BackupColumnSet);
       end
       else begin
         Result:= False;
@@ -4842,7 +4842,8 @@ begin
         end;
         if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
       end;
-      if RestoreFocus then Page.FileView.SetFocus;
+      if RestoreFocus then
+        TMTCoordinator.ui( @Page.FileView.SetFocus );
     end;
     if not Result then
     begin
