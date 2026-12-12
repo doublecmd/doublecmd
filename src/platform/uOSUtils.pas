@@ -153,10 +153,6 @@ function GetShell : String;
 }
 procedure FormatShell(Process: TProcess; const Command: String);
 {en
-   Formats a string which will execute Command in a terminal.
-}
-procedure FormatTerminal(var sCmd: String; var sParams: String; bKeepTerminalOpen: tTerminalEndindMode);
-{en
    Convert file name to system encoding, if name can not be represented in
    current locale then use short file name under Windows.
 }
@@ -686,56 +682,6 @@ begin
   Process.Executable:= GetShell;
   Process.Parameters.Add(EXEC_CMD);
   Process.Parameters.Add(Command);
-end;
-
-procedure FormatTerminal(var sCmd: String; var sParams: String; bKeepTerminalOpen: tTerminalEndindMode);
-var
-  sConfigParam:string;
-begin
-{$IF DEFINED(UNIX)}
-  sParams := ConcatenateStrWithSpace(sCmd, sParams);
-
-  if bKeepTerminalOpen = termStayOpen then
-  begin
-    sCmd := gRunInTermStayOpenCmd;
-    sConfigParam := gRunInTermStayOpenParams;
-  end
-  else
-  begin
-    sCmd := gRunInTermCloseCmd;
-    sConfigParam := gRunInTermCloseParams;
-  end;
-
-  sCmd := ReplaceEnvVars(sCmd);
-
-  if Pos(CnstUserCommand, sConfigParam) <> 0 then
-    sParams := StringReplace(sConfigParam, CnstUserCommand, sParams , [rfIgnoreCase])
-  else
-    sParams := ConcatenateStrWithSpace(sConfigParam, sParams);
-
-{$ELSEIF DEFINED(MSWINDOWS)}
-//  if bKeepTerminalOpen then
-//    Result := Format('%s %s', [gRunInTermStayOpenCmd, QuoteDouble(Command)])
-//  else
-//    Result := Format('%s %s', [gRunInTermCloseCmd, QuoteDouble(Command)]);
-  sParams := ConcatenateStrWithSpace(sCmd, sParams);
-
-  if bKeepTerminalOpen = termStayOpen then
-  begin
-    sCmd := gRunInTermStayOpenCmd;
-    sConfigParam := gRunInTermStayOpenParams;
-  end
-  else
-  begin
-    sCmd := gRunInTermCloseCmd;
-    sConfigParam := gRunInTermCloseParams;
-  end;
-
-  if pos(CnstUserCommand,sConfigParam)<>0 then
-    sParams := StringReplace(sConfigParam, CnstUserCommand, sParams , [rfIgnoreCase])
-  else
-    sParams:=ConcatenateStrWithSpace(sConfigParam, sParams);
-{$ENDIF}
 end;
 
 function GetTempFolder: String;
