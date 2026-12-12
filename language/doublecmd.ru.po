@@ -9388,7 +9388,7 @@ msgstr "&игнорировать дату"
 
 #: tfrmsyncdirsdlg.chkonlyselected.caption
 msgid "only selected"
-msgstr "&Выделенные"
+msgstr "&выделенные"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
 msgid "subdirs"
