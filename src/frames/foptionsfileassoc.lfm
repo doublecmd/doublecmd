@@ -241,6 +241,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Width = 192
           Anchors = [akTop, akLeft, akRight]
           TabOrder = 0
+          OnChange = edIconFileNameChange
           OnKeyDown = edIconFileNameKeyDown
         end
       end

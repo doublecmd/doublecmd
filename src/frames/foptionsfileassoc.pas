@@ -170,7 +170,7 @@ type
        Frees icon cached in lbFileTypes.Items.Objects[Index].
     }
     procedure FreeIcon(iIndex: integer);
-    procedure SetIconFileName(const sFileName: string);
+    procedure SetIconFileName;
     procedure SetMinimumSize;
 
   protected
@@ -759,8 +759,11 @@ procedure TfrmOptionsFileAssoc.edIconFileNameKeyDown(Sender: TObject;
 begin
   if Key = VK_RETURN then
   begin
+    if not FUpdatingControls then
+    begin
+      SetIconFileName;
+    end;
     Key := 0;
-    edIconFileNameChange(edIconFileName);
   end;
 end;
 
@@ -931,7 +934,7 @@ begin
   if ShowOpenIconDialog(Self, sFileName) then
   begin
     edIconFileName.Text := GetFileAssocFilenameToSave(fameIcon, sFileName);
-    edIconFileNameChange(edIconFileName);
+    SetIconFileName;
   end;
 end;
 
@@ -1040,7 +1043,10 @@ end;
 procedure TfrmOptionsFileAssoc.edIconFileNameChange(Sender: TObject);
 begin
   if not FUpdatingControls then
-    SetIconFileName(edIconFileName.Text);
+  begin
+    if Length(edIconFileName.Text) = 0 then
+      SetIconFileName;
+  end;
 end;
 
 procedure TfrmOptionsFileAssoc.fneCommandAcceptFileName(Sender: TObject; var Value: String);
@@ -1285,12 +1291,15 @@ begin
 end;
 
 { TfrmOptionsFileAssoc.SetIconFileName }
-procedure TfrmOptionsFileAssoc.SetIconFileName(const sFileName: string);
+procedure TfrmOptionsFileAssoc.SetIconFileName;
 var
+  Index: Integer;
   bmpTemp: TBitmap;
-  Index: integer;
+  sFileName: String;
 begin
   sbtnIcon.Glyph.Clear;
+
+  sFileName:= edIconFileName.Text;
 
   if sFileName <> EmptyStr then
   begin
