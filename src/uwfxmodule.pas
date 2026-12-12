@@ -62,12 +62,7 @@ type
 
   TWFXModule = class(TPluginWDX)
   private
-    FMainWinInMainThread: HWND;
-    FRemoteNameInMainThread: String;
-    FVerbInMainThread: String;
-    FWfxExecuteFileResultInMainThread: Integer;
-    procedure callWfxExecuteFileFromMainThread;
-    function doWfxExecuteFileInMainThread(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+    procedure doWfxExecuteFileInMainThread(const param: TObject);
   private
     FBackgroundFlags: Integer;
     FIconMutex: TRTLCriticalSection;
@@ -200,7 +195,7 @@ uses
   LazUTF8, FileUtil,
 
   //DC
-  uDCUtils, uLng, uGlobsPaths, uOSUtils, uWfxPluginUtil, DCOSUtils,
+  uThreadCoordinator, uDCUtils, uLng, uGlobsPaths, uOSUtils, uWfxPluginUtil, DCOSUtils,
   DCStrUtils, DCConvertEncoding, uComponentsSignature, uOSForms, uExtension;
 
 const
@@ -352,22 +347,26 @@ end;
 
 { TWFXModule }
 
-function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
-begin
-  FMainWinInMainThread:= MainWin;
-  FRemoteNameInMainThread:= RemoteName;
-  FVerbInMainThread:= Verb;
-  TThread.Synchronize(nil, @self.callWfxExecuteFileFromMainThread);
-  Result:= FWfxExecuteFileResultInMainThread;
-  RemoteName:= FRemoteNameInMainThread;
-  FMainWinInMainThread:= 0;
-  FRemoteNameInMainThread:= EmptyStr;
-  FVerbInMainThread:= EmptyStr;
-end;
+type
+  TMTExecuteFileParam = class
+    MainWin: HWND;
+    RemoteName: String;
+    Verb: String;
+    ret: Integer;
+  end;
 
-procedure TWFXModule.callWfxExecuteFileFromMainThread;
+function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+var
+  efParam: TMTExecuteFileParam;
 begin
-  FWfxExecuteFileResultInMainThread:= self.doWfxExecuteFileInMainThread(FMainWinInMainThread, FRemoteNameInMainThread, FVerbInMainThread);
+  efParam:= TMTExecuteFileParam.Create;
+  efParam.MainWin:= MainWin;
+  efParam.RemoteName:= RemoteName;
+  efParam.Verb:= Verb;
+  TMTCoordinator.ui(@self.doWfxExecuteFileInMainThread, efParam);
+  Result:= efParam.ret;
+  RemoteName:= efParam.RemoteName;
+  efParam.Free;
 end;
 
 function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
@@ -415,29 +414,30 @@ begin
     FsStatusInfo(PAnsiChar(CeUtf8ToSys(RemoteDir)), InfoStartEnd, InfoOperation);
 end;
 
-function TWFXModule.doWfxExecuteFileInMainThread(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+procedure TWFXModule.doWfxExecuteFileInMainThread(const param: TObject);
 var
+  efParam: TMTExecuteFileParam absolute param;
   pacRemoteName: PAnsiChar;
   pwcRemoteName: PWideChar;
 begin
-  Result:= WFX_NOTSUPPORTED;
-  MainWin:= GetWindowHandle(MainWin);
+  efParam.ret:= WFX_NOTSUPPORTED;
+  efParam.MainWin:= GetWindowHandle(efParam.MainWin);
   if Assigned(FsExecuteFileW) then
     begin
       pwcRemoteName:= GetMem(MAX_PATH * SizeOf(WideChar));
-      StrPCopyW(pwcRemoteName, CeUtf8ToUtf16(RemoteName));
-      Result:= FsExecuteFileW(MainWin, pwcRemoteName, PWideChar(CeUtf8ToUtf16(Verb)));
-      if Result = FS_EXEC_SYMLINK then
-          RemoteName:= UTF16ToUTF8(UnicodeString(pwcRemoteName));
+      StrPCopyW(pwcRemoteName, CeUtf8ToUtf16(efParam.RemoteName));
+      efParam.ret:= FsExecuteFileW(efParam.MainWin, pwcRemoteName, PWideChar(CeUtf8ToUtf16(efParam.Verb)));
+      if efParam.ret = FS_EXEC_SYMLINK then
+        efParam.RemoteName:= UTF16ToUTF8(UnicodeString(pwcRemoteName));
       FreeMem(pwcRemoteName);
     end
   else if Assigned(FsExecuteFile) then
     begin
       pacRemoteName:= GetMem(MAX_PATH);
-      StrPCopy(pacRemoteName, CeUtf8ToSys(RemoteName));
-      Result:= FsExecuteFile(MainWin, pacRemoteName, PAnsiChar(CeUtf8ToSys(Verb)));
-      if Result = FS_EXEC_SYMLINK then
-          RemoteName:= CeSysToUtf8(StrPas(pacRemoteName));
+      StrPCopy(pacRemoteName, CeUtf8ToSys(efParam.RemoteName));
+      efParam.ret:= FsExecuteFile(efParam.MainWin, pacRemoteName, PAnsiChar(CeUtf8ToSys(efParam.Verb)));
+      if efParam.ret = FS_EXEC_SYMLINK then
+        efParam.RemoteName:= CeSysToUtf8(StrPas(pacRemoteName));
       FreeMem(pacRemoteName);
     end;
 end;
