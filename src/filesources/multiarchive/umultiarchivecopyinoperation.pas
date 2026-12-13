@@ -200,7 +200,7 @@ begin
 
       UpdateProgress(sRootPath + aFile.FullPath, sDestPath, aFile.Size);
       // Check for errors.
-      if CheckForErrors(sRootPath + aFile.FullPath, FExProcess.ExitStatus) then
+      if CheckForErrors(sRootPath + aFile.FullPath, FExProcess.ExitCode) then
         begin
           if (PackingFlags and PK_PACK_MOVE_FILES) <> 0 then
             DeleteFile(sRootPath, aFile);
@@ -228,7 +228,7 @@ begin
       FExProcess.Execute;
 
       // Check for errors.
-      if CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitStatus) then
+      if CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitCode) then
         begin
           if (PackingFlags and PK_PACK_MOVE_FILES) <> 0 then
             DeleteFiles(sRootPath, FFullFilesTree);
