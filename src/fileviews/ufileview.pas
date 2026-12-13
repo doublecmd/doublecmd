@@ -102,8 +102,6 @@ type
   protected
     FLoadProcessState: TFileViewLoadProcessState;
     FLoadProcessLock: TCriticalSection;
-    function isLoadProcessing: Boolean; inline;
-    function isCreateWorkerWorking: Boolean; inline;
     procedure beginLoadProcess;
     procedure endLoadProcess;
     procedure onLoadProcessStarting; virtual;
@@ -419,6 +417,9 @@ type
 
     function Clone({%H-}NewParent: TWinControl): TFileView; virtual;
     procedure CloneTo(AFileView: TFileView); virtual;
+
+    function isLoadProcessing: Boolean; inline;
+    function isCreateWorkerWorking: Boolean; inline;
 
     function AddHistory(aFileSource: IFileSource; aPath: String): Boolean;
     function AddFileSource(aFileSource: IFileSource; aPath: String): Boolean; virtual;

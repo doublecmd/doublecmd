@@ -4722,7 +4722,15 @@ procedure TfrmMain.FileViewFreeAsync(Data: PtrInt);
 var
   FileView: TFileView absolute Data;
 begin
-  FileView.Free;
+  // since FileView already supports fully non-blocking loading, other threads
+  // may access it at this time.
+  // consequently, the validity of the FileView must be maintained, it cannot be
+  // arbitrarily destroyed — which necessitates the addition of a retry mechanism.
+  if FileView.isLoadProcessing then begin
+    Application.QueueAsyncCall(@FileViewFreeAsync, Data);
+    Sleep(50);
+  end else
+    FileView.Free;
 end;
 
 type
