@@ -84,6 +84,10 @@ msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Kopírovat d&atum/čas"
 
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
+
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
 msgstr "Opravit odka&zy"
