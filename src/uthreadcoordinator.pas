@@ -41,7 +41,7 @@ type
   TBGInfo = class
     manager: TComponent;
     thread: TThread;
-    forceNewThread: Boolean;        // todo: the callback needs to be refined
+    forceNewThread: Boolean;
 
     owner: TComponent;
     data: TObject;
@@ -68,9 +68,10 @@ type
   private
     procedure safeOnStartingUI;
     procedure safeOnFinishedUI;
+  protected
+    procedure Execute; override;
   public
     constructor Create( const info: TBGInfo );
-    procedure Execute; override;
   end;
 
   { TBGManager }
@@ -283,14 +284,12 @@ procedure TBGManager.background(const info: TBGInfo);
     Result:= GetCurrentThreadId = MainThreadID;
   end;
 
-  procedure setThread;
+  procedure run;
   begin
-    if needNewThread then begin
-      info.thread:= TBGThread.Create( info );
-      info.thread.Start;
-    end else begin
-      info.thread:= TThread.CurrentThread;
-    end;
+    if needNewThread then
+      info.thread.Start
+    else
+      TBGThread(info.thread).Execute;
   end;
 
 begin
@@ -299,10 +298,12 @@ begin
     _list.Add( info );
     if Assigned(info.owner) then
       info.owner.FreeNotification( self );
-    setThread;
+    info.thread:= TBGThread.Create( info );
   finally
     _lock.Release;
   end;
+
+  run();
 end;
 
 procedure TBGManager.background(
