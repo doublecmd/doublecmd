@@ -317,9 +317,8 @@ begin
       end
     else
       begin
-        ShowError(Format(rsMsgLogError + FLogCaption,
-                         [aFile.FullPath + ' -> ' + TargetName +
-                          ' - ' + GetErrorMsg(ProcessedOk)]));
+        ShowError(Format(rsMsgLogError + FLogCaption, [WrapTextSimple(aFile.FullPath) +
+                          ' -> ' + WrapTextSimple(TargetName) + ' - ' + GetErrorMsg(ProcessedOk)]));
         LogMessage(Format(rsMsgLogError+FLogCaption, [aFile.FullPath + ' -> ' + TargetName]),
                    [log_vfs_op], lmtError);
       end;
@@ -348,7 +347,7 @@ begin
   else
   begin
     // Error - all files inside not copied/moved.
-    ShowError(rsMsgLogError + Format(rsMsgErrForceDir, [AbsoluteTargetFileName]));
+    ShowError(rsMsgLogError + Format(rsMsgErrForceDir, [WrapTextSimple(AbsoluteTargetFileName)]));
     CountStatistics(aNode);
   end;
   if (Result = FS_FILE_OK) and (FMode = wpohmMove) then
