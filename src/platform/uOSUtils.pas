@@ -346,7 +346,7 @@ begin
     sStartPath:= mbGetCurrentDir;
 
   if not bTerm then
-    sCmd:= NormalizePathDelimiters(sCmd)
+    sCmd:= NormalizePathDelimiters(sCmd);
 
   if bShowCommandLinePriorToExecute then
     bFlagKeepGoing:= ConfirmCommandLine(sCmd, sParams, sStartPath);
