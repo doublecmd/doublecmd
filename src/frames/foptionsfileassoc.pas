@@ -158,6 +158,8 @@ type
 
   private
     Exts: TExts;
+    FModified: Boolean;
+    FSelectedIndex: Integer;
     FUpdatingControls: boolean;
     liveActionList: TActionList;
     actSelectFileType: TAction;
@@ -209,6 +211,7 @@ const
 procedure TfrmOptionsFileAssoc.Init;
 begin
   inherited Init;
+  FSelectedIndex:= -1;
   Exts := TExts.Create;
   FUpdatingControls := False;
   btnIconSelectFilename.Hint := sbtnIcon.Hint;
@@ -321,6 +324,10 @@ function TfrmOptionsFileAssoc.Save: TOptionsEditorSaveFlags;
 var
   iExt: integer;
 begin
+  if FModified then
+  begin
+    SetIconFileName;
+  end;
   Exts.SaveXMLFile;
   gExts.Clear;
   gExts.Load;
@@ -661,7 +668,10 @@ var
   ExtCommand: TExtAction;
   bmpTemp: TBitmap = nil;
 begin
-  if (lbFileTypes.ItemIndex >= 0) and (lbFileTypes.ItemIndex < Exts.Count) then
+  if FModified then SetIconFileName;
+  FSelectedIndex:= lbFileTypes.ItemIndex;
+
+  if (FSelectedIndex >= 0) and (FSelectedIndex < Exts.Count) then
   begin
     lbActions.Items.Clear;
     Application.ProcessMessages;
@@ -669,7 +679,7 @@ begin
     Application.ProcessMessages;
     sbtnIcon.Glyph.Clear;
 
-    ExtCommand := Exts.Items[lbFileTypes.ItemIndex];
+    ExtCommand := Exts.Items[FSelectedIndex];
     lbExts.Items.Assign(ExtCommand.Extensions);
     if lbExts.Count > 0 then lbExts.ItemIndex := 0;
     for I := 0 to pred(ExtCommand.ActionList.Count) do
@@ -1041,7 +1051,10 @@ begin
   if not FUpdatingControls then
   begin
     if Length(edIconFileName.Text) = 0 then
-      SetIconFileName;
+      SetIconFileName
+    else begin
+      FModified:= True;
+    end;
   end;
 end;
 
@@ -1293,6 +1306,7 @@ var
   bmpTemp: TBitmap;
   sFileName: String;
 begin
+  FModified:= False;
   sbtnIcon.Glyph.Clear;
 
   sFileName:= edIconFileName.Text;
@@ -1315,7 +1329,7 @@ begin
     end;
   end;
 
-  Index := lbFileTypes.ItemIndex;
+  Index := FSelectedIndex;
 
   if (Index >= 0) and (Index < Exts.Count) then
   begin
