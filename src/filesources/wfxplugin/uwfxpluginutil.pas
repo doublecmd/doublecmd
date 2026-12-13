@@ -368,6 +368,9 @@ begin
       Result := ProcessDirectory(aSubNode, AbsoluteTargetFileName)
     else
       Result := ProcessFile(aSubNode, AbsoluteTargetFileName);
+  end
+  else begin
+    Result:= FS_FILE_NOTSUPPORTED;
   end;
 end;
 
