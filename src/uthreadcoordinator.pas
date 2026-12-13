@@ -65,6 +65,9 @@ type
   TBGThread = class( TThread )
   private
     _info: TBGInfo;
+  private
+    procedure safeOnStartingUI;
+    procedure safeOnFinishedUI;
   public
     constructor Create( const info: TBGInfo );
     procedure Execute; override;
@@ -161,21 +164,46 @@ begin
   _info:= info;
 end;
 
+procedure TBGThread.safeOnStartingUI;
+begin
+  {
+    the Owner might be destroyed while the callbacks are being synchronized to the Main Thread.
+    similarly, the thread may have already been terminated.
+    therefore, it is necessary to check again after synchronization to the Main Thread.
+    at this time, there is no risk of another thread releasing the Owner, because the LCL
+    specification dictates that controls should only be released within the Main Thread.
+  }
+  if self.Terminated or (_info.owner=nil) then
+    Exit;
+
+  if Assigned(_info.onStartingUI) then
+    _info.onStartingUI()
+  else if Assigned(_info.onStartingUIWithData) then
+    _info.onStartingUIWithData( _info.data );
+end;
+
+procedure TBGThread.safeOnFinishedUI;
+begin
+  // see TBGThread.safeOnStartingUI()
+  if self.Terminated then
+    Exit;
+
+  if Assigned(_info.onFinishedUI) then
+    _info.onFinishedUI()
+  else if Assigned(_info.onFinishedUIWithData) then
+    _info.onFinishedUIWithData( _info.data );
+end;
+
 procedure TBGThread.Execute;
 begin
-  // todo: UI callbacks need to be refined, the Owner might be destroyed
-  //       while the callbacks are being synchronized to the Main Thread.
-  // onStartingUI / onStartingUIWithData / onFinishedUI / onFinishedUIWithData
   try
     if Assigned(_info.onStarting) then
-      _info.onStarting
-    else if Assigned(_info.onStartingUI) then
-      TMTCoordinator.ui( _info.onStartingUI )
-    else if Assigned(_info.onStartingUIWithData) then
-      TMTCoordinator.ui( _info.onStartingUIWithData, _info.data );
+      _info.onStarting()
+    else
+      TMTCoordinator.ui( @self.safeOnStartingUI );
 
     if Assigned(_info.onExecute) then
-      _info.onExecute
+      _info.onExecute()
     else if Assigned(_info.onExecuteWithData) then
       _info.onExecuteWithData( _info.data );
 
@@ -183,11 +211,9 @@ begin
       Exit;
 
     if Assigned(_info.onFinished) then
-      _info.onFinished
-    else if Assigned(_info.onFinishedUI) then
-      TMTCoordinator.ui( _info.onFinishedUI )
-    else if Assigned(_info.onFinishedUIWithData) then
-      TMTCoordinator.ui( _info.onFinishedUIWithData, _info.data );
+      _info.onFinished()
+    else
+      TMTCoordinator.ui( @self.safeOnFinishedUI );
   finally
     TBGManager(_info.manager).onBGFinished( _info );
   end;
