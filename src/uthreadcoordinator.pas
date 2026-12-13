@@ -1,35 +1,98 @@
 unit uThreadCoordinator;
 
 {$mode ObjFPC}{$H+}
+{$interfaces corba}
 
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, Contnrs, syncobjs;
 
 type
-  TMTStringParamMethod = procedure (const param: String) of object;
-  TMTObjectParamMethod = procedure (const param: TObject) of object;
+  TThreadStringParamMethod = procedure (const param: String) of object;
+  TThreadObjectParamMethod = procedure (const param: TObject) of object;
+
+type
 
   { TMTCoordinator }
 
   TMTCoordinator = class
   private
-    _stringMethod: TMTStringParamMethod;
+    _stringMethod: TThreadStringParamMethod;
     _stringParam: String;
-    _objectMethod: TMTObjectParamMethod;
+    _objectMethod: TThreadObjectParamMethod;
     _objectParam: TObject;
   private
     procedure callStringParamMethodInMainThread;
     procedure callObjectParamMethodInMainThread;
   public
-    procedure runInMainThread( const method: TMTStringParamMethod; const param: String );
-    procedure runInMainThread( const method: TMTObjectParamMethod; const param: TObject );
+    procedure runInMainThread( const method: TThreadStringParamMethod; const param: String );
+    procedure runInMainThread( const method: TThreadObjectParamMethod; const param: TObject );
   public
-    class procedure ui( const method: TMTStringParamMethod; const param: String ); overload;
-    class procedure ui( const method: TMTObjectParamMethod; const param: TObject ); overload;
+    class procedure ui( const method: TThreadStringParamMethod; const param: String ); overload;
+    class procedure ui( const method: TThreadObjectParamMethod; const param: TObject ); overload;
     class procedure ui( const method: TThreadMethod ); overload;
   end;
+
+type
+
+  { TBGInfo }
+
+  TBGInfo = class
+    manager: TComponent;
+    thread: TThread;
+    forceNewThread: Boolean;        // todo: the callback needs to be refined
+
+    owner: TComponent;
+    data: TObject;
+
+    onStarting: TThreadMethod;
+    onStartingUI: TThreadMethod;
+    onStartingUIWithData: TThreadObjectParamMethod;
+
+    onExecute: TThreadMethod;
+    onExecuteWithData: TThreadObjectParamMethod;
+
+    onFinished: TThreadMethod;
+    onFinishedUI: TThreadMethod;
+    onFinishedUIWithData: TThreadObjectParamMethod;
+
+    tag: String;
+  end;
+
+  { TBGThread }
+
+  TBGThread = class( TThread )
+  private
+    _info: TBGInfo;
+  public
+    constructor Create( const info: TBGInfo );
+    procedure Execute; override;
+  end;
+
+  { TBGManager }
+
+  TBGManager = class( TComponent )
+  private
+    _lock: TCriticalSection;
+    _list: TObjectList;
+  private
+    procedure terminateOwner( const BGOwner: TComponent );
+  public
+    constructor Create; reintroduce;
+    destructor Destroy; override;
+  public
+    // TComponent
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    // TBGManager
+    procedure onBGFinished(const info: TBGInfo);
+  public
+    procedure background(const info: TBGInfo);
+    procedure background(const BGOwner: TComponent; const onExecute: TThreadMethod; const onFinishedUI: TThreadMethod);
+  end;
+
+var
+  BGManager: TBGManager;
 
 implementation
 
@@ -46,7 +109,7 @@ begin
 end;
 
 procedure TMTCoordinator.runInMainThread(
-  const method: TMTStringParamMethod;
+  const method: TThreadStringParamMethod;
   const param: String);
 begin
   _stringMethod:= method;
@@ -55,7 +118,7 @@ begin
 end;
 
 procedure TMTCoordinator.runInMainThread(
-  const method: TMTObjectParamMethod;
+  const method: TThreadObjectParamMethod;
   const param: TObject);
 begin
   _objectMethod:= method;
@@ -69,7 +132,7 @@ begin
 end;
 
 class procedure TMTCoordinator.ui(
-  const method: TMTStringParamMethod;
+  const method: TThreadStringParamMethod;
   const param: String);
 var
   mtc: TMTCoordinator;
@@ -80,7 +143,7 @@ begin
 end;
 
 class procedure TMTCoordinator.ui(
-  const method: TMTObjectParamMethod;
+  const method: TThreadObjectParamMethod;
   const param: TObject);
 var
   mtc: TMTCoordinator;
@@ -89,6 +152,152 @@ begin
   mtc.runInMainThread( method, param );
   mtc.Free;
 end;
+
+{ TBGThread }
+
+constructor TBGThread.Create(const info: TBGInfo);
+begin
+  Inherited Create( True );
+  _info:= info;
+end;
+
+procedure TBGThread.Execute;
+begin
+  // todo: UI callbacks need to be refined, the Owner might be destroyed
+  //       while the callbacks are being synchronized to the Main Thread.
+  // onStartingUI / onStartingUIWithData / onFinishedUI / onFinishedUIWithData
+  try
+    if Assigned(_info.onStarting) then
+      _info.onStarting
+    else if Assigned(_info.onStartingUI) then
+      TMTCoordinator.ui( _info.onStartingUI )
+    else if Assigned(_info.onStartingUIWithData) then
+      TMTCoordinator.ui( _info.onStartingUIWithData, _info.data );
+
+    if Assigned(_info.onExecute) then
+      _info.onExecute
+    else if Assigned(_info.onExecuteWithData) then
+      _info.onExecuteWithData( _info.data );
+
+    if self.Terminated then
+      Exit;
+
+    if Assigned(_info.onFinished) then
+      _info.onFinished
+    else if Assigned(_info.onFinishedUI) then
+      TMTCoordinator.ui( _info.onFinishedUI )
+    else if Assigned(_info.onFinishedUIWithData) then
+      TMTCoordinator.ui( _info.onFinishedUIWithData, _info.data );
+  finally
+    TBGManager(_info.manager).onBGFinished( _info );
+  end;
+end;
+
+{ TBGManager }
+
+procedure TBGManager.terminateOwner(const BGOwner: TComponent);
+var
+  info: TBGInfo;
+  i: Integer;
+begin
+  _lock.Acquire;
+  try
+    for i:= 0 to _list.Count-1 do begin
+      info:= TBGInfo( _list[i] );
+      if info.owner = BGOwner then begin
+        info.owner.RemoveFreeNotification( self );
+        info.owner:= nil;
+        info.thread.Terminate;
+      end;
+    end;
+  finally
+    _lock.Release;
+  end;
+end;
+
+constructor TBGManager.Create;
+begin
+  _lock:= TCriticalSection.Create;
+  _list:= TObjectList.Create;
+end;
+
+destructor TBGManager.Destroy;
+begin
+  FreeAndNil( _list );
+  FreeAndNil( _lock );
+end;
+
+procedure TBGManager.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+  if Operation = opRemove then
+    terminateOwner( AComponent );
+end;
+
+procedure TBGManager.onBGFinished(const info: TBGInfo);
+begin
+  _lock.Acquire;
+  try
+    _list.Remove( info );
+    // don't call info.owner.RemoveFreeNotification(),
+    // maybe it still has other background threads
+    // we could consider iterating through _list to check if info.owner remains,
+    // but it doesn't seem necessary for now
+  finally
+    _lock.Release;
+  end;
+end;
+
+procedure TBGManager.background(const info: TBGInfo);
+  function needNewThread: Boolean;
+  begin
+    Result:= True;
+    if info.forceNewThread then
+      Exit;
+    Result:= GetCurrentThreadId = MainThreadID;
+  end;
+
+  procedure setThread;
+  begin
+    if needNewThread then begin
+      info.thread:= TBGThread.Create( info );
+      info.thread.Start;
+    end else begin
+      info.thread:= TThread.CurrentThread;
+    end;
+  end;
+
+begin
+  _lock.Acquire;
+  try
+    _list.Add( info );
+    if Assigned(info.owner) then
+      info.owner.FreeNotification( self );
+    setThread;
+  finally
+    _lock.Release;
+  end;
+end;
+
+procedure TBGManager.background(
+  const BGOwner: TComponent;
+  const onExecute: TThreadMethod;
+  const onFinishedUI: TThreadMethod );
+var
+  info: TBGInfo;
+begin
+  info:= TBGInfo.Create;
+  info.owner:= BGOwner;
+  info.onExecute:= onExecute;
+  info.onFinishedUI:= onFinishedUI;
+  self.background( info );
+end;
+
+initialization
+  BGManager:= TBGManager.Create;
+
+finalization;
+  FreeAndNil( BGManager );
 
 end.
 

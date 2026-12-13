@@ -629,7 +629,7 @@ begin
   param.text:= AText;
   param.options:= AOptions;
   param.invertSelection:= InvertSelection;
-  TMTCoordinator.ui(TMTObjectParamMethod(AMethod), param);
+  TMTCoordinator.ui(TThreadObjectParamMethod(AMethod), param);
   param.Free;
 end;
 
