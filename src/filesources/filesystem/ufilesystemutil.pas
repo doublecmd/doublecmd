@@ -538,6 +538,16 @@ begin
     end;
   end;
 
+  if Length(FRootTargetPath) > 1 then
+  begin
+    with FStatistics do
+    begin
+      TotalFiles:= TotalFiles * Length(FRootTargetPath);
+      TotalBytes:= TotalBytes * Length(FRootTargetPath);
+    end;
+    UpdateStatistics(FStatistics);
+  end;
+
   for APath in FRootTargetPath do
   begin
     // Create destination path if it doesn't exist.
