@@ -921,11 +921,16 @@ end;
 procedure TfrmFileProperties.UpdateAllowGrayed(AllowGrayed: Boolean);
 var
   Index: Integer;
+  AControl: TControl;
 begin
   for Index:= 0 to tsAttributes.ControlCount - 1 do
   begin
-    if tsAttributes.Controls[Index] is TCheckBox then
-      TCheckBox(tsAttributes.Controls[Index]).AllowGrayed:= AllowGrayed;
+    AControl:= tsAttributes.Controls[Index];
+
+    if (AControl is TCheckBox) and (AControl <> chkRecursive) then
+    begin
+      TCheckBox(AControl).AllowGrayed:= AllowGrayed;
+    end;
   end;
 end;
 
