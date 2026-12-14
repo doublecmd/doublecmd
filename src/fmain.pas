@@ -694,7 +694,6 @@ type
     procedure CloseActiveTabAsync(Data: PtrInt);
     procedure CloseActiveTab;
 
-    procedure FileViewFreeAsync(Data: PtrInt);
     function FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView; Reason: TChangePathReason; const NewPath: String): Boolean;
     function FileViewBeforeChangePath(FileView: TFileView; NewFileSource: IFileSource; Reason: TChangePathReason; const NewPath : String): Boolean;
     procedure FileViewAfterChangePath(FileView: TFileView);
@@ -4722,21 +4721,6 @@ begin
   Application.QueueAsyncCall(@CloseActiveTabAsync, 0);
 end;
 
-procedure TfrmMain.FileViewFreeAsync(Data: PtrInt);
-var
-  FileView: TFileView absolute Data;
-begin
-  // since FileView already supports fully non-blocking loading, other threads
-  // may access it at this time.
-  // consequently, the validity of the FileView must be maintained, it cannot be
-  // arbitrarily destroyed — which necessitates the addition of a retry mechanism.
-  if FileView.isLoadProcessing then begin
-    Application.QueueAsyncCall(@FileViewFreeAsync, Data);
-    Sleep(50);
-  end else
-    FileView.Free;
-end;
-
 type
   TMTDefaultViewParam = class
     fs: IFileSource;
@@ -4823,7 +4807,7 @@ begin
     else begin
       param.ret:= False;
       param.Page.RemoveComponent(param.FileView);
-      Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(param.FileView));
+      param.FileView.safeFree;
       param.FileView:= TColumnsFileView.Create(param.Page, param.FileView, ColSe.Name);
       if Assigned(param.Page.OnChangeFileView) then
         param.Page.OnChangeFileView(param.FileView);
@@ -4850,7 +4834,7 @@ begin
   else begin
     param.ret:= False;
     param.Page.RemoveComponent(param.FileView);
-    Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(param.FileView));
+    param.FileView.safeFree;
     if param.Page.BackupViewClass <> TColumnsFileView then
       param.FileView:= param.Page.BackupViewClass.Create(param.Page, param.FileView)
     else

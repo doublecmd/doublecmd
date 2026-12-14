@@ -408,7 +408,7 @@ begin
   if ComponentCount > 0 then
   begin
     aComponent := Components[0];
-    aComponent.Free;
+    TFileView(aComponent).safeFree;
   end;
 
   if Assigned(aFileView) then

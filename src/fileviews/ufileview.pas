@@ -99,6 +99,8 @@ type
   { TFileView }
 
   TFileView = class(TCustomControl)
+  private
+    procedure doSafeFree(Data: PtrInt);
   protected
     FLoadProcessState: TFileViewLoadProcessState;
     FLoadProcessLock: TCriticalSection;
@@ -412,6 +414,8 @@ type
                        AFlags: TFileViewFlags = []); virtual reintroduce;
 
     destructor Destroy; override;
+    procedure safeFree;
+
     procedure Clear;
     procedure clearFilesOnly;
 
@@ -1049,6 +1053,24 @@ begin
   FreeAndNil(FPendingFilesChanges);
   FreeAndNil(FPendingFilesLockObject);
   FreeAndNil(FLoadProcessLock);
+end;
+
+procedure TFileView.safeFree;
+begin
+  Application.QueueAsyncCall(@self.doSafeFree, 0);
+end;
+
+procedure TFileView.doSafeFree(Data: PtrInt);
+begin
+  // since FileView already supports fully non-blocking loading, other threads
+  // may access it at this time.
+  // consequently, the validity of the FileView must be maintained, it cannot be
+  // arbitrarily destroyed — which necessitates the addition of a retry mechanism.
+  if self.isLoadProcessing then begin
+    Application.QueueAsyncCall(@self.doSafeFree, 0);
+    Sleep(50);
+  end else
+    self.Free;
 end;
 
 function TFileView.Clone(NewParent: TWinControl): TFileView;
