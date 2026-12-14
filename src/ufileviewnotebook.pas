@@ -161,6 +161,7 @@ type
 
 {$IF DEFINED(LCLWIN32)}
     procedure PaintWindow(DC: HDC); override;
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
 {$ENDIF}
 
   public
@@ -653,6 +654,24 @@ begin
     InflateRect(ARect, ScaleX(8, 96), 0);
     DrawThemeBackground(TWin32ThemeServices(ThemeServices).Theme[teToolBar], DC, TP_BUTTON, TS_CHECKED, ARect, nil);
   end;
+end;
+
+function TFileViewNotebook.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+begin
+  if (WheelDelta < 0) then
+  begin
+    if PageIndex = PageCount - 1 then
+      PageIndex:= 0
+    else
+      PageIndex:= PageIndex + 1;
+  end
+  else begin
+    if PageIndex = 0 then
+      PageIndex:= PageCount - 1
+    else
+      PageIndex:= PageIndex - 1;
+  end;
+  Result:= inherited DoMouseWheel(Shift, WheelDelta, MousePos);
 end;
 {$ENDIF}
 
