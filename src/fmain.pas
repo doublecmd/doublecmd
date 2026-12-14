@@ -8427,6 +8427,9 @@ begin
 
   for Index:= 0 to Screen.CustomFormCount - 1 do
   begin
+{$IF (LCL_FULLVERSION < 5990000) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+    UpdateThemeColors(Screen.CustomForms[Index]);
+{$ENDIF}
     Screen.CustomForms[Index].Perform(CM_THEMECHANGED, 0, 0);
   end;
 end;
