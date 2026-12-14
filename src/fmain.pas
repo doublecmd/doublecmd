@@ -4865,7 +4865,7 @@ begin
     if (fspDefaultView in FileSource.Properties) then
       Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceDefaultView, FileSource, FileView)
     else if (Length(Page.BackupViewMode) > 0) then
-      Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceDefaultView, FileSource, FileView);
+      Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceBackupView, FileSource, FileView);
     if not Result then
     begin
       case Reason of
