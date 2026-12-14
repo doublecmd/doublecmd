@@ -103,7 +103,7 @@ type
 
   public
     procedure CloneTo(AFileView: TFileView); override;
-    procedure SetActiveFile(aFilePath: String); override; overload;
+    procedure SetActiveFilename(aFilePath: String); override; overload;
     procedure ChangePathAndSetActiveFile(aFilePath: String); override; overload;
     procedure SetFocus; override;
     function IntfUTF8KeyPress(var UTF8Key: TUTF8Char;
@@ -844,7 +844,7 @@ begin
     end;
 end;
 
-procedure TOrderedFileView.SetActiveFile(aFilePath: String);
+procedure TOrderedFileView.SetActiveFilename(aFilePath: String);
 begin
   if isCreateWorkerWorking then
   begin
@@ -869,7 +869,7 @@ begin
   else
   begin
     CurrentPath := ExtractFileDir(aFilePath);
-    SetActiveFile(ExtractFileName(aFilePath));
+    SetActiveFilename(ExtractFileName(aFilePath));
   end;
 end;
 

@@ -7165,7 +7165,7 @@ begin
           // Choose FileSource by path
           ChooseFileSource(ActiveFrame, sDir, True);
           if sFilename <> '' then
-            ActiveFrame.SetActiveFile(sFilename);
+            ActiveFrame.SetActiveFilename(sFilename);
 
           if SameText(ExcludeBackPathDelimiter(ActiveFrame.CurrentPath), sDir) then
             begin
@@ -7368,7 +7368,7 @@ procedure TfrmMain.LoadTabsCommandLine(Params: TCommandLineParams);
           if mbFileExists(aPath) then
           begin
             if ChooseFileSource(AFileView, ExtractFileDir(aPath)) then
-              AFileView.SetActiveFile(ExtractFileName(aPath));
+              AFileView.SetActiveFilename(ExtractFileName(aPath));
           end
           else
             ChooseFileSource(AFileView, aPath);

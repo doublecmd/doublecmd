@@ -319,7 +319,7 @@ begin
         if CopyFile(SelectedItem.Hint, AbsoluteTargetFileName) then
         begin
           frmMain.ActiveFrame.Reload;
-          frmMain.ActiveFrame.SetActiveFile(FileName);
+          frmMain.ActiveFrame.SetActiveFilename(FileName);
         end;
       end;
     end;

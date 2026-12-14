@@ -985,11 +985,11 @@ begin
   if bActive then
   begin
     SetFileSystemPath(frmMain.ActiveFrame, ExtractFilePath(sFilePath));
-    frmMain.ActiveFrame.SetActiveFile(ExtractFileName(sFilePath));
+    frmMain.ActiveFrame.SetActiveFilename(ExtractFileName(sFilePath));
   end
   else begin
     SetFileSystemPath(frmMain.NotActiveFrame, ExtractFilePath(sFilePath));
-    frmMain.NotActiveFrame.SetActiveFile(ExtractFileName(sFilePath));
+    frmMain.NotActiveFrame.SetActiveFilename(ExtractFileName(sFilePath));
   end;
 end;
 

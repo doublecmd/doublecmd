@@ -398,7 +398,7 @@ begin
             PushRenameEvent(FRenameFile, NewFileName);
           end;
           edtRename.Visible:= False;
-          SetActiveFile(CurrentPath + NewFileName);
+          SetActiveFilename(CurrentPath + NewFileName);
           SetFocus;
         end;
       sfprError:
