@@ -3435,7 +3435,7 @@ begin
 
     EnableWatcher(False);
 
-    clearFilesOnly;
+    TThread.Synchronize(nil, @self.clearFilesOnly);
 
     FHistory.Add(aFileSource, aPath);
 
