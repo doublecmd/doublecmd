@@ -1014,6 +1014,9 @@ var
   i: Integer;
   DbgWorkersThread: TFunctionThread;
 begin
+  if self.isLoadProcessing then
+    raise EThreadError.Create('Fatal Error: FileView is destroyed while loading file list!');
+
   Clear;
 
   if Assigned(FWorkersThread) then
