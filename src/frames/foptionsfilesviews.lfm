@@ -177,6 +177,18 @@ inherited frmOptionsFilesViews: TfrmOptionsFilesViews
       Style = csDropDownList
       TabOrder = 4
     end
+    object cbSortAscendingFirst: TCheckBox
+      AnchorSideLeft.Control = lblUpdatedFilesPosition
+      AnchorSideTop.Control = cbUpdatedFilesPosition
+      AnchorSideTop.Side = asrBottom
+      Left = 12
+      Height = 19
+      Top = 139
+      Width = 300
+      BorderSpacing.Top = 6
+      Caption = 'Sorting by size and date starts with the smallest / oldest'
+      TabOrder = 5
+    end
   end
   object gbFormatting: TKASGroupBox[1]
     AnchorSideLeft.Control = Owner

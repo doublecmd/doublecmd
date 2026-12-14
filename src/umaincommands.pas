@@ -960,14 +960,9 @@ begin
     end;
   end;
 
-  //If there is no direction currently, sort "sdDescending" for size and date
+  //If there is no direction currently, sort "sdDescending" for size and date (see option)
   if SortDirection = sdNone then
-  begin
-    case FileFunctions[0] of
-      fsfSize, fsfModificationTime, fsfCreationTime, fsfLastAccessTime: SortDirection:=sdDescending;
-      else SortDirection:=sdAscending;
-    end;
-  end;
+    SortDirection := FirstSortDirection(FileFunctions[0], gSortAscendingFirst);
 
   SetLength(NewSorting, 1);
   SetLength(NewSorting[0].SortFunctions, 1);
