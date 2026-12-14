@@ -62,7 +62,7 @@ type
 
   TWFXModule = class(TPluginWDX)
   private
-    procedure doWfxExecuteFileInMainThread(const param: TObject);
+    procedure doWfxExecuteFileInMainThread(const objParam: TObject);
   private
     FBackgroundFlags: Integer;
     FIconMutex: TRTLCriticalSection;
@@ -414,30 +414,30 @@ begin
     FsStatusInfo(PAnsiChar(CeUtf8ToSys(RemoteDir)), InfoStartEnd, InfoOperation);
 end;
 
-procedure TWFXModule.doWfxExecuteFileInMainThread(const param: TObject);
+procedure TWFXModule.doWfxExecuteFileInMainThread(const objParam: TObject);
 var
-  efParam: TMTExecuteFileParam absolute param;
+  param: TMTExecuteFileParam absolute objParam;
   pacRemoteName: PAnsiChar;
   pwcRemoteName: PWideChar;
 begin
-  efParam.ret:= WFX_NOTSUPPORTED;
-  efParam.MainWin:= GetWindowHandle(efParam.MainWin);
+  param.ret:= WFX_NOTSUPPORTED;
+  param.MainWin:= GetWindowHandle(param.MainWin);
   if Assigned(FsExecuteFileW) then
     begin
       pwcRemoteName:= GetMem(MAX_PATH * SizeOf(WideChar));
-      StrPCopyW(pwcRemoteName, CeUtf8ToUtf16(efParam.RemoteName));
-      efParam.ret:= FsExecuteFileW(efParam.MainWin, pwcRemoteName, PWideChar(CeUtf8ToUtf16(efParam.Verb)));
-      if efParam.ret = FS_EXEC_SYMLINK then
-        efParam.RemoteName:= UTF16ToUTF8(UnicodeString(pwcRemoteName));
+      StrPCopyW(pwcRemoteName, CeUtf8ToUtf16(param.RemoteName));
+      param.ret:= FsExecuteFileW(param.MainWin, pwcRemoteName, PWideChar(CeUtf8ToUtf16(param.Verb)));
+      if param.ret = FS_EXEC_SYMLINK then
+        param.RemoteName:= UTF16ToUTF8(UnicodeString(pwcRemoteName));
       FreeMem(pwcRemoteName);
     end
   else if Assigned(FsExecuteFile) then
     begin
       pacRemoteName:= GetMem(MAX_PATH);
-      StrPCopy(pacRemoteName, CeUtf8ToSys(efParam.RemoteName));
-      efParam.ret:= FsExecuteFile(efParam.MainWin, pacRemoteName, PAnsiChar(CeUtf8ToSys(efParam.Verb)));
-      if efParam.ret = FS_EXEC_SYMLINK then
-        efParam.RemoteName:= CeSysToUtf8(StrPas(pacRemoteName));
+      StrPCopy(pacRemoteName, CeUtf8ToSys(param.RemoteName));
+      param.ret:= FsExecuteFile(param.MainWin, pacRemoteName, PAnsiChar(CeUtf8ToSys(param.Verb)));
+      if param.ret = FS_EXEC_SYMLINK then
+        param.RemoteName:= CeSysToUtf8(StrPas(pacRemoteName));
       FreeMem(pacRemoteName);
     end;
 end;
