@@ -336,9 +336,7 @@ begin
     if i > 0 then
       Result := Result + CRLF;   // CRLF, per RFC 2483 §5
 
-    Result := Result
-            + fileScheme + '//'  { don't put hostname }
-            + filenames[i];
+    Result := Result + filenames[i];
   end;
 end;
 
