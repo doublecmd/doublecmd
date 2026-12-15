@@ -54,8 +54,6 @@ type
 
   TWfxPluginFileSource = class(TFileSource, IWfxPluginFileSource)
   private
-    procedure doLoadModuleInMainThread;
-  private
     FModuleFileName,
     FPluginRootName: String;
     FWFXModule: TWFXModule;
@@ -481,15 +479,7 @@ begin
   FCallbackDataClass:= nil;
   FModuleFileName:= aModuleFileName;
   FPluginRootName:= aPluginRootName;
-
-  // it’s quite strange — `LoadModule()` must be called from the Main Thread,
-  // otherwise subsequent calls to `FsExtractCustomIconW` will cause a crash.
-  // however, `dlopen`/`GetProcAddress()` that `LoadModule()` is based on
-  // does not need to be called in the Main Thread.
-  // moreover, when not loading on the Main Thread, it appears to be the only one
-  // in WFX that fails to work correctly.
-  // the cause has not been identified yet, we have to run on the Main Thread.
-  TThread.Synchronize(nil, @self.doLoadModuleInMainThread);
+  FWfxModule:= gWFXPlugins.LoadModule(FModuleFileName);
 
   if not Assigned(FWfxModule) then
     raise EFileSourceException.Create('Cannot load WFX module ' + FModuleFileName);
@@ -780,11 +770,6 @@ end;
 function TWfxPluginFileSource.GetCurrentAddress: String;
 begin
   Result:= 'wfx://' + FPluginRootName;
-end;
-
-procedure TWfxPluginFileSource.doLoadModuleInMainThread;
-begin
-  FWFXModule := gWFXPlugins.LoadModule(FModuleFileName);
 end;
 
 function TWfxPluginFileSource.GetPluginNumber: LongInt;

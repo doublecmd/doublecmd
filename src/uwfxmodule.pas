@@ -142,6 +142,7 @@ type
     function WfxContentGetDefaultView(out DefaultView: TFileSourceFields): Boolean;
     function WfxExtractCustomIcon(var RemoteName: String; AIconSize: Integer; out TheIcon: TWfxIcon): Integer;
   private
+    procedure doLoadModule(const objParam: TObject);
     function LoadModule(const sName: String):Boolean; overload; {Load plugin}
     procedure UnloadModule; override;
   public
@@ -698,17 +699,45 @@ begin
   DoneCriticalSection(FIconMutex);
 end;
 
+type
+  TLoadModuleParam = class
+    sName: String;
+    ret: Boolean;
+  end;
+
+// it’s quite strange — `LoadModule()` must be called from the Main Thread,
+// otherwise subsequent calls to `FsExtractCustomIconW` will cause a crash.
+// however, `dlopen`/`GetProcAddress()` that `LoadModule()` is based on
+// does not need to be called in the Main Thread.
+// moreover, when not loading on the Main Thread, it appears to be the only one
+// in WFX that fails to work correctly.
+// the cause has not been identified yet, we have to run on the Main Thread.
 function TWFXModule.LoadModule(const sName: String): Boolean;
 var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  param.sName:= sName;
+  TMTCoordinator.ui(@self.doLoadModule, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWFXModule.doLoadModule(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
   AHandle: TLibHandle;
 begin
   EnterCriticalSection(FMutex);
   try
-    if FModuleHandle <> NilHandle then Exit(True);
-    FModulePath:= mbExpandFileName(sName);
+    param.ret := True;
+    if FModuleHandle <> NilHandle then
+      Exit;
+    FModulePath:= mbExpandFileName(param.sName);
     AHandle := mbLoadLibrary(FModulePath);
-    Result := AHandle <> NilHandle;
-    if not Result then Exit;
+    param.ret := AHandle <> NilHandle;
+    if not param.ret then
+      Exit;
 
   { Mandatory }
     FsInit := TFsInit(GetProcAddress(AHandle,'FsInit'));
@@ -720,23 +749,24 @@ begin
     FsFindFirstW := TFsFindFirstW(GetProcAddress(AHandle,'FsFindFirstW'));
     FsFindNextW := TFsFindNextW(GetProcAddress(AHandle,'FsFindNextW'));
 
-    Result:= (FsInit <> nil) and (FsFindFirst <> nil) and (FsFindNext <> nil);
-    if (Result = False) then
+    param.ret:= (FsInit <> nil) and (FsFindFirst <> nil) and (FsFindNext <> nil);
+    if (param.ret = False) then
     begin
       FsInit:= nil;
       FsFindFirst:= nil;
       FsFindNext:= nil;
-      Result:= (FsInitW <> nil) and (FsFindFirstW <> nil) and (FsFindNextW <> nil);
+      param.ret:= (FsInitW <> nil) and (FsFindFirstW <> nil) and (FsFindNextW <> nil);
     end;
 
-    if (Result = False) or (FsFindClose = nil) then
+    if (param.ret = False) or (FsFindClose = nil) then
     begin
       FsInitW:= nil;
       FsFindFirstW:= nil;
       FsFindNextW:= nil;
       FsFindClose:= nil;
       FreeLibrary(AHandle);
-      Exit(False);
+      param.ret := False;
+      Exit;
     end;
 
   { Optional }
