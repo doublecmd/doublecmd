@@ -42,7 +42,7 @@ unit uGlobs;
 interface
 
 uses
-  Classes, SysUtils, Controls, Forms, Grids, Types, uExts, uColorExt, Graphics,
+  Classes, SysUtils, Controls, Forms, StdCtrls, Grids, Types, uExts, uColorExt, Graphics,
   LCLVersion, DCClassesUtf8, uMultiArc, uColumns, uHotkeyManager, uSearchTemplate,
   uFileSourceOperationOptions, uWFXModule, uWCXModule, uWDXModule, uwlxmodule,
   udsxmodule, DCXmlConfig, uInfoToolTip, fQuickSearch, uTypes, uClassesEx, uColors,
@@ -645,6 +645,7 @@ var
 
   {Extract dialog options}
   gExtractOverwrite: Boolean;
+  gExtractInSeparateFolder: TCheckBoxState;
 
   {Error file}
   gErrorFile: String;
@@ -2149,6 +2150,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
+  gExtractInSeparateFolder := cbUnchecked;
 
   { Tabs page }
   gDirTabOptions := [tb_always_visible,
@@ -3161,6 +3163,7 @@ begin
       if Assigned(SubNode) then
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
+        gExtractInSeparateFolder := TCheckBoxState(GetValue(SubNode, 'InSeparateFolder', Integer(gExtractInSeparateFolder)));
       end;
 
       // Multi-Rename
@@ -3847,6 +3850,7 @@ begin
     if Assigned(SubNode) then
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
+      SetValue(SubNode, 'InSeparateFolder', Integer(gExtractInSeparateFolder));
     end;
 
     // Multi-Rename
