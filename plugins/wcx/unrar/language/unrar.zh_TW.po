@@ -1,0 +1,95 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Double Commander Plugin 'unrar'\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-15 00:35+0800\n"
+"Last-Translator: Peter Dave Hello <hsu@peterdavehello.org>\n"
+"Language-Team: Traditional Chinese (Taiwan)\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tdialogbox.caption
+msgid "Options"
+msgstr "選項"
+
+#: tdialogbox.lblpath.caption
+msgid "Path to Win&RAR executable"
+msgstr "WinRAR 執行檔路徑(&R)"
+
+#: tdialogbox.gboptions.caption
+msgid "Archiving options"
+msgstr "壓縮選項"
+
+#: tdialogbox.gboptions.chkrecovery.caption
+msgid "Add r&ecovery record"
+msgstr "加入復原記錄(&E)"
+
+#: tdialogbox.gboptions.chkencrypt.caption
+msgid "Encrypt file &names"
+msgstr "加密檔名(&N)"
+
+#: tdialogbox.gboptions.chksolid.caption
+msgid "Create &solid archive"
+msgstr "建立固實壓縮檔(&S)"
+
+#: tdialogbox.lblmethod.caption
+msgid "&Compression method"
+msgstr "壓縮方法(&C)"
+
+#: tdialogbox.brncancel.caption
+msgid "Cancel"
+msgstr "取消"
+
+#: tdialogbox.btnsave.caption
+msgid "OK"
+msgstr "確定"
+
+#: tdialogbox.lblargs.caption
+msgid "Additional parameters"
+msgstr "額外參數"
+
+#: rarlng.rsdictlargewarning
+msgid "Large dictionary warning"
+msgstr "大型字典警告"
+
+#: rarlng.rsdictnotallowed
+#, object-pascal-format
+msgid ""
+"%u GB dictionary exceeds %u GB limit and needs more than %u GB memory to "
+"unpack."
+msgstr "%u GB 的字典超過 %u GB 的限制，且解壓縮需要超過 %u GB 的記憶體。"
+
+#: rarlng.rsmsgbuttoncancel
+msgid "&Cancel"
+msgstr "取消(&C)"
+
+#: rarlng.rsmsgbuttonextract
+msgid "&Extract"
+msgstr "解壓縮(&E)"
+
+#: rarlng.rsmsgpasswordenter
+msgid "Please enter the password:"
+msgstr "請輸入密碼："
+
+#: rarlng.rsmsgexecutablenotfound
+#, object-pascal-format
+msgid ""
+"Cannot find RAR executable!\n"
+"\n"
+"%s\n"
+"\n"
+"Please check the plugin settings."
+msgstr ""
+"找不到 RAR 執行檔！\n"
+"\n"
+"%s\n"
+"\n"
+"請檢查外掛程式設定。"
+
+#: rarlng.rsmsglibrarynotfound
+#, object-pascal-format
+msgid "Cannot load library %s! Please check your installation."
+msgstr "無法載入程式庫 %s！請檢查安裝是否正確。"

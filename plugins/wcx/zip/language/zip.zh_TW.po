@@ -1,13 +1,25 @@
 msgid ""
-msgstr "Content-Type: text/plain; charset=UTF-8"
+msgstr ""
+"Project-Id-Version: Double Commander Plugin 'zip'\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-15 00:35+0800\n"
+"Last-Translator: Peter Dave Hello <hsu@peterdavehello.org>\n"
+"Language-Team: Traditional Chinese (Taiwan)\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
 
 #: tdialogbox.caption
 msgid "Zip plugin configuration"
-msgstr "Zip 插件設定"
+msgstr "ZIP 外掛程式設定"
 
 #: tdialogbox.lblAbout.caption
-msgid "Zip plugin supports PKZIP-compatible, TAR, XZ, GZip, Zstandard and BZip2 data compression and archiving."
-msgstr "Zip 插件支援 PKZIP 相容、TAR、XZ、GZip、Zstandard 以及 BZip2 數據壓縮與封存。"
+msgid ""
+"Zip plugin supports PKZIP-compatible, TAR, XZ, GZip, Zstandard and BZip2 data"
+" compression and archiving."
+msgstr "ZIP 外掛程式支援與 PKZIP 相容的壓縮格式，以及 TAR、XZ、GZip、Zstandard 和 BZip2 資料壓縮與封存。"
 
 #: tdialogbox.gbCompression.caption
 msgid "Compression"
@@ -15,7 +27,7 @@ msgstr "壓縮"
 
 #: tdialogbox.gbCompression.lblArchiveFormat.caption
 msgid "Archive format:"
-msgstr "封存格式："
+msgstr "壓縮檔格式："
 
 #: tdialogbox.gbCompression.lblCompressionMethod.caption
 msgid "Compression method:"
@@ -27,11 +39,11 @@ msgstr "壓縮等級："
 
 #: tdialogbox.chkFollowLinks.caption
 msgid "Follow Links (pack the target files)"
-msgstr "跟隨符號連結（打包連結指向的目標檔案）"
+msgstr "追蹤連結（壓縮連結指向的檔案）"
 
 #: tdialogbox.chkTarAutoHandle.caption
 msgid "Open *.tar.xyz archives at one step (slowly with big archives)"
-msgstr "一步式開啟 *.tar.xyz 封存檔（大型封存檔處理速度較慢）"
+msgstr "直接開啟 *.tar.xyz 壓縮檔（大型壓縮檔處理較慢）"
 
 #: tdialogbox.btnCancel.caption
 msgid "Cancel"
@@ -47,7 +59,7 @@ msgstr "僅儲存"
 
 #: ziplng.rscompressionmethodoptimal
 msgid "Optimal (2x slower)"
-msgstr "最佳（慢2倍）"
+msgstr "最佳（耗時兩倍）"
 
 #: ziplng.rscompressionlevelfastest
 msgid "Fastest"
@@ -55,11 +67,11 @@ msgstr "最快"
 
 #: ziplng.rscompressionlevelfast
 msgid "Fast"
-msgstr "快"
+msgstr "快速"
 
 #: ziplng.rscompressionlevelnormal
 msgid "Normal"
-msgstr "標準"
+msgstr "一般"
 
 #: ziplng.rscompressionlevelmaximum
 msgid "Maximum"
