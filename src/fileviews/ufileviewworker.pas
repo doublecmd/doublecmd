@@ -944,8 +944,11 @@ begin
       FWorkingFile := FFileList.Files[FIndex];
       FWorkingUserData := FFileList.Data[FIndex];
 
-      if FFileSource.CanRetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded) then
+      if FFileSource.CanRetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded) then begin
         FFileSource.RetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded, FVariantProperties);
+        if Aborted then
+          Break;
+      end;
 
       if FWorkingFile.TextColor = clNone then
         FWorkingFile.TextColor:= gColorExt.GetColorBy(FWorkingFile.FSFile);
@@ -980,6 +983,9 @@ end;
 
 procedure TFilePropertiesRetriever.DoUpdateFile;
 begin
+  if Aborted then
+    Exit;
+
   if Assigned(FUpdateFileMethod) then
     FUpdateFileMethod(FWorkingFile, FWorkingUserData);
 end;
