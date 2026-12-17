@@ -70,7 +70,7 @@ type
     procedure DoHandleKeyDownWhenLoading(var Key: Word; Shift: TShiftState); override;
     procedure DoSelectionChanged; override; overload;
     procedure DoSelectionChanged(FileIndex: PtrInt); overload;
-    procedure EnsureDisplayProperties; override;
+    procedure DoEnsureDisplayProperties; override;
     function GetActiveDisplayFile: TDisplayFile; override;
     function GetActiveFileIndex: PtrInt; virtual; abstract;
     function GetFileRect(FileIndex: PtrInt): TRect; virtual; abstract;
@@ -415,7 +415,7 @@ begin
   UpdateRangeSelectionState;
 end;
 
-procedure TOrderedFileView.EnsureDisplayProperties;
+procedure TOrderedFileView.DoEnsureDisplayProperties;
 var
   VisibleFiles: TRange;
   i: Integer;

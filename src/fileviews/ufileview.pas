@@ -289,7 +289,8 @@ type
     }
     procedure DisplayFileListChanged; virtual;
     procedure EndUpdate;
-    procedure EnsureDisplayProperties; virtual; abstract;
+    procedure EnsureDisplayProperties;
+    procedure DoEnsureDisplayProperties; virtual; abstract;
     {en
        Called after file list has been retrieved from file source.
        Runs from GUI thread.
@@ -1768,12 +1769,17 @@ end;
 
 procedure TFileView.AddWorker(const Worker: TFileViewWorker; SetEvents: Boolean = True);
 begin
-  FFileViewWorkers.Add(Worker);
+  FLoadProcessLock.Acquire;
+  try
+    FFileViewWorkers.Add(Worker);
 
-  if SetEvents then
-  begin
-    Worker.OnStarting := @WorkerStarting;
-    Worker.OnFinished := @WorkerFinished;
+    if SetEvents then
+    begin
+      Worker.OnStarting := @WorkerStarting;
+      Worker.OnFinished := @WorkerFinished;
+    end;
+  finally
+    FLoadProcessLock.Release;
   end;
 end;
 
@@ -1923,6 +1929,16 @@ begin
     finally
       EndUpdate;
     end;
+  end;
+end;
+
+procedure TFileView.EnsureDisplayProperties;
+begin
+  FLoadProcessLock.Acquire;
+  try
+    DoEnsureDisplayProperties;
+  finally
+    FLoadProcessLock.Release;
   end;
 end;
 
@@ -2698,7 +2714,12 @@ end;
 
 function TFileView.GetCurrentWorkType: TFileViewWorkType;
 begin
-  Result:= FFileViewWorkers.GetCurrentWorkType;
+  FLoadProcessLock.Acquire;
+  try
+    Result:= FFileViewWorkers.GetCurrentWorkType;
+  finally
+    FLoadProcessLock.Release;
+  end;
 end;
 
 procedure TFileView.HashFileList;
@@ -2911,7 +2932,12 @@ end;
 
 procedure TFileView.StopWorkers;
 begin
-  FFileViewWorkers.RemoveOrStopAll;
+  FLoadProcessLock.Acquire;
+  try
+    FFileViewWorkers.RemoveOrStopAll;
+  finally
+    FLoadProcessLock.Release;
+  end;
 end;
 
 procedure TFileView.LoadConfiguration(AConfig: TXmlConfig; ANode: TXmlNode);
@@ -4005,23 +4031,28 @@ end;
 
 procedure TFileView.ReDisplayFileList;
 begin
-  case GetCurrentWorkType of
-    fvwtNone: ; // Ok to continue.
-    fvwtCreate:
-      // File list is being loaded from file source - cannot display yet.
-      Exit;
-    fvwtUpdate:
-      StopWorkers;
-    else
-      Exit;
-  end;
+  FLoadProcessLock.Acquire;
+  try
+    case GetCurrentWorkType of
+      fvwtNone: ; // Ok to continue.
+      fvwtCreate:
+        // File list is being loaded from file source - cannot display yet.
+        Exit;
+      fvwtUpdate:
+        StopWorkers;
+      else
+        Exit;
+    end;
 
-  // Redisplaying file list is done in the main thread because it takes
-  // relatively short time, so the user usually won't notice it and it is
-  // a bit faster this way.
-  TFileListBuilder.MakeDisplayFileList(
-    FileSource, FAllDisplayFiles, FFiles, FileFilter, FFilterOptions);
-  Notify([fvnDisplayFileListChanged]);
+    // Redisplaying file list is done in the main thread because it takes
+    // relatively short time, so the user usually won't notice it and it is
+    // a bit faster this way.
+    TFileListBuilder.MakeDisplayFileList(
+      FileSource, FAllDisplayFiles, FFiles, FileFilter, FFilterOptions);
+    Notify([fvnDisplayFileListChanged]);
+  finally
+    FLoadProcessLock.Release;
+  end;
 end;
 
 procedure TFileView.WorkerStarting(const Worker: TFileViewWorker);
