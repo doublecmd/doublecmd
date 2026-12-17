@@ -59,12 +59,14 @@ type
   TFileViewWorkers = class
   private
     FList: specialize TFPGObjectList<TFileViewWorker>;
+  private
+    function tryRemove(const index: Integer): Boolean;
   public
     constructor Create;
     destructor Destroy; override;
 
-    procedure Add(const worker: TFileViewWorker);
-    procedure RemoveOrStop;
+    procedure Add(const newWorker: TFileViewWorker);
+    procedure RemoveOrStopAll;
     function GetCurrentWorkType: TFileViewWorkType;
   end;
 
@@ -417,31 +419,51 @@ begin
   FreeAndNil(FList);
 end;
 
-procedure TFileViewWorkers.Add(const worker: TFileViewWorker);
+function TFileViewWorkers.tryRemove(const index: Integer): Boolean;
+var
+  worker: TFileViewWorker;
 begin
-  FList.Add(worker);
+  worker:= FList[index];
+  if worker.CanBeDestroyed then
+  begin
+    worker.Free;
+    FList.Delete(index);
+    Result:= True;
+  end
+  else
+  begin
+    if worker.Working then
+      worker.Abort;
+    Result:= False;
+  end;
 end;
 
-procedure TFileViewWorkers.RemoveOrStop;
+procedure TFileViewWorkers.Add(const newWorker: TFileViewWorker);
 var
   i: Integer = 0;
   worker: TFileViewWorker;
 begin
-  // Abort any working workers and destroy those that have finished.
   while i < FList.Count do
   begin
     worker:= FList[i];
-    if worker.CanBeDestroyed then
-    begin
-      worker.Free;
-      FList.Delete(i);
-    end
-    else
-    begin
-      if worker.Working then
-        worker.Abort;
-      Inc(i);
-    end;
+    if worker.ClassName = newWorker.ClassName then
+      if tryRemove(i) then
+        continue;
+    Inc(i);
+  end;
+  FList.Add(newWorker);
+end;
+
+procedure TFileViewWorkers.RemoveOrStopAll;
+var
+  i: Integer = 0;
+begin
+  // Abort any working workers and destroy those that have finished.
+  while i < FList.Count do
+  begin
+    if tryRemove(i) then
+      continue;
+    Inc(i);
   end;
 end;
 

@@ -2911,7 +2911,7 @@ end;
 
 procedure TFileView.StopWorkers;
 begin
-  FFileViewWorkers.RemoveOrStop;
+  FFileViewWorkers.RemoveOrStopAll;
 end;
 
 procedure TFileView.LoadConfiguration(AConfig: TXmlConfig; ANode: TXmlNode);
