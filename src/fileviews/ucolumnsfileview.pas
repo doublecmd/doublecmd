@@ -1210,7 +1210,11 @@ begin
       if (Shift = []) then
       begin
         if gLynxLike then
-          ChooseFileInNewThread(GetActiveDisplayFile, True)
+        begin
+          aFile := GetActiveDisplayFile;
+          if Assigned(aFile) then
+            ChooseFileInNewThread(aFile, True)
+        end
         else
           dgPanel.ScrollHorizontally(True);
         Key := 0;
