@@ -28,7 +28,7 @@ unit uFileView;
 interface
 
 uses
-  uFindFiles, Classes, SysUtils, Controls, ExtCtrls, Graphics, ComCtrls, contnrs, syncobjs, fgl, LMessages,
+  uFindFiles, Classes, SysUtils, Controls, ExtCtrls, Graphics, ComCtrls, contnrs, syncobjs, LMessages,
   uFile, uDisplayFile, uFileSource, uFormCommands, uDragDropEx, DCXmlConfig, DCBasicTypes,
   DCClassesUtf8, uFileSorting, uFileViewHistory, uFileProperty, uFileViewWorker,
   uFunctionThread, uFileSourceWatcher, fQuickSearch, DCStringHashListUtf8, uGlobs;
@@ -68,9 +68,6 @@ type
     lpsLoadingInMainThread,   // loading in Main Thread (sync/blocking)
     lpsLoadingInBackground    // loading in Separate Thread (async/non-blocking)
   );
-
-
-  TFileViewWorkers = specialize TFPGObjectList<TFileViewWorker>;
 
   TFileViewFlag = (fvfDelayLoadingFiles, fvfDontLoadFiles, fvfDontWatch);
   TFileViewFlags = set of TFileViewFlag;
@@ -991,7 +988,7 @@ begin
   FPendingFilesLockObject := syncobjs.TCriticalSection.Create;
   FPendingFilesChanges := TFPList.Create;
   Application.AddOnIdleHandler(@UpdatePendingOnIdle);
-  FFileViewWorkers := TFileViewWorkers.Create(False);
+  FFileViewWorkers := TFileViewWorkers.Create;
   FReloadTimer := TTimer.Create(Self);
   FReloadTimer.Enabled := False;
   FReloadTimer.OnTimer := @ReloadTimerEvent;
@@ -1030,21 +1027,7 @@ begin
   end;
 
   // Now all the workers can be safely freed.
-  if Assigned(FFileViewWorkers) then
-  begin
-    for i := 0 to FFileViewWorkers.Count - 1 do
-    begin
-      with FFileViewWorkers[i] do
-      begin
-        if Working then
-          DCDebug('Error: Worker still working.')
-        else if not CanBeDestroyed then
-          DCDebug('Error: Worker cannot be destroyed.');
-        Free;
-      end;
-    end;
-    FreeAndNil(FFileViewWorkers);
-  end;
+  FreeAndNil(FFileViewWorkers);
 
   inherited Destroy;
 
@@ -2714,16 +2697,8 @@ begin
 end;
 
 function TFileView.GetCurrentWorkType: TFileViewWorkType;
-var
-  i: Integer;
 begin
-  if Assigned(FFileViewWorkers) then
-  begin
-    for i := 0 to FFileViewWorkers.Count - 1 do
-      if FFileViewWorkers[i].Working then
-        Exit(FFileViewWorkers[i].WorkType);
-  end;
-  Result := fvwtNone;
+  Result:= FFileViewWorkers.GetCurrentWorkType;
 end;
 
 procedure TFileView.HashFileList;
@@ -2935,24 +2910,8 @@ begin
 end;
 
 procedure TFileView.StopWorkers;
-var
-  i: Integer = 0;
 begin
-  // Abort any working workers and destroy those that have finished.
-  while i < FFileViewWorkers.Count do
-  begin
-    if FFileViewWorkers[i].CanBeDestroyed then
-    begin
-      FFileViewWorkers[i].Free;
-      FFileViewWorkers.Delete(i);
-    end
-    else
-    begin
-      if FFileViewWorkers[i].Working then
-        FFileViewWorkers[i].Abort;
-      Inc(i);
-    end;
-  end;
+  FFileViewWorkers.RemoveOrStop;
 end;
 
 procedure TFileView.LoadConfiguration(AConfig: TXmlConfig; ANode: TXmlNode);

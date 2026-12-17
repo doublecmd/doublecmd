@@ -5,7 +5,7 @@ unit uFileViewWorker;
 interface
 
 uses
-  Classes, SysUtils, contnrs, syncobjs, DCStringHashListUtf8,
+  Classes, SysUtils, fgl, contnrs, syncobjs, DCStringHashListUtf8,
   uDisplayFile, uFile, uFileSource, uFileSorting, uFileProperty,
   DCBasicTypes,
   uFileSourceOperation,
@@ -52,6 +52,20 @@ type
     property OnStarting: TStartingWorkMethod read FOnStarting write FOnStarting;
     property Working: Boolean read IsWorking;
     property WorkType: TFileViewWorkType read FWorkType;
+  end;
+
+  { TFileViewWorkers }
+
+  TFileViewWorkers = class
+  private
+    FList: specialize TFPGObjectList<TFileViewWorker>;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    procedure Add(const worker: TFileViewWorker);
+    procedure RemoveOrStop;
+    function GetCurrentWorkType: TFileViewWorkType;
   end;
 
   TFVWorkerFileList = class
@@ -254,7 +268,7 @@ implementation
 uses
   {$IFDEF timeFileView} uDebug, {$ENDIF}
   LCLProc, Graphics, DCFileAttributes,
-  uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions,
+  uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions, uDebug,
   uGlobs, uPixMapManager, uFileSourceProperty,
   uFileSourceCalcStatisticsOperation,
   uFileSourceOperationOptions;
@@ -380,6 +394,67 @@ end;
 procedure TFileViewWorker.StartParam(Params: Pointer);
 begin
   Start;
+end;
+
+{ TFileViewWorkers }
+
+constructor TFileViewWorkers.Create;
+begin
+  FList:= specialize TFPGObjectList<TFileViewWorker>.Create(False);
+end;
+
+destructor TFileViewWorkers.Destroy;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do begin
+    if worker.Working then
+      DCDebug('Error: Worker still working.')
+    else if not worker.CanBeDestroyed then
+      DCDebug('Error: Worker cannot be destroyed.');
+    worker.Free;
+  end;
+  FreeAndNil(FList);
+end;
+
+procedure TFileViewWorkers.Add(const worker: TFileViewWorker);
+begin
+  FList.Add(worker);
+end;
+
+procedure TFileViewWorkers.RemoveOrStop;
+var
+  i: Integer = 0;
+  worker: TFileViewWorker;
+begin
+  // Abort any working workers and destroy those that have finished.
+  while i < FList.Count do
+  begin
+    worker:= FList[i];
+    if worker.CanBeDestroyed then
+    begin
+      worker.Free;
+      FList.Delete(i);
+    end
+    else
+    begin
+      if worker.Working then
+        worker.Abort;
+      Inc(i);
+    end;
+  end;
+end;
+
+function TFileViewWorkers.GetCurrentWorkType: TFileViewWorkType;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do
+  begin
+    if worker.Working then
+      Exit(worker.WorkType);
+  end;
+  Result := fvwtNone;
 end;
 
 { TFileListBuilder }
