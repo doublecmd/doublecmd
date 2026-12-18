@@ -374,12 +374,15 @@ begin
     CountStatistics(aNode);
   end;
   // A directory that still holds a skipped file must stay
-  if (Result = FS_FILE_OK) and (FMode = wpohmMove) and (FSkippedCount = OldSkippedCount) then
+  if (Result = FS_FILE_OK) and ((FMode = wpohmMove) or FMoveSources) and
+     (FSkippedCount = OldSkippedCount) then
   begin
     // So must a directory that may hold files which were not listed
     if (aNode.Data as TFileTreeNodeData).SubnodesHaveExclusions then
       LogMessage(Format(rsMsgLogError + rsMsgLogRmDir, [aNode.TheFile.FullPath]),
                  [log_vfs_op], lmtError)
+    else if (FMode = wpohmCopyIn) then
+      mbRemoveDir(aNode.TheFile.FullPath)
     else
       FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
   end;
