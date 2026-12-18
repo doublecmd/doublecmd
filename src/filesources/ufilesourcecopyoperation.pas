@@ -222,6 +222,22 @@ end;
 
 function TFileSourceCopyOperation.GetDescription(Details: TFileSourceOperationDescriptionDetails): String;
 begin
+  if FMoveSources then
+  begin
+    case Details of
+      fsoddJobAndTarget:
+      begin
+        if SourceFiles.Count = 1 then
+          Result := Format(rsOperMovingSomethingTo, [SourceFiles[0].Name, TargetPath])
+        else
+          Result := Format(rsOperMovingFromTo, [SourceFiles.Path, TargetPath]);
+      end;
+      else
+        Result := rsOperMoving;
+    end;
+    Exit;
+  end;
+
   case Details of
     fsoddJobAndTarget:
     begin
