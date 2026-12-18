@@ -92,6 +92,7 @@ type
     FsGetPreviewBitmap:TFsGetPreviewBitmap;
     FsLinksToLocalFiles:TFsLinksToLocalFiles;
     FsGetLocalName:TFsGetLocalName;
+    FsSupportsMoveFlag:TFsSupportsMoveFlag;
     //---------------------
     FsGetBackgroundFlags: TFsGetBackgroundFlags;
     //---------------------
@@ -817,6 +818,7 @@ begin
     FsGetPreviewBitmap := TFsGetPreviewBitmap (GetProcAddress(AHandle,'FsGetPreviewBitmap'));
     FsLinksToLocalFiles := TFsLinksToLocalFiles (GetProcAddress(AHandle,'FsLinksToLocalFiles'));
     FsGetLocalName := TFsGetLocalName (GetProcAddress(AHandle,'FsGetLocalName'));
+    FsSupportsMoveFlag := TFsSupportsMoveFlag (GetProcAddress(AHandle,'FsSupportsMoveFlag'));
     //---------------------
     FsGetBackgroundFlags := TFsGetBackgroundFlags (GetProcAddress(AHandle,'FsGetBackgroundFlags'));
     //---------------------
@@ -900,6 +902,7 @@ begin
     FsGetPreviewBitmap := nil;
     FsLinksToLocalFiles := nil;
     FsGetLocalName := nil;
+    FsSupportsMoveFlag := nil;
     //---------------------
     FsGetBackgroundFlags := nil;
     //---------------------

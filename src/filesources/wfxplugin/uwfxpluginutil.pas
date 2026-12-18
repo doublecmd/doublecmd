@@ -56,7 +56,8 @@ type
     FStatistics: PFileSourceCopyOperationStatistics;
     FCopyAttributesOptions: TCopyAttributesOptions;
     FFileExistsOption: TFileSourceOperationOptionFileExists;
-    FSkippedCount: Integer; // files left in the source because the user skipped them
+    FMoveSources: Boolean;
+    FSkippedCount: Integer; // files and links left in the source on purpose
 
     FCurrentFile: TFile;
     FCurrentTargetFile: TFile;
@@ -108,6 +109,7 @@ type
     property FileExistsOption: TFileSourceOperationOptionFileExists read FFileExistsOption write FFileExistsOption;
     property CopyAttributesOptions: TCopyAttributesOptions read FCopyAttributesOptions write FCopyAttributesOptions;
     property RenameMask: String read FRenameMask write FRenameMask;
+    property MoveSources: Boolean read FMoveSources write FMoveSources;
   end;
 
   function WfxRenameFile(aFileSource: IWfxPluginFileSource; const aFile: TFile; const NewFileName: String): Boolean;
@@ -305,6 +307,17 @@ begin
 
     UpdateStatistics(FStatistics^);
 
+    // The files behind a link to a directory do not belong to the source
+    if FMoveSources and aFile.IsLinkToDirectory then
+    begin
+      Inc(FSkippedCount);
+      CountStatistics(CurrentSubNode);
+      LogMessage(Format(rsMsgLogError+FLogCaption, [aFile.FullPath + ' -> ' + TargetName]),
+                 [log_vfs_op], lmtError);
+      CheckOperationState;
+      Continue;
+    end;
+
     if aFile.IsLink then
       ProcessedOk := ProcessLink(CurrentSubNode, TargetName)
     else if aFile.IsDirectory then
@@ -379,7 +392,7 @@ function TWfxPluginOperationHelper.ProcessLink(aNode: TFileTreeNode;
 var
   aSubNode: TFileTreeNode;
 begin
-  if (FMode = wpohmMove) then
+  if (FMode = wpohmMove) or FMoveSources then
     Result := ProcessFile(aNode, AbsoluteTargetFileName)
   else if aNode.SubNodesCount > 0 then
   begin
@@ -420,7 +433,7 @@ begin
         LastWriteTime := DateTimeToWfxFileTime(aFile.ModificationTime);
         Attr := LongInt(aFile.Attributes);
       end;
-      if (FMode = wpohmMove) then
+      if (FMode = wpohmMove) or FMoveSources then
         iFlags:= iFlags + FS_COPYFLAGS_MOVE;
       if FFileExistsOption = fsoofeOverwrite then
         iFlags:= iFlags + FS_COPYFLAGS_OVERWRITE;
