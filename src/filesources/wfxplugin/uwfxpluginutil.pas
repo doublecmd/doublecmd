@@ -666,6 +666,8 @@ begin
   wpohmMove:
     FLogCaption := rsMsgLogMove;
   end;
+  if FMoveSources then
+    FLogCaption := rsMsgLogMove;
 
   SplitFileMask(FRenameMask, FRenameNameMask, FRenameExtMask);
 end;
