@@ -102,6 +102,8 @@ type
 
     procedure RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String); override;
 
+    function GetProcessor: TFileSourceProcessor; override;
+
     // Retrieve operations permitted on the source.  = capabilities?
     function GetOperationsTypes: TFileSourceOperationTypes; override;
 
@@ -177,7 +179,18 @@ uses
   uWfxPluginExecuteOperation, uWfxPluginListOperation, uWfxPluginCreateDirectoryOperation,
   uWfxPluginDeleteOperation, uWfxPluginSetFilePropertyOperation, uWfxPluginCopyOperation,
   DCConvertEncoding, uWfxPluginCalcStatisticsOperation, uFileFunctions, uPixMapManager,
-  uFileSourceUtil;
+  uFileSourceUtil, uFileSourceManager, uFileSystemFileSource;
+
+type
+
+  { TWfxPluginFileSourceProcessor }
+
+  TWfxPluginFileSourceProcessor = class(TDefaultFileSourceProcessor)
+  private
+    procedure consultMoveOperation(var params: TFileSourceConsultParams);
+  public
+    procedure consultOperation(var params: TFileSourceConsultParams); override;
+  end;
 
 const
   connCopyIn      = 0;
@@ -191,6 +204,43 @@ var
   WfxOperationsQueue: TObjectList; // store queued operations, use only under FOperationsQueueLock
   WfxConnectionsLock: TCriticalSection; // used to synchronize access to connections
   WfxOperationsQueueLock: TCriticalSection; // used to synchronize access to operations queue
+  wfxPluginFileSourceProcessor: TWfxPluginFileSourceProcessor;
+
+{ TWfxPluginFileSourceProcessor }
+
+procedure TWfxPluginFileSourceProcessor.consultMoveOperation(var params: TFileSourceConsultParams);
+var
+  WfxModule: TWFXModule;
+begin
+  // Both file sources can transfer files, but nobody moves them
+  if params.consultResult <> fscrNotImplemented then
+    Exit;
+  if params.phase <> TFileSourceConsultPhase.source then
+    Exit;
+
+  if not params.partnerFS.IsClass(TFileSystemFileSource) then
+    Exit;
+  if fspVirtual in params.partnerFS.Properties then
+    Exit;
+
+  // The plugin has to delete the source file itself
+  WfxModule := (params.currentFS as IWfxPluginFileSource).WfxModule;
+  if not (Assigned(WfxModule.FsSupportsMoveFlag) and WfxModule.FsSupportsMoveFlag()) then
+    Exit;
+
+  params.consultResult := fscrSuccess;
+  params.resultOperationType := fsoCopyOut;
+  params.resultFS := params.currentFS;
+  params.operationTemp := False;
+end;
+
+procedure TWfxPluginFileSourceProcessor.consultOperation(var params: TFileSourceConsultParams);
+begin
+  inherited consultOperation(params);
+
+  if params.operationType = fsoMove then
+    consultMoveOperation(params);
+end;
 
 { CallBack functions }
 
@@ -701,6 +751,11 @@ begin
       end;
     end;
   end;
+end;
+
+function TWfxPluginFileSource.GetProcessor: TFileSourceProcessor;
+begin
+  Result := wfxPluginFileSourceProcessor;
 end;
 
 function TWfxPluginFileSource.GetOperationsTypes: TFileSourceOperationTypes;
@@ -1326,6 +1381,7 @@ initialization
   WfxConnectionsLock := TCriticalSection.Create;
   WfxOperationsQueue := TObjectList.Create(False); // False = don't destroy operations (only store references)
   WfxOperationsQueueLock := TCriticalSection.Create;
+  wfxPluginFileSourceProcessor := TWfxPluginFileSourceProcessor.Create;
   RegisterVirtualFileSource('WfxPlugin', '', TWfxPluginFileSource, False);
 
 finalization
@@ -1334,5 +1390,6 @@ finalization
   FreeAndNil(WfxConnectionsLock);
   FreeAndNil(WfxOperationsQueue);
   FreeAndNil(WfxOperationsQueueLock);
+  FreeAndNil(wfxPluginFileSourceProcessor);
 
 end.

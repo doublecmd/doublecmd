@@ -443,6 +443,10 @@ function FsGetLocalName(RemoteName:pchar;maxlen:integer):bool; {$IFDEF MSWINDOWS
 
 function FsGetLocalNameW(RemoteName:pwidechar;maxlen:integer):bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
+{ Double Commander only: return true if both FsGetFile and FsPutFile delete the
+  source after a successful transfer when FS_COPYFLAGS_MOVE is set }
+function FsSupportsMoveFlag:bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+
 *)
 
 {****************************** content plugin part *****************************}
