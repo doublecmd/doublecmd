@@ -137,7 +137,10 @@ begin
   TreeBuilder := TFileSystemTreeBuilder.Create(@AskQuestion, @CheckOperationState);
   try
     ElevateAction:= dupError;
-    TreeBuilder.SymLinkOption:= fsooslFollow;
+    if MoveSources then
+      TreeBuilder.SymLinkOption:= fsooslDontFollow
+    else
+      TreeBuilder.SymLinkOption:= fsooslFollow;
     TreeBuilder.BuildFromFiles(SourceFiles);
     FSourceFilesTree := TreeBuilder.ReleaseTree;
     FStatistics.TotalFiles := TreeBuilder.FilesCount;
@@ -164,6 +167,7 @@ begin
   FOperationHelper.RenameMask := RenameMask;
   FOperationHelper.FileExistsOption := FileExistsOption;
   FOperationHelper.CopyAttributesOptions := CopyAttributesOptions;
+  FOperationHelper.MoveSources := MoveSources;
 
   FOperationHelper.Initialize;
 end;

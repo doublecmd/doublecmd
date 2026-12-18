@@ -215,8 +215,6 @@ begin
   // Both file sources can transfer files, but nobody moves them
   if params.consultResult <> fscrNotImplemented then
     Exit;
-  if params.phase <> TFileSourceConsultPhase.source then
-    Exit;
 
   if not params.partnerFS.IsClass(TFileSystemFileSource) then
     Exit;
@@ -229,7 +227,10 @@ begin
     Exit;
 
   params.consultResult := fscrSuccess;
-  params.resultOperationType := fsoCopyOut;
+  if params.phase = TFileSourceConsultPhase.source then
+    params.resultOperationType := fsoCopyOut
+  else
+    params.resultOperationType := fsoCopyIn;
   params.resultFS := params.currentFS;
   params.operationTemp := False;
 end;
