@@ -101,11 +101,6 @@ type
     function OnExDragOver(var DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
     function OnExDrop(const FileNamesList: TStringList; DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
     function OnExDragLeave: Boolean;
-    {en
-       Returns the panel that started the external dragging operation that is
-       currently in progress, or nil if it was started by another application.
-    }
-    function GetExternalDragSourcePanel: TFileView;
 
     procedure SetMainControl(AValue: TWinControl);
     procedure tmContextMenuTimer(Sender: TObject);
@@ -153,6 +148,7 @@ type
     FMouseSelectionLastState: Boolean;
     FDragStartPoint: TPoint;
     FDragFileIndex: PtrInt;
+    FDragStopPoint: TPoint;
     FDropFileIndex: PtrInt;
     FStartDrag: Boolean;
     // True while an external dragging operation started by this
@@ -200,6 +196,7 @@ type
     procedure DoMainControlFileWork;
     procedure MouseStateReset;
     procedure MainControlQuadClick(Sender: TObject);
+    procedure MainControlDragDropAsync(Data: PtrInt);
     procedure MainControlDragDrop(Sender, Source: TObject; X, Y: Integer);
     procedure MainControlDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
     procedure MainControlEndDrag(Sender, Target: TObject; X, Y: Integer);
@@ -793,6 +790,13 @@ begin
     SetCaptureControl(nil);
 
   FMainControlMouseDown := False;
+end;
+
+procedure TFileViewWithMainCtrl.MainControlDragDropAsync(Data: PtrInt);
+var
+  Source: TObject absolute Data;
+begin
+  MainControlDragDrop(MainControl, Source, FDragStopPoint.X, FDragStopPoint.Y);
 end;
 
 procedure TFileViewWithMainCtrl.MainControlDragDrop(Sender, Source: TObject; X, Y: Integer);
@@ -1501,25 +1505,24 @@ function TFileViewWithMainCtrl.OnExDrop(const FileNamesList: TStringList; DropEf
 var
   AFiles: TFiles = nil;
   DropParams: TDropParams;
-  SourcePanel: TFileView = nil;
 begin
   Result := False;
 
   // When the drag started here, the drop is an internal one and has to carry
   // its source panel, or it would be treated as coming from another program.
 
-  // A drag started by this application carries the full source context, and it
-  // has to be preserved. Rebuilding the files from their names would pin them
-  // to the local file system and silently turn a drag out of an archive or a
-  // remote file source into a copy of non-existing local paths.
-
-  SourcePanel := GetExternalDragSourcePanel;
-
-  if Assigned(SourcePanel) then
+  // A drag that started in one of this application's own panels keeps the
+  // rules internal dragging has always had -- which file may be dropped onto
+  // which, and the drop highlight. Reuse the handler that provides them rather
+  // than restating the rules here.
+  if Assigned(uDragDropEx.ExternalDragSourceControl) then
   begin
-    AFiles := SourcePanel.CloneSelectedOrActiveFiles
-  end
-  else if FileNamesList.Count > 0 then
+    FDragStopPoint:= MainControl.ScreenToClient(ScreenPoint);
+    Application.QueueAsyncCall(@MainControlDragDropAsync, PtrInt(ExternalDragSourceControl));
+    Exit(True);
+  end;
+
+  if FileNamesList.Count > 0 then
   try
     AFiles := TFileSystemFileSource.CreateFilesFromFileList(
         ExtractFilePath(FileNamesList[0]), FileNamesList);
@@ -1532,7 +1535,7 @@ begin
   try
     DropParams := TDropParams.Create(
       AFiles, DropEffect, ScreenPoint, True,
-      SourcePanel, Self, Self.FileSource, Self.CurrentPath);
+      nil, Self, Self.FileSource, Self.CurrentPath);
 
     frmMain.DropFiles(DropParams);
 
@@ -1542,15 +1545,6 @@ begin
   end;
 
   SetDropFileIndex(-1);
-end;
-
-function TFileViewWithMainCtrl.GetExternalDragSourcePanel: TFileView;
-begin
-  if Assigned(uDragDropEx.ExternalDragSourceControl) and
-     (uDragDropEx.ExternalDragSourceControl.Parent is TFileView) then
-    Result:= TFileView(uDragDropEx.ExternalDragSourceControl.Parent)
-  else
-    Result := nil;
 end;
 
 procedure TFileViewWithMainCtrl.SetDropFileIndex(NewFileIndex: PtrInt);
