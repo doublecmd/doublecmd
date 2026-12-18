@@ -1015,10 +1015,9 @@ begin
   if self.isLoadProcessing then
     raise EThreadError.Create('Fatal Error: FileView is destroyed while loading file list!');
 
-  Clear;
-
   if Assigned(FWorkersThread) then
   begin
+    StopWorkers;
     // Wait until all the workers finish.
     FWorkersThread.Finish;
     DCDebug('Waiting for workers thread ', hexStr(FWorkersThread));
@@ -1026,6 +1025,8 @@ begin
     TFunctionThread.Finalize(FWorkersThread);
     DCDebug('Finalized workers thread   ', hexStr(DbgWorkersThread));
   end;
+
+  Clear;
 
   // Now all the workers can be safely freed.
   FreeAndNil(FFileViewWorkers);
