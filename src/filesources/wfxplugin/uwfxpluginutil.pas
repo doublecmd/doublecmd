@@ -209,7 +209,13 @@ begin
   with FWfxModule do
   begin
     Handle := WfxFindFirst(srcPath, FindData);
-    if Handle = wfxInvalidHandle then Exit;
+    if Handle = wfxInvalidHandle then
+    begin
+      // The directory is either empty or could not be read,
+      // a plugin may answer the same way in both cases.
+      (CurrentNode.Data as TFileTreeNodeData).SubnodesHaveExclusions := True;
+      Exit;
+    end;
 
     repeat
       if (FindData.FileName = '.') or (FindData.FileName = '..') then Continue;
@@ -356,7 +362,14 @@ begin
   end;
   // A directory that still holds a skipped file must stay
   if (Result = FS_FILE_OK) and (FMode = wpohmMove) and (FSkippedCount = OldSkippedCount) then
-    FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
+  begin
+    // So must a directory that may hold files which were not listed
+    if (aNode.Data as TFileTreeNodeData).SubnodesHaveExclusions then
+      LogMessage(Format(rsMsgLogError + rsMsgLogRmDir, [aNode.TheFile.FullPath]),
+                 [log_vfs_op], lmtError)
+    else
+      FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
+  end;
 end;
 
 function TWfxPluginOperationHelper.ProcessLink(aNode: TFileTreeNode;
