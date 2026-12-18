@@ -4133,6 +4133,12 @@ begin
                            TargetFileSource,
                            SourceFiles,
                            params.resultTargetPath) as TFileSourceCopyOperation;
+      fsoCopyIn:
+        // Move in from filesystem.
+        CopyOperation := params.resultFS.CreateCopyInOperation(
+                           SourceFileSource,
+                           SourceFiles,
+                           params.resultTargetPath) as TFileSourceCopyOperation;
     end;
 
     if Assigned(CopyOperation) then
