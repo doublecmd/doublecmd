@@ -56,6 +56,7 @@ type
     FStatistics: PFileSourceCopyOperationStatistics;
     FCopyAttributesOptions: TCopyAttributesOptions;
     FFileExistsOption: TFileSourceOperationOptionFileExists;
+    FSkippedCount: Integer; // files left in the source because the user skipped them
 
     FCurrentFile: TFile;
     FCurrentTargetFile: TFile;
@@ -329,7 +330,10 @@ end;
 
 function TWfxPluginOperationHelper.ProcessDirectory(aNode: TFileTreeNode;
   AbsoluteTargetFileName: String): Integer;
+var
+  OldSkippedCount: Integer;
 begin
+  OldSkippedCount := FSkippedCount;
   // Create target directory
   if (FMode <> wpohmCopyOut) then
     Result:= FWfxPluginFileSource.WfxModule.WfxMkDir('', AbsoluteTargetFileName)
@@ -350,7 +354,8 @@ begin
     ShowError(rsMsgLogError + Format(rsMsgErrForceDir, [WrapTextSimple(AbsoluteTargetFileName)]));
     CountStatistics(aNode);
   end;
-  if (Result = FS_FILE_OK) and (FMode = wpohmMove) then
+  // A directory that still holds a skipped file must stay
+  if (Result = FS_FILE_OK) and (FMode = wpohmMove) and (FSkippedCount = OldSkippedCount) then
     FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
 end;
 
@@ -414,7 +419,10 @@ begin
         begin
           case FileExists(aFile, AbsoluteTargetFileName, Result = FS_FILE_EXISTSRESUMEALLOWED) of
             fsoofeSkip:
-              Exit(FS_FILE_OK);
+              begin
+                Inc(FSkippedCount);
+                Exit(FS_FILE_OK);
+              end;
             fsoofeOverwrite:
                 iFlags:= iFlags + FS_COPYFLAGS_OVERWRITE;
             fsoofeResume:
