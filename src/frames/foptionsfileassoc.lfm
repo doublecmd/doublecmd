@@ -447,8 +447,8 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
       AnchorSideBottom.Control = pnlSettings
       AnchorSideBottom.Side = asrBottom
       Left = 10
-      Height = 130
-      Top = 449
+      Height = 155
+      Top = 424
       Width = 548
       Anchors = [akLeft, akRight, akBottom]
       AutoSize = True
@@ -456,7 +456,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
       BorderSpacing.Right = 4
       BorderSpacing.Around = 6
       BevelOuter = bvNone
-      ClientHeight = 130
+      ClientHeight = 155
       ClientWidth = 548
       TabOrder = 2
       object gbActionDescription: TKASGroupBox
@@ -467,7 +467,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
         AnchorSideBottom.Control = pnlBottomSettings
         AnchorSideBottom.Side = asrBottom
         Left = 0
-        Height = 126
+        Height = 151
         Top = 2
         Width = 548
         Anchors = [akTop, akLeft, akRight, akBottom]
@@ -480,7 +480,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
         ChildSizing.VerticalSpacing = 4
         ChildSizing.Layout = cclLeftToRightThenTopToBottom
         ChildSizing.ControlsPerLine = 1
-        ClientHeight = 106
+        ClientHeight = 131
         ClientWidth = 544
         TabOrder = 0
         object edbActionName: TEditButton
@@ -519,6 +519,64 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Layout = tlCenter
           ParentColor = False
         end
+        object lblActionIcon: TLabel
+          AnchorSideTop.Side = asrCenter
+          Left = 6
+          Height = 15
+          Top = 31
+          Width = 71
+          Alignment = taRightJustify
+          Caption = 'Icon:'
+          FocusControl = edActionIcon
+          Layout = tlCenter
+          ParentColor = False
+        end
+        object edActionIcon: TEdit
+          AnchorSideLeft.Control = lblActionIcon
+          AnchorSideLeft.Side = asrBottom
+          AnchorSideTop.Control = lblActionIcon
+          AnchorSideTop.Side = asrCenter
+          AnchorSideRight.Control = btnActionIconSelectFilename
+          Left = 79
+          Height = 23
+          Hint = 'Icon shown next to the action in menus. If empty, the icon of the file type is used.'
+          Top = 27
+          Width = 413
+          Anchors = [akTop, akLeft, akRight]
+          BorderSpacing.Left = 2
+          OnChange = edActionIconChange
+          TabOrder = 1
+        end
+        object btnActionIconSelectFilename: TSpeedButton
+          AnchorSideTop.Control = edActionIcon
+          AnchorSideRight.Control = btnRelativePathActionIcon
+          AnchorSideBottom.Control = edActionIcon
+          AnchorSideBottom.Side = asrBottom
+          Left = 492
+          Height = 23
+          Top = 27
+          Width = 23
+          Anchors = [akTop, akRight, akBottom]
+          Images = dmComData.ilButtons
+          ImageIndex = 5
+          OnClick = btnActionIconSelectFilenameClick
+        end
+        object btnRelativePathActionIcon: TSpeedButton
+          AnchorSideTop.Control = edActionIcon
+          AnchorSideRight.Control = gbActionDescription
+          AnchorSideRight.Side = asrBottom
+          AnchorSideBottom.Control = edActionIcon
+          AnchorSideBottom.Side = asrBottom
+          Left = 515
+          Height = 23
+          Hint = 'Some functions to select appropriate path'
+          Top = 27
+          Width = 23
+          Anchors = [akTop, akRight, akBottom]
+          Images = dmComData.ilEditorImages
+          ImageIndex = 27
+          OnClick = btnRelativePathActionIconClick
+        end
         object fneCommand: TFileNameEdit
           AnchorSideLeft.Control = lblCommand
           AnchorSideLeft.Side = asrBottom
@@ -528,7 +586,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 79
           Height = 23
           Hint = 'Command to execute. Never quote this string.'
-          Top = 27
+          Top = 52
           Width = 413
           OnAcceptFileName = fneCommandAcceptFileName
           DialogOptions = []
@@ -539,7 +597,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Anchors = [akTop, akLeft, akRight]
           BorderSpacing.Left = 2
           MaxLength = 0
-          TabOrder = 1
+          TabOrder = 2
           OnChange = fneCommandChange
         end
         object btnCommands: TSpeedButton
@@ -550,7 +608,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 492
           Height = 23
           Hint = 'Select your internal command'
-          Top = 27
+          Top = 52
           Width = 23
           Anchors = [akTop, akRight, akBottom]
           Images = dmComData.ilButtons
@@ -566,7 +624,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 515
           Height = 23
           Hint = 'Some functions to select appropriate path'
-          Top = 27
+          Top = 52
           Width = 23
           Anchors = [akTop, akRight, akBottom]
           Images = dmComData.ilEditorImages
@@ -582,7 +640,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 515
           Height = 23
           Hint = 'Variable reminder helper'
-          Top = 52
+          Top = 77
           Width = 23
           Anchors = [akTop, akRight, akBottom]
           Images = dmComData.ilButtons
@@ -594,7 +652,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           AnchorSideRight.Control = fneCommand
           Left = 6
           Height = 15
-          Top = 31
+          Top = 56
           Width = 71
           Alignment = taRightJustify
           Caption = 'Command:'
@@ -610,19 +668,19 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 79
           Height = 23
           Hint = 'Parameter to pass to the command. Long filename with spaces should be quoted (manually entering).'
-          Top = 52
+          Top = 77
           Width = 436
           Anchors = [akTop, akLeft, akRight]
           BorderSpacing.Left = 2
           MaxLength = 259
           OnChange = edtParamsChange
-          TabOrder = 2
+          TabOrder = 3
         end
         object lblExternalParameters: TLabel
           AnchorSideTop.Side = asrCenter
           Left = 6
           Height = 15
-          Top = 56
+          Top = 81
           Width = 71
           Alignment = taRightJustify
           Caption = 'Parameter&s:'
@@ -639,7 +697,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 79
           Height = 23
           Hint = 'Starting path of the command. Never quote this string.'
-          Top = 77
+          Top = 102
           Width = 413
           OnAcceptDirectory = deStartPathAcceptDirectory
           ShowHidden = False
@@ -648,7 +706,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Anchors = [akTop, akLeft, akRight]
           BorderSpacing.Left = 2
           MaxLength = 0
-          TabOrder = 3
+          TabOrder = 4
           OnChange = deStartPathChange
         end
         object btnStartPathVarHelper: TSpeedButton
@@ -660,7 +718,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 515
           Height = 23
           Hint = 'Variable reminder helper'
-          Top = 77
+          Top = 102
           Width = 23
           Anchors = [akTop, akRight, akBottom]
           Images = dmComData.ilButtons
@@ -675,7 +733,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           Left = 492
           Height = 23
           Hint = 'Some functions to select appropriate path'
-          Top = 77
+          Top = 102
           Width = 23
           Anchors = [akTop, akRight, akBottom]
           Images = dmComData.ilEditorImages
@@ -686,7 +744,7 @@ inherited frmOptionsFileAssoc: TfrmOptionsFileAssoc
           AnchorSideTop.Side = asrCenter
           Left = 6
           Height = 15
-          Top = 81
+          Top = 106
           Width = 71
           Alignment = taRightJustify
           Caption = 'Start pat&h:'
