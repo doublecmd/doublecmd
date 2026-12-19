@@ -188,6 +188,7 @@ type
     FEventsListeners: array[TOperationManagerEvent] of TFPList;
     FQueues: TFPList;
 
+    procedure doAddOperation(const objParam: TObject);
     procedure doAddOperationModal(const objParam: TObject);
 
     procedure ThreadTerminatedEvent(Sender: TObject);
@@ -651,38 +652,63 @@ begin
   end;
 end;
 
+type
+  TAddOperationParam = class
+    Operation: TFileSourceOperation;
+    QueueIdentifier: TOperationsManagerQueueIdentifier;
+    InsertAtFrontOfQueue: Boolean;
+    ShowProgress: Boolean;
+    ret: TOperationHandle;
+  end;
+
 function TOperationsManager.AddOperation(
   Operation: TFileSourceOperation;
   QueueIdentifier: TOperationsManagerQueueIdentifier;
   InsertAtFrontOfQueue: Boolean;
   ShowProgress: Boolean = True): TOperationHandle;
 var
+  param: TAddOperationParam;
+begin
+  param:= TAddOperationParam.Create;
+  param.Operation:= Operation;
+  param.QueueIdentifier:= QueueIdentifier;
+  param.InsertAtFrontOfQueue:= InsertAtFrontOfQueue;
+  param.ShowProgress:= ShowProgress;
+  TMTCoordinator.ui(@self.doAddOperation, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TOperationsManager.doAddOperation(const objParam: TObject);
+var
+  param: TAddOperationParam absolute objParam;
   Item: TOperationsManagerItem;
 begin
-  if QueueIdentifier = ModalQueueId then
+  if param.QueueIdentifier = ModalQueueId then
   begin
-    Result:= AddOperationModal(Operation);
+    param.ret:= AddOperationModal(param.Operation);
     Exit;
   end;
 
-  Result := InvalidOperationHandle;
+  param.ret := InvalidOperationHandle;
 
-  if Assigned(Operation) then
+  if Assigned(param.Operation) then
   begin
-    Item := TOperationsManagerItem.Create(GetNextUnusedHandle, Operation, nil);
+    Item := TOperationsManagerItem.Create(GetNextUnusedHandle, param.Operation, nil);
     if Assigned(Item) then
     try
-      Operation.PreventStart;
+     param. Operation.PreventStart;
 
-      Result := Item.Handle;
+      param.ret := Item.Handle;
 
-      Item.Visible := ShowProgress;
+      Item.Visible := param.ShowProgress;
 
-      Item.SetQueue(GetOrCreateQueue(QueueIdentifier), InsertAtFrontOfQueue);
+      Item.SetQueue(GetOrCreateQueue(param.QueueIdentifier), param.InsertAtFrontOfQueue);
 
       NotifyEvents(Item, [omevOperationAdded]);
 
-      if ShowProgress then ShowOperation(Item);
+      if param.ShowProgress then
+        ShowOperation(Item);
 
     except
       Item.Free;
