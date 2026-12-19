@@ -540,13 +540,13 @@ function TWfxPluginFileSource.FileSystemEntryExists(
   // faster
   // return True: the directory exists and it's not empty directories
   // return False: no entry / empty directory / regular file
-  function notEmptyDirExists: Boolean;
+  function notEmptyDirExists(out errorCode: Integer): Boolean;
   var
     findData: TWfxFindData;
     handle: THandle;
   begin
     Result:= False;
-    handle:= WfxModule.WfxFindFirst(Path, findData);
+    handle:= WfxModule.WfxFindFirst(Path, findData, errorCode);
     if handle = wfxInvalidHandle then
       Exit;
     WfxModule.FsFindClose(handle);
@@ -579,8 +579,17 @@ function TWfxPluginFileSource.FileSystemEntryExists(
     end;
   end;
 
+  // connections in the plugin root are not marked as directories,
+  // so an empty connection can be recognized by the error code only
+  function isEmptyConnection(const errorCode: Integer): Boolean;
+  begin
+    Result:= (errorCode = ERROR_NO_MORE_FILES) and
+             (DCStrUtils.GetParentDir(Path) = PathDelim);
+  end;
+
 var
   exists: Boolean;
+  errorCode: Integer = 0;
   f: TFile = nil;
 begin
   Result:= TFileSourceExistsResult.notExist;
@@ -598,14 +607,14 @@ begin
   // note: notEmptyDirExists() should run much faster than getFile()
   exists:= False;
   if TFileSourceExistsOption.needDir in Options then
-    exists:= notEmptyDirExists();
+    exists:= notEmptyDirExists(errorCode);
 
   if NOT exists then
     f:= getFile;
 
   if NOT exists and Assigned(f) then begin
     if TFileSourceExistsOption.needDir in Options then
-      exists:= f.IsDirectory;
+      exists:= f.IsDirectory or isEmptyConnection(errorCode);
   end;
 
   if NOT exists and Assigned(f) then begin
