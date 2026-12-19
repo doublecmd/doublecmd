@@ -180,6 +180,9 @@ implementation
 
 uses
   Variants, DCBasicTypes, uGlobs, DCStrUtils, uDCUtils
+  {$IF DEFINED(DARWIN)}
+  , MacOSAll, uDarwinUtil
+  {$ENDIF}
   {$IFDEF fileSortingTime}
   , uDebug
   {$ENDIF}
@@ -468,14 +471,65 @@ begin
     Result := CompareStringsWithGlobalSetting(item1.Name, item2.Name);
 end;
 
+{$IF DEFINED(DARWIN)}
+// A full sort compares each name about 2 log2(n) times: making the CFStrings
+// once per file instead of for each comparison halves the sort time
+type
+  PSortKeys = ^TSortKeys;
+  TSortKeys = record
+    Name, NameNoExt, Ext: CFStringRef;
+  end;
+
+function CreateSortKeys(Files: TDisplayFiles): PSortKeys;
+var
+  I: Integer;
+  Keys: PSortKeys;
+begin
+  Result:= AllocMem(Files.Count * SizeOf(TSortKeys));
+  for I:= 0 to Files.Count - 1 do
+  begin
+    Keys:= @Result[I];
+    Keys^.Name:= StringToCFStringRef(Files[I].DisplayName);
+    Keys^.NameNoExt:= StringToCFStringRef(Files[I].DisplayNameNoExt);
+    Keys^.Ext:= StringToCFStringRef(Files[I].FSFile.Extension);
+    // Not valid UTF-8: this file is compared the usual way
+    if Assigned(Keys^.Name) and Assigned(Keys^.NameNoExt) and Assigned(Keys^.Ext) then
+      Files[I].SortKeys:= Keys;
+  end;
+end;
+
+procedure FreeSortKeys(Files: TDisplayFiles; Keys: PSortKeys);
+var
+  I: Integer;
+begin
+  for I:= 0 to Files.Count - 1 do
+    Files[I].SortKeys:= nil;
+  for I:= 0 to Files.Count - 1 do
+    with Keys[I] do
+    begin
+      if Assigned(Name) then CFRelease(Name);
+      if Assigned(NameNoExt) then CFRelease(NameNoExt);
+      if Assigned(Ext) then CFRelease(Ext);
+    end;
+  FreeMem(Keys);
+end;
+{$ENDIF}
+
 function ICompareByName(item1, item2: TDisplayFile; bSortNegative: Boolean):Integer;
 var
   name1: String;
   name2: String;
 begin
-  name1:= item1.DisplayName;
-  name2:= item2.DisplayName;
-  Result := CompareStringsWithGlobalSetting(name1, name2);
+  {$IF DEFINED(DARWIN)}
+  if Assigned(item1.SortKeys) and Assigned(item2.SortKeys) then
+    Result := CompareCFStringsWithGlobalSetting(PSortKeys(item1.SortKeys)^.Name, PSortKeys(item2.SortKeys)^.Name)
+  else
+  {$ENDIF}
+  begin
+    name1:= item1.DisplayName;
+    name2:= item2.DisplayName;
+    Result := CompareStringsWithGlobalSetting(name1, name2);
+  end;
 
   if bSortNegative then
     Result := -Result;
@@ -492,6 +546,11 @@ begin
   end
   else
   begin
+    {$IF DEFINED(DARWIN)}
+    if Assigned(displayFile1.SortKeys) and Assigned(displayFile2.SortKeys) then
+      Result := CompareCFStringsWithGlobalSetting(PSortKeys(displayFile1.SortKeys)^.NameNoExt, PSortKeys(displayFile2.SortKeys)^.NameNoExt)
+    else
+    {$ENDIF}
     Result := CompareStringsWithGlobalSetting(displayFile1.DisplayNameNoExt, displayFile2.DisplayNameNoExt);
 
     if bSortNegative then
@@ -676,6 +735,14 @@ begin
       fsfName:
         Result := ICompareByName( displayFile1, displayFile2, bNegative);
       fsfExtension:
+        {$IF DEFINED(DARWIN)}
+        if Assigned(displayFile1.SortKeys) and Assigned(displayFile2.SortKeys) then
+        begin
+          Result := CompareCFStringsWithGlobalSetting(PSortKeys(displayFile1.SortKeys)^.Ext, PSortKeys(displayFile2.SortKeys)^.Ext);
+          if bNegative then Result := -Result;
+        end
+        else
+        {$ENDIF}
         Result := ICompareByExt(File1, File2, bNegative);
       fsfSize:
         Result := ICompareBySize(File1, File2, bNegative);
@@ -801,6 +868,10 @@ begin
 end;
 
 procedure TDisplayFileSorter.Sort;
+{$IF DEFINED(DARWIN)}
+var
+  Keys: PSortKeys;
+{$ENDIF}
 begin
   {$IFDEF fileSortingTime}
   fileSortingTimer := Now;
@@ -834,7 +905,16 @@ begin
     end
     else if Assigned(FDisplaySortList) and (FDisplaySortList.Count > 1) then
     begin
+      {$IF DEFINED(DARWIN)}
+      Keys := CreateSortKeys(FDisplaySortList);
+      try
+        QuickSort(FDisplaySortList.List.List, 0, FDisplaySortList.List.Count-1);
+      finally
+        FreeSortKeys(FDisplaySortList, Keys);
+      end;
+      {$ELSE}
       QuickSort(FDisplaySortList.List.List, 0, FDisplaySortList.List.Count-1);
+      {$ENDIF}
       {$IFDEF fileSortingTime}
       DCDebug('FileSorter: Sorting DisplayFiles time: ', IntToStr(DateTimeToTimeStamp(Now - fileSortingTimer).Time));
       {$ENDIF}
@@ -955,6 +1035,9 @@ end;
 
 procedure TDisplayFileSorter.InsertSort(FilesToInsert, AlreadySortedFiles: TDisplayFiles);
 var
+{$IF DEFINED(DARWIN)}
+  Keys: PSortKeys;
+{$ENDIF}
   i, j: PtrInt;
   L, R, FoundIndex: Longint;
   Psrc: PPointerList;
@@ -972,7 +1055,17 @@ begin
     else
     begin
       // First sort the files to insert of which there should be only a small number.
+      // (All of them when a flat view replaces the folder's own list.)
+      {$IF DEFINED(DARWIN)}
+      Keys := CreateSortKeys(FilesToInsert);
+      try
+        QuickSort(FilesToInsert.List.List, 0, FilesToInsert.List.Count-1);
+      finally
+        FreeSortKeys(FilesToInsert, Keys);
+      end;
+      {$ELSE}
       QuickSort(FilesToInsert.List.List, 0, FilesToInsert.List.Count-1);
+      {$ENDIF}
     end;
 
     Psrc := FilesToInsert.List.List;
