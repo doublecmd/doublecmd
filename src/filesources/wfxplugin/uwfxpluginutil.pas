@@ -204,16 +204,18 @@ procedure TWfxTreeBuilder.AddFilesInDirectory(srcPath: String;
 var
   FindData: TWfxFindData;
   Handle: THandle;
+  ErrorCode: Integer;
   aFile: TFile;
 begin
   with FWfxModule do
   begin
-    Handle := WfxFindFirst(srcPath, FindData);
+    Handle := WfxFindFirst(srcPath, FindData, ErrorCode);
     if Handle = wfxInvalidHandle then
     begin
-      // The directory is either empty or could not be read,
-      // a plugin may answer the same way in both cases.
-      (CurrentNode.Data as TFileTreeNodeData).SubnodesHaveExclusions := True;
+      // The directory is empty only if the plugin says so, otherwise it could not be
+      // read. A plugin that does not set the error code answers the same way in both cases.
+      if ErrorCode <> ERROR_NO_MORE_FILES then
+        (CurrentNode.Data as TFileTreeNodeData).SubnodesHaveExclusions := True;
       Exit;
     end;
 
