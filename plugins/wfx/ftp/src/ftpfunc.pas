@@ -122,7 +122,7 @@ implementation
 uses
   IniFiles, StrUtils, FtpAdv, FtpUtils, FtpConfDlg, syncobjs, LazFileUtils,
   LazUTF8, DCClassesUtf8, DCConvertEncoding, SftpSend, ScpSend, FtpProxy,
-  FtpPropDlg, FtpLng, DCFileAttributes;
+  FtpPropDlg, FtpLng, DCFileAttributes, DCOSUtils;
 
 var
   DefaultIniName: String;
@@ -657,6 +657,7 @@ var
   sPath: AnsiString;
   FtpSend: TFTPSendEx;
   Directory: UnicodeString;
+  IsEmpty: Boolean = False;
 begin
   if Path = '' then
     Path := PathDelim;
@@ -683,7 +684,7 @@ begin
         if GetConnectionByPath(Directory, FtpSend, sPath) then
         begin
           ListRec.FtpSend := FtpSend;
-          ListRec.FtpList := FtpSend.FsFindFirstW(sPath, FindData);
+          ListRec.FtpList := FtpSend.FsFindFirstW(sPath, FindData, IsEmpty);
           if Assigned(ListRec.FtpList) then Result:= THandle(ListRec);
         end;
       finally
@@ -691,6 +692,8 @@ begin
         if Result = wfxInvalidHandle then
           Dispose(ListRec);
       end;
+      // Must be the last, any other call can change the error code
+      if IsEmpty then mbSetLastLibraryError(ERROR_NO_MORE_FILES);
     end;
 end;
 

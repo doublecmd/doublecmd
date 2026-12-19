@@ -278,6 +278,12 @@ function mbUnsetEnvironmentVariable(const sName: String): Boolean;
 function mbSysErrorMessage: String; overload; inline;
 function mbSysErrorMessage(ErrorCode: Integer): String; overload;
 {en
+   Error code which a plugin and the application both can access:
+   GetLastError under Windows, errno of the C library under Unix
+}
+function mbGetLastLibraryError: Integer;
+procedure mbSetLastLibraryError(ErrorCode: Integer);
+{en
    Get current module name
 }
 function mbGetModuleName(Address: Pointer = nil): String;
@@ -346,7 +352,7 @@ uses
   DCDateTimeUtils, DCWindows, DCNtfsLinks,
 {$ENDIF}
 {$IF DEFINED(UNIX)}
-  Unix, dl,
+  Unix, dl, InitC,
 {$ENDIF}
 {$IF DEFINED(DARWIN)}
   LazFileUtils,
@@ -1892,6 +1898,24 @@ begin
   Result := SysErrorMessage(ErrorCode);
 {$IF (FPC_FULLVERSION < 30004)}
   Result := CeSysToUtf8(Result);
+{$ENDIF}
+end;
+
+function mbGetLastLibraryError: Integer;
+begin
+{$IFDEF MSWINDOWS}
+  Result := Integer(Windows.GetLastError);
+{$ELSE}
+  Result := fpgetCerrno;
+{$ENDIF}
+end;
+
+procedure mbSetLastLibraryError(ErrorCode: Integer);
+begin
+{$IFDEF MSWINDOWS}
+  Windows.SetLastError(DWORD(ErrorCode));
+{$ELSE}
+  fpsetCerrno(ErrorCode);
 {$ENDIF}
 end;
 
