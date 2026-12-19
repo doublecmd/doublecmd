@@ -46,6 +46,7 @@ type
     FTargetFileSource: IFileSource;
     FSourceFiles: TFiles;
     FRenameMask: String;
+    FMoveSources: Boolean;
 
   protected
     FTargetPath: String;
@@ -92,6 +93,12 @@ type
     property TargetFileSource: IFileSource read FTargetFileSource;
 
     property RenameMask: String read FRenameMask write FRenameMask;
+    {en
+       Remove each source file after it has been copied.
+       Set it only when the processor of a file source turned a move into this
+       operation, other operations ignore it and leave the sources in place.
+    }
+    property MoveSources: Boolean read FMoveSources write FMoveSources;
     property SymLinkOption: TFileSourceOperationOptionSymLink read FSymLinkOption write FSymLinkOption;
     property FileExistsOption: TFileSourceOperationOptionFileExists read FFileExistsOption write FFileExistsOption;
     property CopyAttributesOptions: TCopyAttributesOptions read FCopyAttributesOptions write FCopyAttributesOptions;
@@ -209,10 +216,28 @@ end;
 procedure TFileSourceCopyOperation.DoReloadFileSources;
 begin
   FTargetFileSource.Reload(FTargetPath);
+  if FMoveSources then
+    FSourceFileSource.Reload(FSourceFiles.Path);
 end;
 
 function TFileSourceCopyOperation.GetDescription(Details: TFileSourceOperationDescriptionDetails): String;
 begin
+  if FMoveSources then
+  begin
+    case Details of
+      fsoddJobAndTarget:
+      begin
+        if SourceFiles.Count = 1 then
+          Result := Format(rsOperMovingSomethingTo, [SourceFiles[0].Name, TargetPath])
+        else
+          Result := Format(rsOperMovingFromTo, [SourceFiles.Path, TargetPath]);
+      end;
+      else
+        Result := rsOperMoving;
+    end;
+    Exit;
+  end;
+
   case Details of
     fsoddJobAndTarget:
     begin

@@ -199,6 +199,9 @@ int DCPCALL FsGetPreviewBitmapW(WCHAR* RemoteName,int width,int height,HBITMAP* 
 BOOL DCPCALL FsLinksToLocalFiles(void);
 BOOL DCPCALL FsGetLocalName(char* RemoteName,int maxlen);
 BOOL DCPCALL FsGetLocalNameW(WCHAR* RemoteName,int maxlen);
+// Double Commander only: return true if both FsGetFile and FsPutFile delete the
+// source after a successful transfer when FS_COPYFLAGS_MOVE is set
+BOOL DCPCALL FsSupportsMoveFlag(void);
 
 // ************************** content plugin extension ****************************
 
