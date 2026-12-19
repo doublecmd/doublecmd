@@ -443,6 +443,10 @@ var
   i: Integer = 0;
   worker: TFileViewWorker;
 begin
+{
+  the current synchronization mechanism is insufficient to support this optimization;
+  it is therefore disabled for the time being.
+
   while i < FList.Count do
   begin
     worker:= FList[i];
@@ -451,6 +455,7 @@ begin
         continue;
     Inc(i);
   end;
+}
   FList.Add(newWorker);
 end;
 
