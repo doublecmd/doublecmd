@@ -226,7 +226,10 @@ var
   urlString: String;
 begin
   try
-    urlString:= OneDriveConst.URI.RESOURCES + toOneDriveResourceItemUrlEncode(_path,'children');
+    if _nextLink <> EmptyStr then
+      urlString:= _nextLink
+    else
+      urlString:= OneDriveConst.URI.RESOURCES + toOneDriveResourceItemUrlEncode(_path,'children');
     http:= TMiniHttpClient.Create( urlString, HttpConst.Method.GET );
     http.setContentType( HttpConst.ContentType.UrlEncoded );
     _authSession.setAuthHeader( http );
