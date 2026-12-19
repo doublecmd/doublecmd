@@ -5852,6 +5852,11 @@ msgctxt "tfrmoptionsfileassoc.btnrelativecommand.hint"
 msgid "Some functions to select appropriate path"
 msgstr ""
 
+#: tfrmoptionsfileassoc.btnrelativepathactionicon.hint
+msgctxt "tfrmoptionsfileassoc.btnrelativepathactionicon.hint"
+msgid "Some functions to select appropriate path"
+msgstr ""
+
 #: tfrmoptionsfileassoc.btnremoveact.caption
 msgid "Remo&ve"
 msgstr ""
@@ -5887,6 +5892,10 @@ msgstr ""
 
 #: tfrmoptionsfileassoc.destartpath.hint
 msgid "Starting path of the command. Never quote this string."
+msgstr ""
+
+#: tfrmoptionsfileassoc.edactionicon.hint
+msgid "Icon shown next to the action in menus. If empty, the icon of the file type is used."
 msgstr ""
 
 #: tfrmoptionsfileassoc.edbactionname.hint
@@ -5941,6 +5950,10 @@ msgstr ""
 
 #: tfrmoptionsfileassoc.lblaction.caption
 msgid "Action &name:"
+msgstr ""
+
+#: tfrmoptionsfileassoc.lblactionicon.caption
+msgid "Icon:"
 msgstr ""
 
 #: tfrmoptionsfileassoc.lblcommand.caption
