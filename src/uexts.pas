@@ -108,7 +108,7 @@ type
     function Load: boolean;
     function LoadXMLFile: boolean;
     procedure SaveXMLFile;
-    function GetExtActionCmd(aFile: TFile; const sActionName: string; var sCmd: string; var sParams: string; var sStartPath: string): boolean;
+    function GetExtActionCmd(aFile: TFile; const sActionName: string; var sCmd: string; var sParams: string; var sStartPath: string; bUseDefault: boolean = True): boolean;
     function GetExtActions(aFile: TFile; paramActionList: TExtActionList; pIndexOfFirstPossibleFileType: PInteger = nil; bWantedAllActions: boolean = False): boolean;
     function ComputeSignature(Seed:dword=$00000000): dword;
     property Count: integer read GetCount;
@@ -447,7 +447,7 @@ begin
   FExtList.Move(SrcIndex, DestIndex);
 end;
 
-function TExts.GetExtActionCmd(aFile: TFile; const sActionName: string; var sCmd: string; var sParams: string; var sStartPath: string): boolean;
+function TExts.GetExtActionCmd(aFile: TFile; const sActionName: string; var sCmd: string; var sParams: string; var sStartPath: string; bUseDefault: boolean): boolean;
 var
   I: integer;
   sMask: string;
@@ -489,6 +489,9 @@ begin
         end;
       end;
   end;
+
+  if not bUseDefault then
+    Exit;
 
   // if command not found then try to find default command
   for I := 0 to FExtList.Count - 1 do

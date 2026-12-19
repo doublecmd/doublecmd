@@ -2412,6 +2412,7 @@ var
   Param, AValue: String;
   sStartPath: String = '';
   ACursor: Boolean = False;
+  AFolderAction: Boolean;
   SelectedFiles: TFiles = nil;
 begin
   with frmMain do
@@ -2434,10 +2435,29 @@ begin
       end;
     end;
 
+    // ".." stands for the current directory, as in the context menu
+    if (SelectedFiles.Count = 0) and (fspDirectAccess in ActiveFrame.FileSource.Properties) then
+    begin
+      aFile := ActiveFrame.CloneActiveFile;
+      if Assigned(aFile) and (aFile.Name = '..') then
+      begin
+        aFile.FullPath := ExcludeTrailingPathDelimiter(aFile.Path);
+        SelectedFiles.Add(aFile);
+      end
+      else
+        aFile.Free;
+    end;
+
+    // Keep a single local directory, if the "folder" file type has its own "Edit" action
+    AFolderAction := (SelectedFiles.Count = 1) and
+                     (SelectedFiles[0].IsDirectory or SelectedFiles[0].IsLinkToDirectory) and
+                     ([fspDirectAccess, fspLinksToLocalFiles] * ActiveFrame.FileSource.Properties <> []) and
+                     gExts.GetExtActionCmd(SelectedFiles[0], 'edit', sCmd, sParams, sStartPath, False);
+
     for I := SelectedFiles.Count - 1 downto 0 do
     begin
       aFile := SelectedFiles[I];
-      if aFile.IsDirectory or aFile.IsLinkToDirectory then
+      if (aFile.IsDirectory or aFile.IsLinkToDirectory) and not AFolderAction then
         SelectedFiles.Delete(I);
     end;
 
@@ -2457,7 +2477,14 @@ begin
 
       //now test if exists "EDIT" command in "extassoc.xml" :)
       if gExts.GetExtActionCmd(aFile, 'edit', sCmd, sParams, sStartPath) then
-        ProcessExtCommandFork(sCmd, sParams, aFile.Path)
+      begin
+        // Pass the directory itself: %p is built from the selection,
+        // which never holds the current directory
+        if AFolderAction then
+          ProcessExtCommandFork(sCmd, sParams, aFile.Path, aFile)
+        else
+          ProcessExtCommandFork(sCmd, sParams, aFile.Path);
+      end
       else
         ShowEditorByGlob(aFile.FullPath);
 
