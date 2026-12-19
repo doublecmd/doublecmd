@@ -389,6 +389,8 @@ var
   APathW: UnicodeString;
 begin
   ErrorCode:= 0;
+  // Plugins must get the same path from the file panel and from the file operations
+  Path:= ExcludeBackPathDelimiter(Path);
   try
     // Nothing else may be called between the plugin function
     // and the error code functions, it can change the error code
