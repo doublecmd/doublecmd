@@ -142,6 +142,7 @@ type
     FDragStartPoint: TPoint;
     FDragFileIndex: PtrInt;
     FDragStopPoint: TPoint;
+    FDragStopShiftState: TShiftState;
     FDropFileIndex: PtrInt;
     FStartDrag: Boolean;
     // True while an external dragging operation started by this
@@ -189,6 +190,7 @@ type
     procedure DoMainControlFileWork;
     procedure MouseStateReset;
     procedure MainControlQuadClick(Sender: TObject);
+    procedure DropFilesFromPanel(Source: TObject; X, Y: Integer; ShiftState: TShiftState);
     procedure MainControlDragDropAsync(Data: PtrInt);
     procedure MainControlDragDrop(Sender, Source: TObject; X, Y: Integer);
     procedure MainControlDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
@@ -772,10 +774,15 @@ procedure TFileViewWithMainCtrl.MainControlDragDropAsync(Data: PtrInt);
 var
   Source: TObject absolute Data;
 begin
-  MainControlDragDrop(MainControl, Source, FDragStopPoint.X, FDragStopPoint.Y);
+  DropFilesFromPanel(Source, FDragStopPoint.X, FDragStopPoint.Y, FDragStopShiftState);
 end;
 
 procedure TFileViewWithMainCtrl.MainControlDragDrop(Sender, Source: TObject; X, Y: Integer);
+begin
+  DropFilesFromPanel(Source, X, Y, GetKeyShiftStateEx);
+end;
+
+procedure TFileViewWithMainCtrl.DropFilesFromPanel(Source: TObject; X, Y: Integer; ShiftState: TShiftState);
 var
   SourcePanel: TFileViewWithMainCtrl;
   SourceFiles: TFiles;
@@ -793,7 +800,7 @@ begin
     // Drop onto target panel.
     DropParams := TDropParams.Create(
       SourceFiles, // Will be freed automatically.
-      GetDropEffectByKeyAndMouse(GetKeyShiftStateEx,
+      GetDropEffectByKeyAndMouse(ShiftState,
                                  SourcePanel.FMainControlLastMouseButton,
                                  gDefaultDropEffect),
       MainControl.ClientToScreen(Classes.Point(X, Y)),
@@ -1479,6 +1486,8 @@ begin
   if Assigned(uDragDropEx.ExternalDragSourceControl) then
   begin
     FDragStopPoint:= MainControl.ScreenToClient(ScreenPoint);
+    // The user may release the keys before the asynchronous call runs
+    FDragStopShiftState:= GetKeyShiftStateEx;
     Application.QueueAsyncCall(@MainControlDragDropAsync, PtrInt(ExternalDragSourceControl));
     Exit(True);
   end;
