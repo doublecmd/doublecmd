@@ -143,6 +143,7 @@ type
   public
     constructor Create( const authSession: TCloudDriverAuthSession; const path: String ); virtual;
     destructor Destroy; override;
+    procedure listFolder;
     function getNextFile: TCloudFile;
   end;
 
@@ -255,26 +256,32 @@ begin
 end;
 
 destructor TCloudDriverListFolderSession.Destroy;
+var
+  i: Integer;
 begin
+  for i:= 0 to _files.Count - 1 do
+    TCloudFile( _files[i] ).Free;
   FreeAndNil( _files );
 end;
 
-function TCloudDriverListFolderSession.getNextFile: TCloudFile;
-  function popFirst: TCloudFile;
-  begin
-    if _files.Count > 0 then begin
-      Result:= TCloudFile( _files.First );
-      _files.Delete( 0 );
-    end else begin
-      Result:= nil;
-    end;
-  end;
-
+// all pages are loaded at once, because FsFindNextW() can not report an error:
+// if a page failed there, the rest of the files would be silently missing
+procedure TCloudDriverListFolderSession.listFolder;
 begin
-  Result:= popFirst;
-  if (Result=nil) and _hasMore then begin
+  listFolderFirst;
+  while _hasMore do begin
+    _hasMore:= False;
     listFolderContinue;
-    Result:= popFirst;
+  end;
+end;
+
+function TCloudDriverListFolderSession.getNextFile: TCloudFile;
+begin
+  if _files.Count > 0 then begin
+    Result:= TCloudFile( _files.First );
+    _files.Delete( 0 );
+  end else begin
+    Result:= nil;
   end;
 end;
 
@@ -365,7 +372,7 @@ end;
 
 procedure TCloudDriverDefaultLister.listFolderBegin;
 begin
-  _session.listFolderFirst;
+  _session.listFolder;
 end;
 
 function TCloudDriverDefaultLister.listFolderGetNextFile: TCloudFile;
