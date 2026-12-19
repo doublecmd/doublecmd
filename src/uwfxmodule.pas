@@ -395,17 +395,17 @@ begin
     if Assigned(FsFindFirstW) then
       begin
         APathW:= CeUtf8ToUtf16(Path);
-        mbSetLastLibraryError(0);
+        SetLastLibraryError(0);
         Result:= FsFindFirstW(PWideChar(APathW), FindData.FindDataW);
-        ErrorCode:= mbGetLastLibraryError;
+        ErrorCode:= GetLastLibraryError;
         if Result <> wfxInvalidHandle then ConvertFindData(FindData, False);
       end
     else if Assigned(FsFindFirst) then
       begin
         APath:= CeUtf8ToSys(Path);
-        mbSetLastLibraryError(0);
+        SetLastLibraryError(0);
         Result:= FsFindFirst(PAnsiChar(APath), FindData.FindDataA);
-        ErrorCode:= mbGetLastLibraryError;
+        ErrorCode:= GetLastLibraryError;
         if Result <> wfxInvalidHandle then ConvertFindData(FindData, True);
       end;
   except

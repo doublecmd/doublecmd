@@ -693,7 +693,7 @@ begin
           Dispose(ListRec);
       end;
       // Must be the last, any other call can change the error code
-      if IsEmpty then mbSetLastLibraryError(ERROR_NO_MORE_FILES);
+      if IsEmpty then SetLastLibraryError(ERROR_NO_MORE_FILES);
     end;
 end;
 

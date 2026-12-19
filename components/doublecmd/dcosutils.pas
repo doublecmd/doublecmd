@@ -281,8 +281,8 @@ function mbSysErrorMessage(ErrorCode: Integer): String; overload;
    Error code which a plugin and the application both can access:
    GetLastError under Windows, errno of the C library under Unix
 }
-function mbGetLastLibraryError: Integer;
-procedure mbSetLastLibraryError(ErrorCode: Integer);
+function GetLastLibraryError: Integer;
+procedure SetLastLibraryError(ErrorCode: Integer);
 {en
    Get current module name
 }
@@ -1901,7 +1901,7 @@ begin
 {$ENDIF}
 end;
 
-function mbGetLastLibraryError: Integer;
+function GetLastLibraryError: Integer;
 begin
 {$IFDEF MSWINDOWS}
   Result := Integer(Windows.GetLastError);
@@ -1910,7 +1910,7 @@ begin
 {$ENDIF}
 end;
 
-procedure mbSetLastLibraryError(ErrorCode: Integer);
+procedure SetLastLibraryError(ErrorCode: Integer);
 begin
 {$IFDEF MSWINDOWS}
   Windows.SetLastError(DWORD(ErrorCode));
