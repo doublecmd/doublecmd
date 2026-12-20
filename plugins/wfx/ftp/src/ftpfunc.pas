@@ -721,6 +721,13 @@ begin
   end;
 end;
 
+{
+  the FTP plugin requires `BG_EXECUTE` to be enabled, as `FsExecuteFileW` may
+  perform time-consuming network operations.
+  however, no changes to `FsExecuteFileW` itself are necessary; although it may
+  access the UI, it does so exclusively via standard dialog methods provided
+  by DC — methods that are already internally synchronized with the Main Thread.
+}
 function FsExecuteFileW(MainWin: THandle; RemoteName, Verb: PWideChar): Integer; dcpcall; export;
 var
   FtpSend: TFTPSendEx;
@@ -1089,7 +1096,7 @@ end;
 
 function FsGetBackgroundFlags: Integer; dcpcall; export;
 begin
-  Result:= BG_DOWNLOAD or BG_UPLOAD or BG_ASK_USER;
+  Result:= BG_DOWNLOAD or BG_UPLOAD or BG_ASK_USER or BG_LIST or BG_EXECUTE;
 end;
 
 function FsExtractCustomIconW(RemoteName: PWideChar; ExtractFlags: Integer; TheIcon: PWfxIcon): Integer; dcpcall; export;

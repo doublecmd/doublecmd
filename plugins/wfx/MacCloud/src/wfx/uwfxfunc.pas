@@ -431,6 +431,12 @@ begin
   end;
 end;
 
+{
+  don't enable BG_EXECUTE in the MacCloud plugin, as there are no time-consuming
+  tasks within FsExecuteFileW.
+  since it involves custom UI access, having it synchronized to the Main Thread
+  is actually the most appropriate approach.
+}
 function FsExecuteFileW(
   MainWin: HWND;
   RemoteName: pwidechar;
