@@ -681,17 +681,17 @@ begin
       FLoadProcessState:= lpsLoadingInBackground;
     end else
       FLoadProcessState:= lpsLoadingInMainThread;
-    self.onLoadProcessStarting;
   finally
     FLoadProcessLock.Release;
   end;
+  self.onLoadProcessStarting;
 end;
 
 procedure TFileView.endLoadProcess;
 begin
+  self.onLoadProcessFinished;
   FLoadProcessLock.Acquire;
   try
-    self.onLoadProcessFinished;
     FLoadProcessState:= lpsNotLoading;
   finally
     FLoadProcessLock.Release;
