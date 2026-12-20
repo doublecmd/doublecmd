@@ -278,6 +278,7 @@ function fpLocalTime(timer: PTime; tp: PTimeStruct): PTimeStruct;
 {$IF DEFINED(LINUX)}
 var
   KernVersion: UInt16;
+  EnvP: PPAnsiChar; external name 'environ';
 
 function fpFDataSync(fd: cint): cint;
 function fpCloneFile(src_fd, dst_fd: cint): Boolean;

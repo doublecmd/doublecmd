@@ -49,6 +49,22 @@ type
 
 implementation
 
+{$IF DEFINED(LINUX)}
+procedure PPCharToStrings(APtr: PPAnsiChar; AStrings: TStrings);
+begin
+  AStrings.BeginUpdate;
+  try
+    while APtr^ <> nil do
+    begin
+      AStrings.Add(APtr^);
+      Inc(APtr);
+    end;
+  finally
+    AStrings.EndUpdate;
+  end;
+end;
+{$ENDIF}
+
 {$IF DEFINED(UNIX)}
 
 { TProcessUtf8 }
@@ -72,6 +88,9 @@ end;
 
 procedure TProcessUtf8.Execute;
 begin
+{$IF DEFINED(LINUX)}
+  PPCharToStrings(EnvP, Environment);
+{$ENDIF}
   inherited Execute;
   if (poNewProcessGroup in Options) then
     PInteger(@ProcessId)^:= -ProcessId;
