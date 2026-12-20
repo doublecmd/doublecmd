@@ -16,6 +16,7 @@
 #define FS_EXEC_ERROR 1
 #define FS_EXEC_YOURSELF -1
 #define FS_EXEC_SYMLINK -2
+#define FS_EXEC_UI -1000
 
 #define FS_COPYFLAGS_OVERWRITE 1
 #define FS_COPYFLAGS_RESUME 2
@@ -96,6 +97,8 @@
 #define BG_DOWNLOAD 1                  // Plugin supports downloads in background
 #define BG_UPLOAD 2                    // Plugin supports uploads in background
 #define BG_ASK_USER 4                  // Plugin requires separate connection for background transfers -> ask user first
+#define BG_LIST    0x10000000;         // Plugin supports listing in background (DC-specific)
+#define BG_EXECUTE 0x20000000;         // Plugin supports executing in backgounrd (DC-specific)
 
 // flags for FsFindFirst/FsFindNext
 #define FILE_ATTRIBUTE_DIRECTORY 16

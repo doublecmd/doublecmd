@@ -31,6 +31,8 @@ const FS_FILE_OK=0;
 
       FS_EXEC_SYMLINK=-2;
 
+      FS_EXEC_UI=-1000;
+
       FS_COPYFLAGS_OVERWRITE=1;
 
       FS_COPYFLAGS_RESUME=2;
@@ -178,6 +180,10 @@ const FS_BITMAP_NONE=0;
       BG_UPLOAD=2;    { Plugin supports uploads in background }
 
       BG_ASK_USER=4;  { Plugin requires separate connection for background transfers -> ask user first }
+
+      BG_LIST=$10000000; { Plugin supports listing in background (DC-specific) }
+
+      BG_EXECUTE=$20000000; { Plugin supports executing in backgounrd (DC-specific) }
 
 type
   { Unsigned integer with pointer size }

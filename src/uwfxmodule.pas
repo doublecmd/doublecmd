@@ -62,7 +62,7 @@ type
 
   TWFXModule = class(TPluginWDX)
   private
-    procedure doWfxExecuteFileInMainThread(const objParam: TObject);
+    procedure doWfxExecuteFile(const objParam: TObject);
   private
     FBackgroundFlags: Integer;
     FIconMutex: TRTLCriticalSection;
@@ -355,7 +355,7 @@ end;
 { TWFXModule }
 
 type
-  TMTExecuteFileParam = class
+  TExecuteFileParam = class
     MainWin: HWND;
     RemoteName: String;
     Verb: String;
@@ -363,17 +363,31 @@ type
   end;
 
 function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
-var
-  efParam: TMTExecuteFileParam;
+  function exec(const uiHandle: HWND): Integer;
+  var
+    param: TExecuteFileParam;
+  begin
+    param:= TExecuteFileParam.Create;
+    param.MainWin:= uiHandle;
+    param.RemoteName:= RemoteName;
+    param.Verb:= Verb;
+    if uiHandle <> 0 then
+      TMTCoordinator.ui(@self.doWfxExecuteFile, param)
+    else
+      self.doWfxExecuteFile(param);
+    Result:= param.ret;
+    RemoteName:= param.RemoteName;
+    param.Free;
+  end;
 begin
-  efParam:= TMTExecuteFileParam.Create;
-  efParam.MainWin:= MainWin;
-  efParam.RemoteName:= RemoteName;
-  efParam.Verb:= Verb;
-  TMTCoordinator.ui(@self.doWfxExecuteFileInMainThread, efParam);
-  Result:= efParam.ret;
-  RemoteName:= efParam.RemoteName;
-  efParam.Free;
+  if (FBackgroundFlags and BG_EXECUTE) <> 0 then begin // supports executing file in background
+    if MainThreadID <> GetCurrentThreadId then begin   // in background thread now
+      Result:= exec(0);                                // try executing in current thread first
+      if Result <> FS_EXEC_UI then
+        Exit;
+    end;
+  end;
+  Result:= exec(MainWin);
 end;
 
 function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
@@ -443,9 +457,9 @@ begin
     FsStatusInfo(PAnsiChar(CeUtf8ToSys(RemoteDir)), InfoStartEnd, InfoOperation);
 end;
 
-procedure TWFXModule.doWfxExecuteFileInMainThread(const objParam: TObject);
+procedure TWFXModule.doWfxExecuteFile(const objParam: TObject);
 var
-  param: TMTExecuteFileParam absolute objParam;
+  param: TExecuteFileParam absolute objParam;
   pacRemoteName: PAnsiChar;
   pwcRemoteName: PWideChar;
 begin
