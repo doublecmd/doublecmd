@@ -127,7 +127,7 @@ function GetWindowHandle(AHandle: HWND): HWND; overload;
 procedure CopyNetNamesToClip;
 procedure MapNetworkDrive;
 function DarkStyle: Boolean;
-{$IF (LCL_FULLVERSION < 5990000) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
 {en
    Update the text color of the menu bar and of the tabs after a theme change.
    Workaround: the LCL sets both only once, so they don't follow a palette change.
@@ -1087,7 +1087,7 @@ begin
 end;
 {$ENDIF}
 
-{$IF (LCL_FULLVERSION < 5990000) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
 procedure UpdateThemeColors(Form: TCustomForm);
 var
   AColor: TQColor;
