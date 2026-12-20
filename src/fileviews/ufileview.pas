@@ -3479,7 +3479,7 @@ begin
 
           EnableWatcher(False);
 
-          clearFilesOnly;
+          TThread.Synchronize(nil, @self.clearFilesOnly);
 
           FHistory.DeleteFromCurrentFileSource;
 
@@ -3934,7 +3934,7 @@ begin
       FileSource.RemoveEventListener(@FileSourceEventListener);
     EnableWatcher(False);
 
-    clearFilesOnly;
+    TThread.Synchronize(nil, @self.clearFilesOnly);
 
     FHistory.SetIndexes(aFileSourceIndex, aPathIndex);
 
