@@ -4006,10 +4006,10 @@ function TfrmMain.MoveFiles(SourceFileSource, TargetFileSource: IFileSource;
                             QueueIdentifier: TOperationsManagerQueueIdentifier = FreeOperationsQueueId): Boolean;
 var
   sDstMaskTemp: String;
-  bMove: Boolean;
   MoveDialog: TfrmCopyDlg = nil;
   OperationClass: TFileSourceOperationClass;
   Operation: TFileSourceMoveOperation;
+  CopyOperation: TFileSourceCopyOperation = nil;
   OperationOptionsUIClass: TFileSourceOperationOptionsUIClass = nil;
 
   params: TFileSourceConsultParams;
@@ -4025,9 +4025,8 @@ begin
     FileSourceManager.consultOperation( params );
 
     SourceFileSource:= params.sourceFS;
-    bMove:= (params.consultResult = fscrSuccess);
 
-    if NOT bMove then begin
+    if params.consultResult <> fscrSuccess then begin
       if params.consultResult = fscrNotImplemented then
         msgWarning(rsMsgNotImplemented)
       else if params.consultResult = fscrNotSupported then
@@ -4038,21 +4037,29 @@ begin
     if SourceFiles.Count = 0 then
       Exit;
 
+    if params.resultOperationType = fsoMove then
+      params.resultFS:= SourceFileSource;
+
     if (SourceFiles.Count = 1) and
        (not (SourceFiles[0].IsDirectory or SourceFiles[0].IsLinkToDirectory))
     then
-      params.targetPath := TargetPath + ExtractFileName(SourceFiles[0].Name)
+    begin
+      if params.resultOperationType = fsoMove then
+        params.targetPath := TargetPath + ExtractFileName(SourceFiles[0].Name)
+      else
+        params.targetPath := TargetPath + ReplaceInvalidChars(SourceFiles[0].Name);
+    end
     else
       params.targetPath := TargetPath + '*.*';
 
     if bShowDialog then
     begin
-      OperationClass:= SourceFileSource.GetOperationClass(fsoMove);
+      OperationClass:= params.resultFS.GetOperationClass(params.resultOperationType);
       if Assigned(OperationClass) then
         OperationOptionsUIClass:= OperationClass.GetOptionsUIClass;
 
       MoveDialog := TfrmCopyDlg.Create(
-        Self, cmdtMove, SourceFileSource, TargetFileSource,
+        Self, cmdtMove, params.resultFS, TargetFileSource,
         OperationOptionsUIClass );
       MoveDialog.edtDst.Text := params.targetPath;
       MoveDialog.lblCopySrc.Caption := GetFileDlgStr(rsMsgRenSel, rsMsgRenFlDr, SourceFiles);
@@ -4063,6 +4070,15 @@ begin
           Exit;
 
         params.targetPath := MoveDialog.edtDst.Text;
+
+        // A relative path belongs to the source, not to the target file source
+        if (params.resultOperationType <> fsoMove) and
+           (TargetFileSource.GetPathType(params.targetPath) <> ptAbsolute) then
+        begin
+          MessageDlg(rsMsgInvalidPath, rsMsgCannotChangeTarget, mtError, [mbOK], 0);
+          Continue;
+        end;
+
         FileSourceManager.confirmOperation( params );
 
         GetDestinationPathAndMask(SourceFiles, SourceFileSource,
@@ -4092,30 +4108,53 @@ begin
       params.resultTargetPath:= TargetPath;
     end;
 
-    if bMove then
-    begin
-      Operation := SourceFileSource.CreateMoveOperation(
-                     SourceFiles, params.resultTargetPath) as TFileSourceMoveOperation;
+    case params.resultOperationType of
+      fsoMove:
+        begin
+          Operation := SourceFileSource.CreateMoveOperation(
+                         SourceFiles, params.resultTargetPath) as TFileSourceMoveOperation;
 
-      if Assigned(Operation) then
-      begin
-        // Set operation options based on settings in dialog.
-        Operation.RenameMask := sDstMaskTemp;
+          if Assigned(Operation) then
+          begin
+            // Set operation options based on settings in dialog.
+            Operation.RenameMask := sDstMaskTemp;
 
-        if Assigned(MoveDialog) then
-          MoveDialog.SetOperationOptions(Operation);
+            if Assigned(MoveDialog) then
+              MoveDialog.SetOperationOptions(Operation);
 
-        // Start operation.
-        OperationsManager.AddOperation(Operation, QueueIdentifier, False, True);
-        Result := True;
-      end
-      else
-        msgWarning(rsMsgNotImplemented);
-    end
-    else
-    begin
-      // Use CopyOut, CopyIn operations.
+            // Start operation.
+            OperationsManager.AddOperation(Operation, QueueIdentifier, False, True);
+            Result := True;
+          end;
+        end;
+      fsoCopyOut:
+        // Move out to filesystem.
+        CopyOperation := params.resultFS.CreateCopyOutOperation(
+                           TargetFileSource,
+                           SourceFiles,
+                           params.resultTargetPath) as TFileSourceCopyOperation;
+      fsoCopyIn:
+        // Move in from filesystem.
+        CopyOperation := params.resultFS.CreateCopyInOperation(
+                           SourceFileSource,
+                           SourceFiles,
+                           params.resultTargetPath) as TFileSourceCopyOperation;
     end;
+
+    if Assigned(CopyOperation) then
+    begin
+      CopyOperation.MoveSources := True;
+      CopyOperation.RenameMask := sDstMaskTemp;
+
+      if Assigned(MoveDialog) then
+        MoveDialog.SetOperationOptions(CopyOperation);
+
+      OperationsManager.AddOperation(CopyOperation, QueueIdentifier, False, True);
+      Result := True;
+    end;
+
+    if not Result then
+      msgWarning(rsMsgNotImplemented);
 
   finally
     FreeAndNil(SourceFiles);

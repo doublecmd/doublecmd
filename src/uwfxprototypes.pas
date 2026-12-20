@@ -38,6 +38,7 @@ type
 {U}  TFsGetPreviewBitmap = function ( RemoteName:pansichar; width,height:integer; ReturnedBitmap: PWfxIcon):integer;
 {R}  TFsLinksToLocalFiles = function:bool;
 {R}  TFsGetLocalName = function (RemoteName:pansichar;maxlen:integer):bool;
+     TFsSupportsMoveFlag = function:bool;
 //------------------------------------------------------
      TFsGetBackgroundFlags = function: integer;
 //------------------------------------------------------

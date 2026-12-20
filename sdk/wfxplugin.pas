@@ -3,7 +3,7 @@ unit WfxPlugin;    { Plugin definitions version 2.0 }
 interface
 
 uses
-  SysUtils {$IFDEF MSWINDOWS}, Windows{$ENDIF};
+  SysUtils {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF};
 
 { ids for FsGetFile }
 
@@ -185,6 +185,11 @@ type
 
 const
   wfxInvalidHandle: THandle = THandle(-1);
+
+{ Error code for FsFindFirst: the directory exists, but it is empty.
+  Return wfxInvalidHandle and set this code right before the exit:
+  Windows - SetLastError, Unix - errno of the C library (fpsetCerrno from the InitC unit) }
+  ERROR_NO_MORE_FILES = {$IFDEF MSWINDOWS}Windows.ERROR_NO_MORE_FILES{$ELSE}ESysEISDIR{$ENDIF};
 
 { Some Windows specific stuff }
 
@@ -442,6 +447,10 @@ function FsLinksToLocalFiles:bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF}
 function FsGetLocalName(RemoteName:pchar;maxlen:integer):bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 function FsGetLocalNameW(RemoteName:pwidechar;maxlen:integer):bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+
+{ Double Commander only: return true if both FsGetFile and FsPutFile delete the
+  source after a successful transfer when FS_COPYFLAGS_MOVE is set }
+function FsSupportsMoveFlag:bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 *)
 

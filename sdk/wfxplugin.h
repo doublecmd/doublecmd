@@ -102,6 +102,18 @@
 #define FILE_ATTRIBUTE_REPARSE_POINT 0x00000400
 #define FILE_ATTRIBUTE_UNIX_MODE 0x80000000
 
+// error code for FsFindFirst: the directory exists, but it is empty
+// return INVALID_HANDLE_VALUE and set this code right before the exit:
+// Windows - SetLastError, Unix - errno
+#if defined(__WIN32__) || defined(_WIN32) || defined(_WIN64)
+  #ifndef ERROR_NO_MORE_FILES
+  #define ERROR_NO_MORE_FILES 18L
+  #endif
+#else
+  #include <errno.h>
+  #define ERROR_NO_MORE_FILES EISDIR
+#endif
+
 // custom icons
 #define FS_ICON_FORMAT_HICON  0 // Load icon from HICON (Windows only)
 #define FS_ICON_FORMAT_FILE   1 // Load icon from file name returned by plugin in the RemoteName
@@ -199,6 +211,9 @@ int DCPCALL FsGetPreviewBitmapW(WCHAR* RemoteName,int width,int height,HBITMAP* 
 BOOL DCPCALL FsLinksToLocalFiles(void);
 BOOL DCPCALL FsGetLocalName(char* RemoteName,int maxlen);
 BOOL DCPCALL FsGetLocalNameW(WCHAR* RemoteName,int maxlen);
+// Double Commander only: return true if both FsGetFile and FsPutFile delete the
+// source after a successful transfer when FS_COPYFLAGS_MOVE is set
+BOOL DCPCALL FsSupportsMoveFlag(void);
 
 // ************************** content plugin extension ****************************
 

@@ -102,6 +102,8 @@ type
 
     procedure RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String); override;
 
+    function GetProcessor: TFileSourceProcessor; override;
+
     // Retrieve operations permitted on the source.  = capabilities?
     function GetOperationsTypes: TFileSourceOperationTypes; override;
 
@@ -177,7 +179,18 @@ uses
   uWfxPluginExecuteOperation, uWfxPluginListOperation, uWfxPluginCreateDirectoryOperation,
   uWfxPluginDeleteOperation, uWfxPluginSetFilePropertyOperation, uWfxPluginCopyOperation,
   DCConvertEncoding, uWfxPluginCalcStatisticsOperation, uFileFunctions, uPixMapManager,
-  uFileSourceUtil;
+  uFileSourceUtil, uFileSourceManager, uFileSystemFileSource;
+
+type
+
+  { TWfxPluginFileSourceProcessor }
+
+  TWfxPluginFileSourceProcessor = class(TDefaultFileSourceProcessor)
+  private
+    procedure consultMoveOperation(var params: TFileSourceConsultParams);
+  public
+    procedure consultOperation(var params: TFileSourceConsultParams); override;
+  end;
 
 const
   connCopyIn      = 0;
@@ -191,6 +204,44 @@ var
   WfxOperationsQueue: TObjectList; // store queued operations, use only under FOperationsQueueLock
   WfxConnectionsLock: TCriticalSection; // used to synchronize access to connections
   WfxOperationsQueueLock: TCriticalSection; // used to synchronize access to operations queue
+  wfxPluginFileSourceProcessor: TWfxPluginFileSourceProcessor;
+
+{ TWfxPluginFileSourceProcessor }
+
+procedure TWfxPluginFileSourceProcessor.consultMoveOperation(var params: TFileSourceConsultParams);
+var
+  WfxModule: TWFXModule;
+begin
+  // Both file sources can transfer files, but nobody moves them
+  if params.consultResult <> fscrNotImplemented then
+    Exit;
+
+  if not params.partnerFS.IsClass(TFileSystemFileSource) then
+    Exit;
+  if fspVirtual in params.partnerFS.Properties then
+    Exit;
+
+  // The plugin has to delete the source file itself
+  WfxModule := (params.currentFS as IWfxPluginFileSource).WfxModule;
+  if not (Assigned(WfxModule.FsSupportsMoveFlag) and WfxModule.FsSupportsMoveFlag()) then
+    Exit;
+
+  params.consultResult := fscrSuccess;
+  if params.phase = TFileSourceConsultPhase.source then
+    params.resultOperationType := fsoCopyOut
+  else
+    params.resultOperationType := fsoCopyIn;
+  params.resultFS := params.currentFS;
+  params.operationTemp := False;
+end;
+
+procedure TWfxPluginFileSourceProcessor.consultOperation(var params: TFileSourceConsultParams);
+begin
+  inherited consultOperation(params);
+
+  if params.operationType = fsoMove then
+    consultMoveOperation(params);
+end;
 
 { CallBack functions }
 
@@ -540,13 +591,13 @@ function TWfxPluginFileSource.FileSystemEntryExists(
   // faster
   // return True: the directory exists and it's not empty directories
   // return False: no entry / empty directory / regular file
-  function notEmptyDirExists: Boolean;
+  function notEmptyDirExists(out errorCode: Integer): Boolean;
   var
     findData: TWfxFindData;
     handle: THandle;
   begin
     Result:= False;
-    handle:= WfxModule.WfxFindFirst(Path, findData);
+    handle:= WfxModule.WfxFindFirst(Path, findData, errorCode);
     if handle = wfxInvalidHandle then
       Exit;
     WfxModule.FsFindClose(handle);
@@ -579,8 +630,17 @@ function TWfxPluginFileSource.FileSystemEntryExists(
     end;
   end;
 
+  // connections in the plugin root are not marked as directories,
+  // so an empty connection can be recognized by the error code only
+  function isEmptyConnection(const errorCode: Integer): Boolean;
+  begin
+    Result:= (errorCode = ERROR_NO_MORE_FILES) and
+             (DCStrUtils.GetParentDir(Path) = PathDelim);
+  end;
+
 var
   exists: Boolean;
+  errorCode: Integer = 0;
   f: TFile = nil;
 begin
   Result:= TFileSourceExistsResult.notExist;
@@ -598,14 +658,14 @@ begin
   // note: notEmptyDirExists() should run much faster than getFile()
   exists:= False;
   if TFileSourceExistsOption.needDir in Options then
-    exists:= notEmptyDirExists();
+    exists:= notEmptyDirExists(errorCode);
 
   if NOT exists then
     f:= getFile;
 
   if NOT exists and Assigned(f) then begin
     if TFileSourceExistsOption.needDir in Options then
-      exists:= f.IsDirectory;
+      exists:= f.IsDirectory or isEmptyConnection(errorCode);
   end;
 
   if NOT exists and Assigned(f) then begin
@@ -701,6 +761,11 @@ begin
       end;
     end;
   end;
+end;
+
+function TWfxPluginFileSource.GetProcessor: TFileSourceProcessor;
+begin
+  Result := wfxPluginFileSourceProcessor;
 end;
 
 function TWfxPluginFileSource.GetOperationsTypes: TFileSourceOperationTypes;
@@ -1326,6 +1391,7 @@ initialization
   WfxConnectionsLock := TCriticalSection.Create;
   WfxOperationsQueue := TObjectList.Create(False); // False = don't destroy operations (only store references)
   WfxOperationsQueueLock := TCriticalSection.Create;
+  wfxPluginFileSourceProcessor := TWfxPluginFileSourceProcessor.Create;
   RegisterVirtualFileSource('WfxPlugin', '', TWfxPluginFileSource, False);
 
 finalization
@@ -1334,5 +1400,6 @@ finalization
   FreeAndNil(WfxConnectionsLock);
   FreeAndNil(WfxOperationsQueue);
   FreeAndNil(WfxOperationsQueueLock);
+  FreeAndNil(wfxPluginFileSourceProcessor);
 
 end.

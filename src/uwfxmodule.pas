@@ -92,6 +92,7 @@ type
     FsGetPreviewBitmap:TFsGetPreviewBitmap;
     FsLinksToLocalFiles:TFsLinksToLocalFiles;
     FsGetLocalName:TFsGetLocalName;
+    FsSupportsMoveFlag:TFsSupportsMoveFlag;
     //---------------------
     FsGetBackgroundFlags: TFsGetBackgroundFlags;
     //---------------------
@@ -122,7 +123,13 @@ type
     ExtensionInitialize: TExtensionInitializeProc;
     ExtensionFinalize:   TExtensionFinalizeProc;
   public
-    function WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
+    function WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle; overload;
+    {en
+       @param(ErrorCode ERROR_NO_MORE_FILES if the plugin reported that the directory is empty.
+                        Any other value together with wfxInvalidHandle means that the directory
+                        could not be listed or that the plugin does not report empty directories)
+    }
+    function WfxFindFirst(Path: String; var FindData: TWfxFindData; out ErrorCode: Integer): THandle; overload;
     function WfxFindNext(Hdl: THandle; var FindData: TWfxFindData): Boolean;
     procedure WfxStatusInfo(RemoteDir: String; InfoStartEnd, InfoOperation: Integer);
     function WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
@@ -371,22 +378,44 @@ begin
 end;
 
 function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
+var
+  ErrorCode: Integer;
 begin
+  Result:= WfxFindFirst(Path, FindData, ErrorCode);
+end;
+
+function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData; out ErrorCode: Integer): THandle;
+var
+  APath: String;
+  APathW: UnicodeString;
+begin
+  ErrorCode:= 0;
+  // Plugins must get the same path from the file panel and from the file operations
+  Path:= ExcludeBackPathDelimiter(Path);
   try
+    // Nothing else may be called between the plugin function
+    // and the error code functions, it can change the error code
     if Assigned(FsFindFirstW) then
       begin
-        Result:= FsFindFirstW(PWideChar(CeUtf8ToUtf16(Path)), FindData.FindDataW);
+        APathW:= CeUtf8ToUtf16(Path);
+        SetLastLibraryError(0);
+        Result:= FsFindFirstW(PWideChar(APathW), FindData.FindDataW);
+        ErrorCode:= GetLastLibraryError;
         if Result <> wfxInvalidHandle then ConvertFindData(FindData, False);
       end
     else if Assigned(FsFindFirst) then
       begin
-        Result:= FsFindFirst(PAnsiChar(CeUtf8ToSys(Path)), FindData.FindDataA);
+        APath:= CeUtf8ToSys(Path);
+        SetLastLibraryError(0);
+        Result:= FsFindFirst(PAnsiChar(APath), FindData.FindDataA);
+        ErrorCode:= GetLastLibraryError;
         if Result <> wfxInvalidHandle then ConvertFindData(FindData, True);
       end;
   except
     on E: Exception do
     begin
       Result:= wfxInvalidHandle;
+      ErrorCode:= 0;
     end;
   end;
 end;
@@ -789,6 +818,7 @@ begin
     FsGetPreviewBitmap := TFsGetPreviewBitmap (GetProcAddress(AHandle,'FsGetPreviewBitmap'));
     FsLinksToLocalFiles := TFsLinksToLocalFiles (GetProcAddress(AHandle,'FsLinksToLocalFiles'));
     FsGetLocalName := TFsGetLocalName (GetProcAddress(AHandle,'FsGetLocalName'));
+    FsSupportsMoveFlag := TFsSupportsMoveFlag (GetProcAddress(AHandle,'FsSupportsMoveFlag'));
     //---------------------
     FsGetBackgroundFlags := TFsGetBackgroundFlags (GetProcAddress(AHandle,'FsGetBackgroundFlags'));
     //---------------------
@@ -872,6 +902,7 @@ begin
     FsGetPreviewBitmap := nil;
     FsLinksToLocalFiles := nil;
     FsGetLocalName := nil;
+    FsSupportsMoveFlag := nil;
     //---------------------
     FsGetBackgroundFlags := nil;
     //---------------------

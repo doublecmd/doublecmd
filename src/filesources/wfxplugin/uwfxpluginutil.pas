@@ -56,6 +56,8 @@ type
     FStatistics: PFileSourceCopyOperationStatistics;
     FCopyAttributesOptions: TCopyAttributesOptions;
     FFileExistsOption: TFileSourceOperationOptionFileExists;
+    FMoveSources: Boolean;
+    FSkippedCount: Integer; // files and links left in the source on purpose
 
     FCurrentFile: TFile;
     FCurrentTargetFile: TFile;
@@ -107,6 +109,7 @@ type
     property FileExistsOption: TFileSourceOperationOptionFileExists read FFileExistsOption write FFileExistsOption;
     property CopyAttributesOptions: TCopyAttributesOptions read FCopyAttributesOptions write FCopyAttributesOptions;
     property RenameMask: String read FRenameMask write FRenameMask;
+    property MoveSources: Boolean read FMoveSources write FMoveSources;
   end;
 
   function WfxRenameFile(aFileSource: IWfxPluginFileSource; const aFile: TFile; const NewFileName: String): Boolean;
@@ -203,12 +206,20 @@ procedure TWfxTreeBuilder.AddFilesInDirectory(srcPath: String;
 var
   FindData: TWfxFindData;
   Handle: THandle;
+  ErrorCode: Integer;
   aFile: TFile;
 begin
   with FWfxModule do
   begin
-    Handle := WfxFindFirst(srcPath, FindData);
-    if Handle = wfxInvalidHandle then Exit;
+    Handle := WfxFindFirst(srcPath, FindData, ErrorCode);
+    if Handle = wfxInvalidHandle then
+    begin
+      // The directory is empty only if the plugin says so, otherwise it could not be
+      // read. A plugin that does not set the error code answers the same way in both cases.
+      if ErrorCode <> ERROR_NO_MORE_FILES then
+        (CurrentNode.Data as TFileTreeNodeData).SubnodesHaveExclusions := True;
+      Exit;
+    end;
 
     repeat
       if (FindData.FileName = '.') or (FindData.FileName = '..') then Continue;
@@ -296,6 +307,17 @@ begin
 
     UpdateStatistics(FStatistics^);
 
+    // The files behind a link to a directory do not belong to the source
+    if FMoveSources and aFile.IsLinkToDirectory then
+    begin
+      Inc(FSkippedCount);
+      CountStatistics(CurrentSubNode);
+      LogMessage(Format(rsMsgLogError+FLogCaption, [aFile.FullPath + ' -> ' + TargetName]),
+                 [log_vfs_op], lmtError);
+      CheckOperationState;
+      Continue;
+    end;
+
     if aFile.IsLink then
       ProcessedOk := ProcessLink(CurrentSubNode, TargetName)
     else if aFile.IsDirectory then
@@ -329,7 +351,10 @@ end;
 
 function TWfxPluginOperationHelper.ProcessDirectory(aNode: TFileTreeNode;
   AbsoluteTargetFileName: String): Integer;
+var
+  OldSkippedCount: Integer;
 begin
+  OldSkippedCount := FSkippedCount;
   // Create target directory
   if (FMode <> wpohmCopyOut) then
     Result:= FWfxPluginFileSource.WfxModule.WfxMkDir('', AbsoluteTargetFileName)
@@ -350,8 +375,19 @@ begin
     ShowError(rsMsgLogError + Format(rsMsgErrForceDir, [WrapTextSimple(AbsoluteTargetFileName)]));
     CountStatistics(aNode);
   end;
-  if (Result = FS_FILE_OK) and (FMode = wpohmMove) then
-    FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
+  // A directory that still holds a skipped file must stay
+  if (Result = FS_FILE_OK) and ((FMode = wpohmMove) or FMoveSources) and
+     (FSkippedCount = OldSkippedCount) then
+  begin
+    // So must a directory that may hold files which were not listed
+    if (aNode.Data as TFileTreeNodeData).SubnodesHaveExclusions then
+      LogMessage(Format(rsMsgLogError + rsMsgLogRmDir, [aNode.TheFile.FullPath]),
+                 [log_vfs_op], lmtError)
+    else if (FMode = wpohmCopyIn) then
+      mbRemoveDir(aNode.TheFile.FullPath)
+    else
+      FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
+  end;
 end;
 
 function TWfxPluginOperationHelper.ProcessLink(aNode: TFileTreeNode;
@@ -359,7 +395,7 @@ function TWfxPluginOperationHelper.ProcessLink(aNode: TFileTreeNode;
 var
   aSubNode: TFileTreeNode;
 begin
-  if (FMode = wpohmMove) then
+  if (FMode = wpohmMove) or FMoveSources then
     Result := ProcessFile(aNode, AbsoluteTargetFileName)
   else if aNode.SubNodesCount > 0 then
   begin
@@ -400,7 +436,7 @@ begin
         LastWriteTime := DateTimeToWfxFileTime(aFile.ModificationTime);
         Attr := LongInt(aFile.Attributes);
       end;
-      if (FMode = wpohmMove) then
+      if (FMode = wpohmMove) or FMoveSources then
         iFlags:= iFlags + FS_COPYFLAGS_MOVE;
       if FFileExistsOption = fsoofeOverwrite then
         iFlags:= iFlags + FS_COPYFLAGS_OVERWRITE;
@@ -414,7 +450,10 @@ begin
         begin
           case FileExists(aFile, AbsoluteTargetFileName, Result = FS_FILE_EXISTSRESUMEALLOWED) of
             fsoofeSkip:
-              Exit(FS_FILE_OK);
+              begin
+                Inc(FSkippedCount);
+                Exit(FS_FILE_OK);
+              end;
             fsoofeOverwrite:
                 iFlags:= iFlags + FS_COPYFLAGS_OVERWRITE;
             fsoofeResume:
@@ -627,6 +666,8 @@ begin
   wpohmMove:
     FLogCaption := rsMsgLogMove;
   end;
+  if FMoveSources then
+    FLogCaption := rsMsgLogMove;
 
   SplitFileMask(FRenameMask, FRenameNameMask, FRenameExtMask);
 end;
