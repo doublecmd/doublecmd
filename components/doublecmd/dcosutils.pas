@@ -1869,8 +1869,16 @@ begin
   Result:= SetEnvironmentVariableW(PWideChar(wsName), PWideChar(wsValue));
 end;
 {$ELSE}
+var
+  asName,
+  asValue: String;
 begin
-  Result:= (setenv(PAnsiChar(CeUtf8ToSys(sName)), PAnsiChar(CeUtf8ToSys(sValue)), 1) = 0);
+  asName:= CeUtf8ToSys(sName);
+  asValue:= CeUtf8ToSys(sValue);
+  Result:= (setenv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$IF DEFINED(LINUX)}
+  Result:= Result and (fpSetEnv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$ENDIF}
 end;
 {$ENDIF}
 
