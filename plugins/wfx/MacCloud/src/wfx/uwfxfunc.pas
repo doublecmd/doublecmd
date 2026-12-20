@@ -40,6 +40,9 @@ procedure FsGetDefRootName(DefRootName:pchar;maxlen:integer); cdecl;
 
 implementation
 
+uses
+  InitC;
+
 procedure ExtensionInitialize(StartupInfo: PExtensionStartupInfo); cdecl;
 var
   configPath: String;
@@ -94,6 +97,7 @@ var
   parser: TWFXPathParser = nil;
   lister: TCloudDriverLister = nil;
   driver: TCloudDriverBase;
+  isEmpty: Boolean = False;
 
   function doFindFirst: THandle;
   var
@@ -110,8 +114,10 @@ var
     Result:= THandle( lister );
     lister.listFolderBegin;
     cloudFile:= lister.listFolderGetNextFile;
-    if cloudFile = nil then
+    if cloudFile = nil then begin
+      isEmpty:= True;
       Exit( wfxInvalidHandle );
+    end;
 
     TWFXPluginUtil.cloudFileToWinFindData( cloudFile, FindData );
   end;
@@ -132,6 +138,10 @@ begin
 
   if (Result=wfxInvalidHandle) and Assigned(lister) then
     lister.listFolderEnd;
+
+  // must be the last, any other call can change the error code
+  if isEmpty then
+    fpsetCerrno( ERROR_NO_MORE_FILES );
 end;
 
 function FsFindNextW(
