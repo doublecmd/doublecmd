@@ -409,6 +409,7 @@ begin
   if ComponentCount > 0 then
   begin
     aComponent := Components[0];
+    self.RemoveComponent(aComponent);
     TFileView(aComponent).safeFree;
   end;
 
