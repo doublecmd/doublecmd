@@ -101,6 +101,14 @@ type
   protected
     FLoadProcessState: TFileViewLoadProcessState;
     FLoadProcessLock: TCriticalSection;
+    {en
+       try to begin a new loading process and get the loading state.
+       for thread safe, `isLoadProcessing` and `beginLoadProcess` are grouped
+       together within a critical section.
+       @returns(True  a new loading process has been began.
+            @br False already in a loading process; no new process was began.)
+    }
+    function tryNewLoadProcess: Boolean;
     procedure beginLoadProcess;
     procedure endLoadProcess;
     procedure onLoadProcessStarting; virtual;
@@ -670,6 +678,23 @@ begin
   Result := GetCurrentWorkType = fvwtCreate;
 end;
 
+function TFileView.tryNewLoadProcess: Boolean;
+begin
+  FLoadProcessLock.Acquire;
+  try
+    if FLoadProcessState <> lpsNotLoading then
+      Exit( False );
+    if gListFilesInThread then begin
+      FLoadProcessState:= lpsLoadingInBackground
+    end else
+      FLoadProcessState:= lpsLoadingInMainThread;
+  finally
+    FLoadProcessLock.Release;
+  end;
+  self.onLoadProcessStarting;
+  Result:= True;
+end;
+
 procedure TFileView.beginLoadProcess;
 begin
   FLoadProcessLock.Acquire;
@@ -717,11 +742,13 @@ type
 
 procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
 var
+  isNewLoading: Boolean;
   param: TChooseFileParam;
   task: TBGTask;
 begin
+  isNewLoading:= self.tryNewLoadProcess;
   if TMTCoordinator.isMainThread then begin
-    if self.isLoadProcessing then begin
+    if NOT isNewLoading then begin
       LogWrite( 'in TFileView.ChooseFileInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
       Exit;
     end;
@@ -730,10 +757,7 @@ begin
   param:= TChooseFileParam.Create;
   param.AFile:= AFile.Clone(True);
   param.FolderMode:= FolderMode;
-  if NOT self.isLoadProcessing then begin
-    self.beginLoadProcess;
-    param.isNewLoading:= True;
-  end;
+  param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callChooseFileFromNewThread, param);
   task.forceCurrentThread:= NOT gListFilesInThread;
@@ -759,11 +783,13 @@ type
 
 function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
 var
+  isNewLoading: Boolean;
   param: TAddFileSourceParam;
   task: TBGTask;
 begin
+  isNewLoading:= self.tryNewLoadProcess;
   if TMTCoordinator.isMainThread then begin
-    if self.isLoadProcessing then begin
+    if NOT isNewLoading then begin
       LogWrite( 'in TFileView.AddFileSourceInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
       Result:= False;
       Exit;
@@ -773,10 +799,7 @@ begin
   param:= TAddFileSourceParam.Create;
   param.aFileSource:= aFileSource;
   param.aPath:= aPath;
-  if NOT self.isLoadProcessing then begin
-    self.beginLoadProcess;
-    param.isNewLoading:= True;
-  end;
+  param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callAddFileSourceFromNewThread, param);
   task.forceCurrentThread:= NOT gListFilesInThread;
@@ -803,11 +826,13 @@ type
 
 procedure TFileView.SetCurrentPathInNewThread(const NewPath: String; const ActiveFileName: String);
 var
+  isNewLoading: Boolean;
   param: TSetCurrentPathParam;
   task: TBGTask;
 begin
+  isNewLoading:= self.tryNewLoadProcess;
   if TMTCoordinator.isMainThread then begin
-    if self.isLoadProcessing then begin
+    if NOT isNewLoading then begin
       LogWrite( 'in TFileView.SetCurrentPathInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
       Exit;
     end;
@@ -816,10 +841,7 @@ begin
   param:= TSetCurrentPathParam.Create;
   param.NewPath:= NewPath;
   param.ActiveFileName:= ActiveFileName;
-  if NOT self.isLoadProcessing then begin
-    self.beginLoadProcess;
-    param.isNewLoading:= True;
-  end;
+  param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callSetCurrentPathFromNewThread, param);
   if ActiveFileName <> EmptyStr then
@@ -853,11 +875,13 @@ type
 
 procedure TFileView.SetURIInNewThread(const uri: String);
 var
+  isNewLoading: Boolean;
   param: TSetURIParam;
   task: TBGTask;
 begin
+  isNewLoading:= self.tryNewLoadProcess;
   if TMTCoordinator.isMainThread then begin
-    if self.isLoadProcessing then begin
+    if NOT isNewLoading then begin
       LogWrite( 'in TFileView.SetURIInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
       Exit;
     end;
@@ -865,10 +889,7 @@ begin
 
   param:= TSetURIParam.Create;
   param.uri:= uri;
-  if NOT self.isLoadProcessing then begin
-    self.beginLoadProcess;
-    param.isNewLoading:= True;
-  end;
+  param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callSetURIFromNewThread, param);
   task.forceCurrentThread:= NOT gListFilesInThread;
@@ -893,11 +914,13 @@ type
 
 procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
 var
+  isNewLoading: Boolean;
   param: TGoToHistoryIndexParam;
   task: TBGTask;
 begin
+  isNewLoading:= self.tryNewLoadProcess;
   if TMTCoordinator.isMainThread then begin
-    if self.isLoadProcessing then begin
+    if NOT isNewLoading then begin
       LogWrite( 'in TFileView.GoToHistoryIndexInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
       Exit;
     end;
@@ -906,10 +929,7 @@ begin
   param:= TGoToHistoryIndexParam.Create;
   param.aFileSourceIndex:= aFileSourceIndex;
   param.aPathIndex:= aPathIndex;
-  if NOT self.isLoadProcessing then begin
-    self.beginLoadProcess;
-    param.isNewLoading:= True;
-  end;
+  param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callGoToHistoryIndexFromNewThread, param);
   task.forceCurrentThread:= NOT gListFilesInThread;
