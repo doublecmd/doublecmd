@@ -8,10 +8,19 @@ unit DCDarwin;
 interface
 
 uses
-  Classes, SysUtils, DCBasicTypes, CocoaAll, BaseUnix;
+  Classes, SysUtils, DCBasicTypes, CocoaAll, BaseUnix, InitC;
 
 const
+  XATTR_NOFOLLOW = $0001;
+  XATTR_CREATE   = $0002;
+
   CLOSE_RANGE_CLOEXEC = (1 << 2);
+
+function getxattr(path: PAnsiChar; name: PAnsiChar; value: Pointer; size: csize_t;
+                  position: cuint32; options: cint): ssize_t; cdecl; external clib;
+
+function setxattr(path: PAnsiChar; name: PAnsiChar; value: Pointer; size: csize_t;
+                  position: cuint32; options: cint): cint; cdecl; external clib;
 
 function CloseRange(first: cuint; last: cuint; flags: cint): cint; cdecl;
 function mbFileCopyXattr(const Source, Target: String): Boolean;

@@ -623,6 +623,7 @@ var
 
   {Extract dialog options}
   gExtractOverwrite: Boolean;
+  gExtractQuarantine: Boolean;
 
   {Error file}
   gErrorFile: String;
@@ -2097,6 +2098,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
+  gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
 
   { Tabs page }
   gDirTabOptions := [tb_always_visible,
@@ -3095,6 +3097,7 @@ begin
       if Assigned(SubNode) then
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
+        gExtractQuarantine := GetValue(SubNode, 'Quarantine', gExtractQuarantine);
       end;
 
       // Multi-Rename
@@ -3768,6 +3771,7 @@ begin
     if Assigned(SubNode) then
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
+      SetValue(SubNode, 'Quarantine', gExtractQuarantine);
     end;
 
     // Multi-Rename
