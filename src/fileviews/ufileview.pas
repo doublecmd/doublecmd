@@ -720,6 +720,13 @@ var
   param: TChooseFileParam;
   task: TBGTask;
 begin
+  if TMTCoordinator.isMainThread then begin
+    if self.isLoadProcessing then begin
+      LogWrite( 'in TFileView.ChooseFileInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
   param:= TChooseFileParam.Create;
   param.AFile:= AFile.Clone(True);
   param.FolderMode:= FolderMode;
@@ -755,6 +762,14 @@ var
   param: TAddFileSourceParam;
   task: TBGTask;
 begin
+  if TMTCoordinator.isMainThread then begin
+    if self.isLoadProcessing then begin
+      LogWrite( 'in TFileView.AddFileSourceInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Result:= False;
+      Exit;
+    end;
+  end;
+
   param:= TAddFileSourceParam.Create;
   param.aFileSource:= aFileSource;
   param.aPath:= aPath;
@@ -791,6 +806,13 @@ var
   param: TSetCurrentPathParam;
   task: TBGTask;
 begin
+  if TMTCoordinator.isMainThread then begin
+    if self.isLoadProcessing then begin
+      LogWrite( 'in TFileView.SetCurrentPathInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
   param:= TSetCurrentPathParam.Create;
   param.NewPath:= NewPath;
   param.ActiveFileName:= ActiveFileName;
@@ -834,6 +856,13 @@ var
   param: TSetURIParam;
   task: TBGTask;
 begin
+  if TMTCoordinator.isMainThread then begin
+    if self.isLoadProcessing then begin
+      LogWrite( 'in TFileView.SetURIInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
   param:= TSetURIParam.Create;
   param.uri:= uri;
   if NOT self.isLoadProcessing then begin
@@ -867,6 +896,13 @@ var
   param: TGoToHistoryIndexParam;
   task: TBGTask;
 begin
+  if TMTCoordinator.isMainThread then begin
+    if self.isLoadProcessing then begin
+      LogWrite( 'in TFileView.GoToHistoryIndexInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
   param:= TGoToHistoryIndexParam.Create;
   param.aFileSourceIndex:= aFileSourceIndex;
   param.aPathIndex:= aPathIndex;
