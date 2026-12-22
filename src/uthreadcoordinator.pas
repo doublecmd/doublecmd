@@ -35,6 +35,9 @@ type
     procedure runInMainThread( const method: TThreadStringParamMethod; const param: String );
     procedure runInMainThread( const method: TThreadObjectParamMethod; const param: TObject );
   public
+    class function isMainThread: Boolean; inline;
+    class function isBackgroundThread: Boolean; inline;
+  public
     class procedure ui( const method: TThreadStringParamMethod; const param: String ); overload;
     class procedure ui( const method: TThreadObjectParamMethod; const param: TObject ); overload;
     class procedure ui( const method: TThreadMethod ); overload;
@@ -141,6 +144,16 @@ begin
   _objectMethod:= method;
   _objectParam:= param;
   TThread.Synchronize( nil, @self.callObjectParamMethodInMainThread );
+end;
+
+class function TMTCoordinator.isMainThread: Boolean;
+begin
+  Result:= ( GetCurrentThreadID = MainThreadID );
+end;
+
+class function TMTCoordinator.isBackgroundThread: Boolean;
+begin
+  Result:= NOT isMainThread;
 end;
 
 class procedure TMTCoordinator.ui(const method: TThreadMethod);
@@ -312,7 +325,7 @@ procedure TBGManager.background(const task: TBGTask);
       Exit( True );
     if task.forceCurrentThread then
       Exit( False );
-    Result:= GetCurrentThreadId = MainThreadID;
+    Result:= TMTCoordinator.isMainThread;
   end;
 
   procedure run;
