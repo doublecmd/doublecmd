@@ -3,7 +3,7 @@
     -------------------------------------------------------------------------
     This unit contains platform depended functions.
 
-    Copyright (C) 2006-2023 Alexander Koblov (alexx2000@mail.ru)
+    Copyright (C) 2006-2026 Alexander Koblov (alexx2000@mail.ru)
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -232,6 +232,9 @@ regarding the Memory Resources Management related to Threads in Lazarus GUI Appl
 }
 function NotifyPlatformMarkResources: PtrUInt; inline;
 procedure NotifyPlatformCleanupResources(const context: PtrUInt); inline;
+
+function ReadQuarantine(const FileName: String): String;
+function WriteQuarantine(const FileName: String; Value: String; Attr: TFileAttrs): Boolean;
 
 implementation
 
@@ -961,6 +964,98 @@ end;
 {$ELSE}
 begin
   Result:= Utf8ToSys(FileName);
+end;
+{$ENDIF}
+
+function ReadQuarantine(const FileName: String): String;
+{$IF DEFINED(MSWINDOWS)}
+var
+  Size: Int64;
+  Handle: THandle;
+begin
+  Result:= EmptyStr;
+  Handle:= mbFileOpen(FileName + ':Zone.Identifier', fmOpenRead or fmShareDenyNone);
+  if (Handle <> feInvalidHandle) then
+  begin
+    Size:= FileGetSize(Handle);
+    if (Size > 0) then
+    begin
+      SetLength(Result, Size);
+      if (FileRead(Handle, Result[1], Size) <> Size) then
+      begin
+        Result:= EmptyStr
+      end;
+    end;
+    FileClose(Handle);
+  end;
+end;
+{$ELSEIF DEFINED(DARWIN)}
+const
+  AttrName = 'com.apple.quarantine';
+var
+  Size: ssize_t = MaxSmallint;
+begin
+  SetLength(Result, Size);
+  Size:= getxattr(PAnsiChar(FileName), PAnsiChar(AttrName), Pointer(Result), Size, 0, 0);
+  if (Size > 0) then
+    SetLength(Result, Size)
+  else begin
+    SetLength(Result, 0);
+  end;
+end;
+{$ELSE}
+begin
+  Result:= EmptyStr;
+end;
+{$ENDIF}
+
+function WriteQuarantine(const FileName: String; Value: String; Attr: TFileAttrs): Boolean;
+{$IF DEFINED(MSWINDOWS)}
+const
+  ft: TFileTime = ( dwLowDateTime: $FFFFFFFF; dwHighDateTime: $FFFFFFFF; );
+var
+  Handle: THandle;
+  Name: UnicodeString;
+begin
+  Name:= UTF16LongName(FileName);
+
+  if FileIsReadOnly(Attr) then
+  begin
+    SetFileAttributesW(PWideChar(Name), FILE_ATTRIBUTE_NORMAL);
+  end;
+  Handle:= CreateFileW(PWideChar(Name + ':Zone.Identifier'),
+                       GENERIC_WRITE or FILE_WRITE_ATTRIBUTES,
+                       FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE,
+                       nil,
+                       OPEN_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL,
+                       0);
+
+  Result:= Handle <> INVALID_HANDLE_VALUE;
+  if Result then
+  begin
+    if (GetLastError <> ERROR_ALREADY_EXISTS) then
+    begin
+      Windows.SetFileTime(Handle, nil, @ft, @ft);
+      Result:= FileWrite(Handle, Value[1], Length(Value)) = Length(Value);
+    end;
+    CloseHandle(Handle);
+  end;
+  if FileIsReadOnly(Attr) then
+  begin
+    SetFileAttributesW(PWideChar(Name), Attr);
+  end;
+end;
+{$ELSEIF DEFINED(DARWIN)}
+const
+  AttrName = 'com.apple.quarantine';
+begin
+  Result:= setxattr(PAnsiChar(FileName), PAnsiChar(AttrName),
+                    PAnsiChar(Value), Length(Value), 0, XATTR_NOFOLLOW or XATTR_CREATE) = 0;
+end;
+{$ELSE}
+begin
+  Result:= True;
 end;
 {$ENDIF}
 
