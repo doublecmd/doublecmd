@@ -19,6 +19,32 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
+
+   to make the FileView non-blocking, a mechanism was developed through a series
+   of steps — from NonBlocking step-1 to step-57 — as outlined below:
+
+   1. moved the FileView task — previously executed on the main thread — to
+      a Task Background Thread, thereby fundamentally preventing it from blocking
+      the main thread.
+
+   2. the Workers remain unchanged; within the Worker Thread, individual Workers
+      are executed sequentially.
+
+   3. the worker thread already had a synchronization mechanism in place to ensure
+      thread safety with the main thread. the underlying logic remains unchanged;
+      it has simply been adapted to ensure thread safety with the `FileView`
+      background thread instead.
+
+   4. each FileView only have one Background Thread because Tasks are currently
+      prohibited from running simultaneously. while a "Worker Queue" approach was
+      considered, it was ultimately deemed unnecessary. this approach ensures that
+      other FileViews and UI remain unblocked, while also significantly reducing
+      unnecessary complexity.
+
+   5. although each FileView is associated with only one background thread —
+      like the original Main Thread — it is not the real Main Thread. therefore,
+      any operations involving UI must be synchronized to the Main Thread via
+      `TMTCoordinator.ui()`.
 }
 
 unit uFileView;
