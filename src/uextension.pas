@@ -75,7 +75,7 @@ end;
 
 procedure TDcxModule.InitializeExtension(StartupInfo: PExtensionStartupInfo);
 const
-  VERSION_API = 5;
+  VERSION_API = 6;
 var
   Language: String;
   AFileName, APath: String;

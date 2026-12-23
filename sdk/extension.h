@@ -43,6 +43,45 @@
 #define DM_SETPASSWORDCHAR DM_FIRST+39
 #define DM_LISTCLEAR DM_FIRST+40
 #define DM_TIMERSETINTERVAL DM_FIRST+41
+#define DM_SETIMAGE DM_FIRST+42 /* Load/clear image in TImage (lParam: PDcImage, or NULL to clear) */
+#define DM_ENABLEREDRAW DM_FIRST+43 /* Freeze/unfreeze dialog or list redraw (wParam: 0=disable, 1=enable) */
+#define DM_GETFOCUS DM_FIRST+44 /* Retrieve the name (char*) of the currently focused dialog item */
+#define DM_GETSELECTION DM_FIRST+45 /* Get text selection in TCustomEdit/TMemo (wParam: int* SelStart, lParam: int* SelLength) */
+#define DM_SETSELECTION DM_FIRST+46 /* Set text selection in TCustomEdit/TMemo (wParam: int SelStart, lParam: int SelLength) */
+#define DM_REPLACESEL DM_FIRST+47 /* Replace selected text in TCustomEdit/TMemo (lParam: const char* UTF-8) */
+
+
+#define DC_IMAGE_FORMAT_HANDLE 0 /* Data = native handle */
+#define DC_IMAGE_FORMAT_FILE   1 /* Data = const char* filename, Size = 0 or icon size */
+#define DC_IMAGE_FORMAT_BINARY 2 /* Data = const void* PNG bytes, Size = byte count */
+#define DC_IMAGE_FORMAT_RGBA32 3 /* Data = const unsigned char* [R,G,B,A] (0xAABBGGRR LE), Size = DC_IMAGE_SIZE(w, h) */
+#define DC_IMAGE_FORMAT_BGRA32 4 /* Data = const unsigned char* [B,G,R,A] (0xAARRGGBB LE), Size = DC_IMAGE_SIZE(w, h) */
+
+#define DC_IMAGE_SIZE(w, h) (((uintptr_t)(w) & 0xFFFF) | (((uintptr_t)(h) & 0xFFFF) << 16))
+
+#define DC_MAKE_BGRA(r, g, b, a) ( \
+    ((uint32_t)(uint8_t)(b))       | \
+    ((uint32_t)(uint8_t)(g) << 8)  | \
+    ((uint32_t)(uint8_t)(r) << 16) | \
+    ((uint32_t)(uint8_t)(a) << 24) )
+
+#define DC_MAKE_RGBA(r, g, b, a) ( \
+    ((uint32_t)(uint8_t)(r))       | \
+    ((uint32_t)(uint8_t)(g) << 8)  | \
+    ((uint32_t)(uint8_t)(b) << 16) | \
+    ((uint32_t)(uint8_t)(a) << 24) )
+
+#define DC_MAKE_BGR(r, g, b) DC_MAKE_BGRA((r), (g), (b), 0xFF)
+#define DC_MAKE_RGB(r, g, b) DC_MAKE_RGBA((r), (g), (b), 0xFF)
+
+typedef void (DCPCALL *tDCImageFreeProc)(void* Data);
+
+typedef struct {
+    void*     Data;     /* HICON/HBITMAP, file/theme string, or raw pixel/image buffer */
+    uintptr_t Size;     /* Byte count (BINARY), icon size (FILE), or DC_IMAGE_SIZE(w, h) (RGBA32/BGRA32) */
+    uintptr_t Format;   /* DC_IMAGE_FORMAT_* */
+    tDCImageFreeProc Free;     /* Optional cleanup callback invoked after DC reads Data */
+} TDCImage, *PDCImage;
 
 /* events messages */
 #define DN_FIRST 0x1000

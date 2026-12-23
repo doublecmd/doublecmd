@@ -46,6 +46,18 @@ const
   DM_SETPASSWORDCHAR      = DM_FIRST+39;
   DM_LISTCLEAR            = DM_FIRST+40;
   DM_TIMERSETINTERVAL     = DM_FIRST+41;
+  DM_SETIMAGE             = DM_FIRST+42;
+  DM_ENABLEREDRAW         = DM_FIRST+43;
+  DM_GETFOCUS             = DM_FIRST+44;
+  DM_GETSELECTION         = DM_FIRST+45;
+  DM_SETSELECTION         = DM_FIRST+46;
+  DM_REPLACESEL           = DM_FIRST+47;
+
+  DC_IMAGE_FORMAT_HANDLE  = 0;
+  DC_IMAGE_FORMAT_FILE    = 1;
+  DC_IMAGE_FORMAT_BINARY  = 2;
+  DC_IMAGE_FORMAT_RGBA32  = 3;
+  DC_IMAGE_FORMAT_BGRA32  = 4;
 
   // events messages
   DN_FIRST                = $1000;
@@ -162,6 +174,22 @@ type
   TExtensionInitializeProc = procedure(StartupInfo: PExtensionStartupInfo); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TExtensionFinalizeProc   = procedure(Reserved: Pointer); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
+  TDCImageFreeProc = procedure(Data: Pointer); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+
+  PDcImage = ^TDcImage;
+  TDcImage = record
+    Data: Pointer;
+    Size: PtrUInt;
+    Format: PtrUInt;
+    Free: TDCImageFreeProc;
+  end;
+
+function DC_IMAGE_SIZE(W, H: UInt16): PtrUInt; inline;
+function DC_MAKE_BGRA(R, G, B, A: Byte): UInt32; inline;
+function DC_MAKE_RGBA(R, G, B, A: Byte): UInt32; inline;
+function DC_MAKE_BGR(R, G, B: Byte): UInt32; inline;
+function DC_MAKE_RGB(R, G, B: Byte): UInt32; inline;
+
 implementation
 
 (* Plugin must implement this function for working with Extension API
@@ -171,6 +199,31 @@ procedure ExtensionInitialize(StartupInfo: PExtensionStartupInfo); {$IFDEF MSWIN
 procedure ExtensionFinalize(Reserved: Pointer); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 *)
+
+function DC_IMAGE_SIZE(W, H: UInt16): PtrUInt; inline;
+begin
+  Result := PtrUInt(W) or (PtrUInt(H) shl 16);
+end;
+
+function DC_MAKE_BGRA(R, G, B, A: Byte): UInt32; inline;
+begin
+  Result := UInt32(B) or (UInt32(G) shl 8) or (UInt32(R) shl 16) or (UInt32(A) shl 24);
+end;
+
+function DC_MAKE_RGBA(R, G, B, A: Byte): UInt32; inline;
+begin
+  Result := UInt32(R) or (UInt32(G) shl 8) or (UInt32(B) shl 16) or (UInt32(A) shl 24);
+end;
+
+function DC_MAKE_BGR(R, G, B: Byte): UInt32; inline;
+begin
+  Result := DC_MAKE_BGRA(R, G, B, $FF);
+end;
+
+function DC_MAKE_RGB(R, G, B: Byte): UInt32; inline;
+begin
+  Result := DC_MAKE_RGBA(R, G, B, $FF);
+end;
 
 end.
 
