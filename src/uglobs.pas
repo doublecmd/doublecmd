@@ -2150,7 +2150,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
-  gExtractQuarantine := True;
+  gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
 
   { Tabs page }
   gDirTabOptions := [tb_always_visible,
