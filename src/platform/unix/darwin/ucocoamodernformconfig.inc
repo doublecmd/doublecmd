@@ -25,6 +25,7 @@ type
 
   TDCCocoaModernFormUtils = class
     class procedure initConfig;
+    class procedure initMainForm;
     class function isEnabled: Boolean;
     class procedure checkAndSetPrivilegeItem;
   end;
@@ -221,10 +222,17 @@ begin
   if NOT TDCCocoaModernFormUtils.isEnabled then
     Exit;
 
-  fMain.addFileViewUpdatedHandler( @onFileViewUpdated );
   toolBarMenuHandler:= TToolBarMenuHandler.Create;
   TCocoaThemeServices.addObserver( toolBarMenuHandler );
   doInitConfig;
+end;
+
+class procedure TDCCocoaModernFormUtils.initMainForm;
+begin
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+    Exit;
+
+  frmMain.AddFileViewUpdatedHandler( @onFileViewUpdated );
 end;
 
 class function TDCCocoaModernFormUtils.isEnabled: Boolean;

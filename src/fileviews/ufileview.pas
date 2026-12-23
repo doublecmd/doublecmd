@@ -218,8 +218,7 @@ type
     FOnBeforeChangePath : TOnBeforeChangePath;
     FOnAfterChangePath : TOnAfterChangePath;
     FOnChangeActiveFile: TOnChangeActiveFile;
-    class var FChangeActiveFileObservers: array of TOnChangeActiveFile;
-  private
+    FChangeActiveFileObservers: array of TOnChangeActiveFile;
     FOnActivate : TOnActivate;
     FOnFileListChanged : TOnFileListChanged;
     FLoadingFileListLongTimer: TTimer;
@@ -631,10 +630,11 @@ type
     property OnAfterChangePath : TOnAfterChangePath read FOnAfterChangePath write FOnAfterChangePath;
     property OnChangeActiveFile : TOnChangeActiveFile read FOnChangeActiveFile write FOnChangeActiveFile;
     {en
-       Adds an observer of the active file changes in all the file views,
-       in addition to the OnChangeActiveFile handler of each file view.
+       Adds an observer of the active file changes,
+       in addition to the OnChangeActiveFile handler.
+       Adding the same observer again has no effect.
     }
-    class procedure AddChangeActiveFileObserver(const AObserver: TOnChangeActiveFile);
+    procedure AddChangeActiveFileObserver(const AObserver: TOnChangeActiveFile);
     property OnActivate : TOnActivate read FOnActivate write FOnActivate;
     {en
        Called when files on the file source in the currently displayed path
@@ -2562,8 +2562,16 @@ begin
     AObserver(Self, aFile);
 end;
 
-class procedure TFileView.AddChangeActiveFileObserver(const AObserver: TOnChangeActiveFile);
+procedure TFileView.AddChangeActiveFileObserver(const AObserver: TOnChangeActiveFile);
+var
+  AExisting: TOnChangeActiveFile;
 begin
+  for AExisting in FChangeActiveFileObservers do
+  begin
+    if (TMethod(AExisting).Code = TMethod(AObserver).Code) and
+       (TMethod(AExisting).Data = TMethod(AObserver).Data) then
+      Exit;
+  end;
   SetLength(FChangeActiveFileObservers, Length(FChangeActiveFileObservers) + 1);
   FChangeActiveFileObservers[High(FChangeActiveFileObservers)]:= AObserver;
 end;

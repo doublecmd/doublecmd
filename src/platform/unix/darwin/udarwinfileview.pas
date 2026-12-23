@@ -25,11 +25,11 @@ type
   private
     class var _activeNoteBookFunc: TActvieNoteBookFunc;
     class var _activeFrameFunc: TActiveFrameFunc;
-    class procedure onChangeActiveFile( fileView: TFileView; const aFile: TFile );
   public
     class procedure init(
       const activeNoteBookFunc: TActvieNoteBookFunc;
       const activeFrameFunc: TActiveFrameFunc );
+    class procedure onFileViewUpdated( const fileView: TFileView ); static;
     class procedure addFinderSearchResult(
       const fs: ISearchResultFileSource;
       const files: TStringArray;
@@ -54,9 +54,6 @@ var
   darwinFileViewDrawHandler: TDarwinFileViewDrawHandler;
 
 implementation
-
-uses
-  fMain;
 
 type
   
@@ -207,12 +204,18 @@ begin
   end;
 end;
 
-{ TDarwinFileViewUtil }
+type
 
-procedure onFileViewUpdated( const fileView: TFileView );
-begin
-  TDarwinPanelUtil.updateQuickLook;
-end;
+  { TDarwinQuickLookHandler }
+
+  TDarwinQuickLookHandler = class
+    procedure onChangeActiveFile( fileView: TFileView; const aFile: TFile );
+  end;
+
+var
+  darwinQuickLookHandler: TDarwinQuickLookHandler = nil;
+
+{ TDarwinFileViewUtil }
 
 class procedure TDarwinFileViewUtil.init(
   const activeNoteBookFunc: TActvieNoteBookFunc;
@@ -220,14 +223,21 @@ class procedure TDarwinFileViewUtil.init(
 begin
   _activeNoteBookFunc:= activeNoteBookFunc;
   _activeFrameFunc:= activeFrameFunc;
-
-  // let an open Quick Look panel follow the file cursor
-  // and the activated file panel
-  TFileView.AddChangeActiveFileObserver( @onChangeActiveFile );
-  fMain.addFileViewUpdatedHandler( @onFileViewUpdated );
 end;
 
-class procedure TDarwinFileViewUtil.onChangeActiveFile( fileView: TFileView; const aFile: TFile );
+// let an open Quick Look panel follow the activated file panel,
+// and the file cursor in it
+class procedure TDarwinFileViewUtil.onFileViewUpdated( const fileView: TFileView );
+begin
+  if fileView = nil then
+    Exit;
+  if darwinQuickLookHandler = nil then
+    darwinQuickLookHandler:= TDarwinQuickLookHandler.Create;
+  fileView.AddChangeActiveFileObserver( @darwinQuickLookHandler.onChangeActiveFile );
+  TDarwinPanelUtil.updateQuickLook;
+end;
+
+procedure TDarwinQuickLookHandler.onChangeActiveFile( fileView: TFileView; const aFile: TFile );
 begin
   TDarwinPanelUtil.updateQuickLook;
 end;
