@@ -16,15 +16,36 @@ type
   { TDarwinPanelUtil }
 
   TDarwinPanelUtil = class
-  private
-    class procedure onApplicationKeyDown( Sender: TObject; var Key: Word; Shift: TShiftState );
   public
     class procedure showQuickLook;
-    class procedure updateQuickLook;
-    class function hideQuickLook: Boolean;
     class procedure showEditFinderTags( const Sender: id; const control: TWinControl );
     class procedure showSharingService;
     class procedure showAirDrop;
+  end;
+
+  { TDarwinQLPanel }
+
+  // the Quick Look panel, which follows the files of the active file panel
+  TDarwinQLPanel = class
+  private
+    // the data source and the delegate of the panel, TQLPreviewPanelMate
+    class var _mate: NSObject;
+    // the file panel that gets the keys while the panel is shown
+    class var _focusView: NSView;
+    class var _keyHandlerInstalled: Boolean;
+  private
+    class procedure setFocusView( const responder: NSResponder );
+    class procedure setItems( const urlArray: NSArray );
+    class function handleEvent( const event: NSEvent ): Boolean;
+    class procedure onApplicationKeyDown( Sender: TObject; var Key: Word; Shift: TShiftState );
+  public
+    // show the panel, or hide it if it is shown, like Space in Finder
+    class procedure toggle;
+    // show the current files of the active file panel in the shown panel
+    class procedure update;
+    // returns True if the panel was shown
+    class function hide: Boolean;
+    class function isVisible: Boolean;
   end;
 
 implementation
@@ -58,58 +79,10 @@ begin
   Result:= QLPreviewItemProtocol( _urlArray.objectAtIndex(index) );
 end;
 
-var
-  // the file panel that gets the keys while the preview is shown
-  quickLookFocusView: NSView = nil;
-
-procedure setQuickLookFocusView( const responder: NSResponder );
-begin
-  if Assigned(quickLookFocusView) then
-    quickLookFocusView.release;
-  quickLookFocusView:= nil;
-  if Assigned(responder) and responder.isKindOfClass(NSView) then begin
-    quickLookFocusView:= NSView(responder);
-    quickLookFocusView.retain;
-  end;
-end;
-
-// The panel makes itself the key window when shown, and again when its content
-// is loaded. Pass the keys on to the file panel, so its cursor keeps moving and
-// the preview follows it. Escape is left to the panel to close it.
 function TQLPreviewPanelMate.previewPanel_handleEvent(panel: QLPreviewPanel;
   event: NSEvent): ObjCBOOL;
-const
-  kVK_Escape = 53;
-var
-  callback: ICommonCallback;
 begin
-  Result:= False;
-  if not ((event.type_ = NSKeyDown) or (event.type_ = NSKeyUp)) then
-    Exit;
-  if event.keyCode = kVK_Escape then
-    Exit;
-  if (quickLookFocusView = nil) or (quickLookFocusView.window = nil) then
-    Exit;
-
-  // the main window loses its first responder while the panel is shown,
-  // restore it and make the main window key again, so that the file panel
-  // counts as focused for the hotkeys (e.g. Tab) and the next keys go
-  // directly to it
-  quickLookFocusView.window.makeFirstResponder( quickLookFocusView );
-  quickLookFocusView.window.makeKeyWindow;
-
-  // LCL handles the keys in TCocoaApplication.sendEvent, before Cocoa does,
-  // but the event was sent to the panel. Do the same for the file panel.
-  callback:= quickLookFocusView.lclGetCallback;
-  if Assigned(callback) then begin
-    if callback.handleEventBeforeCocoa( event ) then
-      quickLookFocusView.keyDown( event );
-    callback.handleEventAfterCocoa( event );
-  end;
-  // the keys may move the focus, e.g. Tab to the other file panel
-  if Assigned(quickLookFocusView.window) then
-    setQuickLookFocusView( quickLookFocusView.window.firstResponder );
-  Result:= True;
+  Result:= TDarwinQLPanel.handleEvent( event );
 end;
 
 function TQLPreviewPanelMate.initWithItems(urlArray: NSArray): id;
@@ -125,39 +98,93 @@ begin
   Inherited;
 end;
 
-var
-  quickLookMate: TQLPreviewPanelMate = nil;
+{ TDarwinQLPanel }
 
-procedure setQuickLookItems( const panel: QLPreviewPanel; const urlArray: NSArray );
+class procedure TDarwinQLPanel.setFocusView( const responder: NSResponder );
+begin
+  if Assigned(_focusView) then
+    _focusView.release;
+  _focusView:= nil;
+  if Assigned(responder) and responder.isKindOfClass(NSView) then begin
+    _focusView:= NSView(responder);
+    _focusView.retain;
+  end;
+end;
+
+class procedure TDarwinQLPanel.setItems( const urlArray: NSArray );
 var
+  panel: QLPreviewPanel;
   mate: TQLPreviewPanelMate;
 begin
+  panel:= QLPreviewPanel.sharedPreviewPanel;
   mate:= TQLPreviewPanelMate.alloc.initWithItems( urlArray );
   panel.setDataSource( mate );
   panel.setDelegate( mate );
   // the panel retains neither its data source nor its delegate
-  if Assigned(quickLookMate) then
-    quickLookMate.release;
-  quickLookMate:= mate;
+  if Assigned(_mate) then
+    _mate.release;
+  _mate:= mate;
 end;
 
+// The panel makes itself the key window when shown, and again when its content
+// is loaded. Pass the keys on to the file panel, so its cursor keeps moving and
+// the preview follows it. Escape is left to the panel to close it.
+class function TDarwinQLPanel.handleEvent( const event: NSEvent ): Boolean;
+const
+  kVK_Escape = 53;
 var
-  quickLookKeyHandlerInstalled: Boolean = False;
-
-function isQuickLookVisible: Boolean;
+  callback: ICommonCallback;
 begin
-  Result:= Assigned(quickLookMate) and
+  Result:= False;
+  if not ((event.type_ = NSKeyDown) or (event.type_ = NSKeyUp)) then
+    Exit;
+  if event.keyCode = kVK_Escape then
+    Exit;
+  if (_focusView = nil) or (_focusView.window = nil) then
+    Exit;
+
+  // the main window loses its first responder while the panel is shown,
+  // restore it and make the main window key again, so that the file panel
+  // counts as focused for the hotkeys (e.g. Tab) and the next keys go
+  // directly to it
+  _focusView.window.makeFirstResponder( _focusView );
+  _focusView.window.makeKeyWindow;
+
+  // LCL handles the keys in TCocoaApplication.sendEvent, before Cocoa does,
+  // but the event was sent to the panel. Do the same for the file panel.
+  callback:= _focusView.lclGetCallback;
+  if Assigned(callback) then begin
+    if callback.handleEventBeforeCocoa( event ) then
+      _focusView.keyDown( event );
+    callback.handleEventAfterCocoa( event );
+  end;
+  // the keys may move the focus, e.g. Tab to the other file panel
+  if Assigned(_focusView.window) then
+    setFocusView( _focusView.window.firstResponder );
+  Result:= True;
+end;
+
+// The keys go to the file panel while the panel is shown,
+// so Escape has to close the panel from there too.
+class procedure TDarwinQLPanel.onApplicationKeyDown( Sender: TObject;
+  var Key: Word; Shift: TShiftState );
+begin
+  if (Key = VK_ESCAPE) and (Shift = []) and hide then
+    Key:= VK_UNKNOWN;
+end;
+
+class function TDarwinQLPanel.isVisible: Boolean;
+begin
+  Result:= Assigned(_mate) and
            QLPreviewPanel.sharedPreviewPanelExists and
            QLPreviewPanel.sharedPreviewPanel.isVisible;
 end;
 
-class procedure TDarwinPanelUtil.showQuickLook;
+class procedure TDarwinQLPanel.toggle;
 var
   lclArray: TStringArray;
-  panel: QLPreviewPanel;
 begin
-  // toggle, like Space in Finder
-  if hideQuickLook then
+  if hide then
     Exit;
 
   lclArray:= TDCCocoaApplication(NSApp).serviceMenuGetFilenames;
@@ -165,43 +192,32 @@ begin
     Exit;
 
   if Assigned(NSApp.keyWindow) then
-    setQuickLookFocusView( NSApp.keyWindow.firstResponder )
+    setFocusView( NSApp.keyWindow.firstResponder )
   else
-    setQuickLookFocusView( nil );
+    setFocusView( nil );
 
-  if not quickLookKeyHandlerInstalled then begin
+  if not _keyHandlerInstalled then begin
     Application.AddOnKeyDownBeforeHandler( onApplicationKeyDown );
-    quickLookKeyHandlerInstalled:= True;
+    _keyHandlerInstalled:= True;
   end;
 
-  panel:= QLPreviewPanel.sharedPreviewPanel;
-  setQuickLookItems( panel, TCocoaCollectionUtil.urlArrayToNSArray(lclArray) );
-  panel.makeKeyAndOrderFront( nil );
+  setItems( TCocoaCollectionUtil.urlArrayToNSArray(lclArray) );
+  QLPreviewPanel.sharedPreviewPanel.makeKeyAndOrderFront( nil );
 end;
 
-// The keys go to the file panel while the Quick Look panel is shown,
-// so Escape has to close the Quick Look panel from there too.
-class procedure TDarwinPanelUtil.onApplicationKeyDown( Sender: TObject;
-  var Key: Word; Shift: TShiftState );
+class function TDarwinQLPanel.hide: Boolean;
 begin
-  if (Key = VK_ESCAPE) and (Shift = []) and hideQuickLook then
-    Key:= VK_UNKNOWN;
-end;
-
-class function TDarwinPanelUtil.hideQuickLook: Boolean;
-begin
-  Result:= isQuickLookVisible;
+  Result:= isVisible;
   if Result then
     QLPreviewPanel.sharedPreviewPanel.orderOut( nil );
 end;
 
-class procedure TDarwinPanelUtil.updateQuickLook;
+class procedure TDarwinQLPanel.update;
 var
   lclArray: TStringArray;
   urlArray: NSArray;
-  panel: QLPreviewPanel;
 begin
-  if not isQuickLookVisible then
+  if not isVisible then
     Exit;
 
   lclArray:= TDCCocoaApplication(NSApp).serviceMenuGetFilenames;
@@ -209,12 +225,18 @@ begin
     Exit;
 
   urlArray:= TCocoaCollectionUtil.urlArrayToNSArray( lclArray );
-  if urlArray.isEqualToArray( quickLookMate._urlArray ) then
+  if urlArray.isEqualToArray( TQLPreviewPanelMate(_mate)._urlArray ) then
     Exit;
 
-  panel:= QLPreviewPanel.sharedPreviewPanel;
-  setQuickLookItems( panel, urlArray );
-  panel.reloadData;
+  setItems( urlArray );
+  QLPreviewPanel.sharedPreviewPanel.reloadData;
+end;
+
+{ TDarwinPanelUtil }
+
+class procedure TDarwinPanelUtil.showQuickLook;
+begin
+  TDarwinQLPanel.toggle;
 end;
 
 type

@@ -234,12 +234,12 @@ begin
   if darwinQuickLookHandler = nil then
     darwinQuickLookHandler:= TDarwinQuickLookHandler.Create;
   fileView.AddChangeActiveFileObserver( @darwinQuickLookHandler.onChangeActiveFile );
-  TDarwinPanelUtil.updateQuickLook;
+  TDarwinQLPanel.update;
 end;
 
 procedure TDarwinQuickLookHandler.onChangeActiveFile( fileView: TFileView; const aFile: TFile );
 begin
-  TDarwinPanelUtil.updateQuickLook;
+  TDarwinQLPanel.update;
 end;
 
 class procedure TDarwinFileViewUtil.addFinderSearchResult(
