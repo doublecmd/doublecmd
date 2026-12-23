@@ -280,6 +280,7 @@ type
     procedure SetFileList(var NewAllDisplayFiles: TDisplayFiles;
                           var NewFilteredDisplayFiles: TDisplayFiles);
     procedure SetFlatView(AFlatView: Boolean);
+    procedure onUpdatePathAvailability(const available: Boolean);
 
     procedure ActivateEvent(Sender: TObject);
     function CheckIfDelayReload: Boolean;
@@ -3180,6 +3181,12 @@ begin
         // (removable media, network share): correcting it here would make the
         // corrected path the saved one. Only cache the path availability for
         // the tab marker ('?' on the tab title).
+
+        // todo: there is a potential risk of I/O blocking.
+        // UpdatePathAvailability() might be more appropriate; however, its
+        // current implementation relies on worker threads, which results in
+        // worker threads being created and activated for each `FileView`.
+        // therefore, it is not being adjusted at this time.
         FPathAvailable := mbFileSystemEntryExists(FHistory.CurrentPath);
       end
       else
@@ -3868,11 +3875,25 @@ begin
   FileSource.GetWatcher.UpdateWatch;
 end;
 
-procedure TFileView.UpdatePathAvailability;
+procedure TFileView.onUpdatePathAvailability(const available: Boolean);
 begin
-  if Assigned(FileSource) and TFileSystemFileSource.ClassNameIs(FileSource.ClassName) then
-    FPathAvailable := mbFileSystemEntryExists(CurrentPath)
-  else
+  FPathAvailable:= available;
+  doUpdateTitleInMainThread;
+end;
+
+procedure TFileView.UpdatePathAvailability;
+var
+  worker: TCheckPathAvailabilityWorker;
+begin
+  if Assigned(FileSource) and TFileSystemFileSource.ClassNameIs(FileSource.ClassName) then begin
+    worker:= TCheckPathAvailabilityWorker.Create(
+               self.FileSource,
+               WorkersThread,
+               @self.onUpdatePathAvailability,
+               CurrentPath);
+    AddWorker(worker);
+    WorkersThread.QueueFunction(@Worker.StartParam);
+  end else
     FPathAvailable := True;
   doUpdateTitleInMainThread;
 end;

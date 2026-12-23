@@ -258,6 +258,25 @@ type
     property CompletedCalculations: Integer read FCompletedCalculations;
   end;
 
+  TUpdatePathAvailabilityMethod = procedure (const available: Boolean) of object;
+
+  { TCheckPathAvailabilityWorker }
+
+  TCheckPathAvailabilityWorker = class(TFileViewWorker)
+  private
+    FFileSource: IFileSource;
+    FCallback: TUpdatePathAvailabilityMethod;
+    FPath: String;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(const AFileSource: IFileSource;
+                       const AThread: TThread;
+                       const ACallback: TUpdatePathAvailabilityMethod;
+                       const APath: String); reintroduce;
+  end;
+
+
 {$IFDEF timeFileView}
 var
   filelistTime,
@@ -271,7 +290,7 @@ uses
   {$IFDEF timeFileView} uDebug, {$ENDIF}
   LCLProc, Graphics, DCFileAttributes,
   uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions, uDebug,
-  uGlobs, uPixMapManager, uFileSourceProperty,
+  uGlobs, uPixMapManager, uFileSourceProperty, uFileSourceUtil,
   uFileSourceCalcStatisticsOperation,
   uFileSourceOperationOptions;
 
@@ -1243,6 +1262,28 @@ begin
       Inc(Index);
     end;
   end;
+end;
+
+{ TCheckPathAvailabilityWorker }
+
+procedure TCheckPathAvailabilityWorker.Execute;
+var
+  exists: Boolean;
+begin
+  exists:= FileOrDirExists(FFileSource, FPath);
+  FCallback(exists);
+end;
+
+constructor TCheckPathAvailabilityWorker.Create(
+  const AFileSource: IFileSource;
+  const AThread: TThread;
+  const ACallback: TUpdatePathAvailabilityMethod;
+  const APath: String);
+begin
+  inherited Create(AThread);
+  FFileSource:= AFileSource;
+  FCallback:= ACallback;
+  FPath:= APath;
 end;
 
 end.
