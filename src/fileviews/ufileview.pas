@@ -280,7 +280,7 @@ type
     procedure SetFileList(var NewAllDisplayFiles: TDisplayFiles;
                           var NewFilteredDisplayFiles: TDisplayFiles);
     procedure SetFlatView(AFlatView: Boolean);
-    procedure onUpdatePathAvailability(const available: Boolean);
+    procedure onUpdatePathAvailability(const objParam: TObject);
 
     procedure ActivateEvent(Sender: TObject);
     function CheckIfDelayReload: Boolean;
@@ -3875,10 +3875,14 @@ begin
   FileSource.GetWatcher.UpdateWatch;
 end;
 
-procedure TFileView.onUpdatePathAvailability(const available: Boolean);
+procedure TFileView.onUpdatePathAvailability(const objParam: TObject);
+var
+  param: TUpdatePathAvailabilityParam absolute objParam;
 begin
-  FPathAvailable:= available;
-  doUpdateTitleInMainThread;
+  if (self.FileSource=param.fs) and (self.CurrentPath=param.path) then begin
+    FPathAvailable:= param.available;
+    doUpdateTitleInMainThread;
+  end;
 end;
 
 procedure TFileView.UpdatePathAvailability;

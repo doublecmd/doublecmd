@@ -258,7 +258,13 @@ type
     property CompletedCalculations: Integer read FCompletedCalculations;
   end;
 
-  TUpdatePathAvailabilityMethod = procedure (const available: Boolean) of object;
+  TUpdatePathAvailabilityParam = class
+    fs: IFileSource;
+    path: String;
+    available: Boolean;
+  end;
+
+  TUpdatePathAvailabilityMethod = procedure (const objParam: TObject) of object;
 
   { TCheckPathAvailabilityWorker }
 
@@ -1268,10 +1274,14 @@ end;
 
 procedure TCheckPathAvailabilityWorker.Execute;
 var
-  exists: Boolean;
+  param: TUpdatePathAvailabilityParam;
 begin
-  exists:= FileOrDirExists(FFileSource, FPath);
-  FCallback(exists);
+  param:= TUpdatePathAvailabilityParam.Create;
+  param.fs:= FFileSource;
+  param.path:= FPath;
+  param.available:= FileOrDirExists(FFileSource, FPath);
+  FCallback(param);
+  param.Free;
 end;
 
 constructor TCheckPathAvailabilityWorker.Create(
