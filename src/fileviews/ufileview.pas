@@ -280,6 +280,7 @@ type
     procedure SetFileList(var NewAllDisplayFiles: TDisplayFiles;
                           var NewFilteredDisplayFiles: TDisplayFiles);
     procedure SetFlatView(AFlatView: Boolean);
+    procedure checkUpdatePathAvailability(const objParam: TObject);
     procedure onUpdatePathAvailability(const objParam: TObject);
 
     procedure ActivateEvent(Sender: TObject);
@@ -3025,6 +3026,18 @@ begin
 end;
 
 procedure TFileView.LoadConfiguration(AConfig: TXmlConfig; ANode: TXmlNode);
+  procedure asyncUpdatePathAvailability;
+  var
+    param: TUpdatePathAvailabilityParam;
+    task: TBGTask;
+  begin
+    param:= TUpdatePathAvailabilityParam.Create;
+    task:= TBGTask.Create(self, @self.checkUpdatePathAvailability, param);
+    task.onFinishedUIWithData:= @self.onUpdatePathAvailability;
+    task.forceCurrentThread:= NOT gListFilesInThread;
+    BGManager.background(task);
+  end;
+
 var
   HistoryNode, EntryNode, FSNode, PathsNode: TXmlNode;
   SortingsNode, SortingSubNode, SortFunctionNode: TXmlNode;
@@ -3182,12 +3195,9 @@ begin
         // corrected path the saved one. Only cache the path availability for
         // the tab marker ('?' on the tab title).
 
-        // todo: there is a potential risk of I/O blocking.
-        // UpdatePathAvailability() might be more appropriate; however, its
-        // current implementation relies on worker threads, which results in
-        // worker threads being created and activated for each `FileView`.
-        // therefore, it is not being adjusted at this time.
-        FPathAvailable := mbFileSystemEntryExists(FHistory.CurrentPath);
+        // update Path Availability asynchronously via Background Task to eliminate
+        // the risk of the entire DC instance being blocked during startup.
+        asyncUpdatePathAvailability;
       end
       else
       begin
@@ -3873,6 +3883,15 @@ procedure TFileView.SetFlatView(AFlatView: Boolean);
 begin
   FFlatView:= AFlatView;
   FileSource.GetWatcher.UpdateWatch;
+end;
+
+procedure TFileView.checkUpdatePathAvailability(const objParam: TObject);
+var
+  param: TUpdatePathAvailabilityParam absolute objParam;
+begin
+  param.fs:= self.FileSource;
+  param.path:= self.CurrentPath;
+  param.available:= FileOrDirExists(self.FileSource, self.CurrentPath);
 end;
 
 procedure TFileView.onUpdatePathAvailability(const objParam: TObject);
