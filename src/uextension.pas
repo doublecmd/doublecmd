@@ -41,12 +41,13 @@ type
   public
     destructor Destroy; override;
     procedure InitializeExtension(StartupInfo: PExtensionStartupInfo);
+    function DoExtensionInitialize(ExtensionInitialize: TExtensionInitializeProc): Boolean;
   end;
 
 implementation
 
 uses
-  Math, LazFileUtils, DCOSUtils, fDialogBox, uGlobs, uGlobsPaths;
+  Math, LazFileUtils, DCOSUtils, fDialogBox, uGlobs, uGlobsPaths, uLog, uDebug;
 
 function Translate(Translation: Pointer; Identifier, Original: PAnsiChar; Output: PAnsiChar; OutLen: Integer): Integer; dcpcall;
 var
@@ -64,6 +65,22 @@ begin
     Result:= Min(Length(AText), OutLen - 1);
   end;
 end;
+
+procedure PluginLogWrite(Text: PAnsiChar; LogMsgType: Integer; Force: LongBool; LogFile: LongBool); dcpcall;
+var
+  AMsgType: TLogMsgType;
+begin
+  if (Text = nil) or (Text^ = #0) then
+    Exit;
+
+  if (LogMsgType >= Ord(Low(TLogMsgType))) and (LogMsgType <= Ord(High(TLogMsgType))) then
+    AMsgType := TLogMsgType(LogMsgType)
+  else
+    AMsgType := lmtInfo;
+
+  logWrite(StrPas(Text), AMsgType, Force, LogFile);
+end;
+
 
 { TDcxModule }
 
@@ -109,8 +126,31 @@ begin
     if Language.Length < sizeof(LanguageID) then
       LanguageID:= Language;
     CreateComponent:= @fDialogBox.CreateComponent;
+    LogWrite := @PluginLogWrite;
+
   end;
 end;
+
+function TDcxModule.DoExtensionInitialize(ExtensionInitialize: TExtensionInitializeProc): Boolean;
+var
+  StartupInfo: TExtensionStartupInfo;
+begin
+  Result := True;
+  if Assigned(ExtensionInitialize) then
+  begin
+    InitializeExtension(@StartupInfo);
+    ExtensionInitialize(@StartupInfo);
+    if (StartupInfo.OutFlags and EXT_INIT_FAILED) <> 0 then
+    begin
+      if StartupInfo.OutErrorMsg[0] <> #0 then
+        logWrite(Format('Failed to initialize %s: %s', [ExtractFileName(FModulePath), StrPas(StartupInfo.OutErrorMsg)]), lmtError, True, True)
+      else
+        DCDebug(Format('Failed to initialize %s: reported EXT_INIT_FAILED w/o OutErrorMsg', [ExtractFileName(FModulePath)]));
+      Result := False;
+    end;
+  end;
+end;
+
 
 end.
 

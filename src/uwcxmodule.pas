@@ -402,7 +402,6 @@ end;
 
 function TWcxModule.LoadModule(const sName:String):Boolean;
 var
-  StartupInfo: TExtensionStartupInfo;
   PackDefaultParamStruct : TPackDefaultParamStruct;
 begin
   if FModuleHandle <> 0 then Exit(True);
@@ -486,11 +485,10 @@ begin
     FBackgroundFlags:= GetBackgroundFlags();
 
   // Extension API
-  if Assigned(ExtensionInitialize) then
+  if Assigned(ExtensionInitialize) and not DoExtensionInitialize(ExtensionInitialize) then
   begin
-    InitializeExtension(@StartupInfo);
-
-    ExtensionInitialize(@StartupInfo);
+    UnloadModule;
+    Exit(False);
   end;
 end;
 

@@ -53,12 +53,6 @@ const
   DM_SETSELECTION         = DM_FIRST+46;
   DM_REPLACESEL           = DM_FIRST+47;
 
-  DC_IMAGE_FORMAT_HANDLE  = 0;
-  DC_IMAGE_FORMAT_FILE    = 1;
-  DC_IMAGE_FORMAT_BINARY  = 2;
-  DC_IMAGE_FORMAT_RGBA32  = 3;
-  DC_IMAGE_FORMAT_BGRA32  = 4;
-
   // events messages
   DN_FIRST                = $1000;
   DN_CLICK                = DN_FIRST+1; // Sent after mouse click
@@ -82,6 +76,23 @@ const
   TK_INT32  = 3;
   TK_INT64  = 4;
   TK_BOOL   = 5;
+
+  DC_IMAGE_FORMAT_HANDLE  = 0;
+  DC_IMAGE_FORMAT_FILE    = 1;
+  DC_IMAGE_FORMAT_BINARY  = 2;
+  DC_IMAGE_FORMAT_RGBA32  = 3;
+  DC_IMAGE_FORMAT_BGRA32  = 4;
+
+  DC_LOG_MSG_INFO    = 0;
+  DC_LOG_MSG_SUCCESS = 1;
+  DC_LOG_MSG_ERROR   = 2;
+  DC_LOG_MSG_WARNING = 3;
+
+
+  //EXT_CAPS_UTF8_EVERYWHERE = $00000001;
+  //EXT_CAPS_WFX_BG_LIST     = $00000002;
+  //EXT_CAPS_WFX_BG_EXECUTE...
+  EXT_INIT_FAILED          = $80000000;
 
 const
   // MessageBox: To indicate the buttons displayed in the message box,
@@ -140,6 +151,8 @@ type
   TSetProperty = function(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType: Integer): PtrInt; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TGetProperty = function(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType, PropSize: Integer): PtrInt; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TCreateComponent = function(pDlg: UIntPtr; Parent, DlgItemName, DlgItemClass: PAnsiChar; Reserved: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  TLogWriteProc = procedure(Text: PAnsiChar; LogMsgType: Integer; Force: LongBool; LogFile: LongBool); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+
 
 type
   PExtensionStartupInfo = ^TExtensionStartupInfo;
@@ -166,8 +179,12 @@ type
     GetProperty: TGetProperty;
     CreateComponent: TCreateComponent;
     LanguageID: packed array [0..15] of AnsiChar;
+    LogWrite: TLogWriteProc;
+    WidgetSet: packed array [0..27] of AnsiChar;
+    OutFlags: UInt32;
+    OutErrorMsg: packed array [0..255] of AnsiChar;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4086 * SizeOf(Pointer))] of Byte;
+    Reserved: packed array [0..Pred(4085 * SizeOf(Pointer)) - 288] of Byte;
   end;
 
 type
@@ -176,7 +193,7 @@ type
 
   TDCImageFreeProc = procedure(Data: Pointer); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
-  PDcImage = ^TDcImage;
+  PDCImage = ^TDCImage;
   TDcImage = record
     Data: Pointer;
     Size: PtrUInt;

@@ -1,3 +1,6 @@
+#ifndef DC_EXTENSIONS
+#define DC_EXTENSIONS
+
 #include "common.h"
 
 /* dialog messages */
@@ -50,6 +53,28 @@
 #define DM_SETSELECTION DM_FIRST+46 /* Set text selection in TCustomEdit/TMemo (wParam: int SelStart, lParam: int SelLength) */
 #define DM_REPLACESEL DM_FIRST+47 /* Replace selected text in TCustomEdit/TMemo (lParam: const char* UTF-8) */
 
+/* events messages */
+#define DN_FIRST 0x1000
+#define DN_CLICK DN_FIRST+1 /* Sent after mouse click */
+#define DN_DBLCLICK DN_FIRST+2 /* Sent after mouse double click */
+#define DN_CHANGE DN_FIRST+3 /* Sent after the dialog item is changed */
+#define DN_GOTFOCUS DN_FIRST+4 /* Sent when the dialog item gets input focus */
+#define DN_INITDIALOG DN_FIRST+5 /* Sent before showing the dialog */
+#define DN_KILLFOCUS DN_FIRST+6 /* Sent before a dialog item loses the input focus */
+#define DN_TIMER DN_FIRST+7 /* Sent when a timer expires */
+
+#define DN_KEYDOWN DM_KEYDOWN
+#define DN_KEYUP DM_KEYUP
+#define DN_CLOSE DM_CLOSE /* Sent before the dialog is closed */
+
+#define DM_USER 0x4000 /* Starting value for user defined messages */
+
+/* Set/Get Property */
+#define TK_STRING  1
+#define TK_FLOAT   2
+#define TK_INT32   3
+#define TK_INT64   4
+#define TK_BOOL    5
 
 #define DC_IMAGE_FORMAT_HANDLE 0 /* Data = native handle */
 #define DC_IMAGE_FORMAT_FILE   1 /* Data = const char* filename, Size = 0 or icon size */
@@ -83,28 +108,18 @@ typedef struct {
     tDCImageFreeProc Free;     /* Optional cleanup callback invoked after DC reads Data */
 } TDCImage, *PDCImage;
 
-/* events messages */
-#define DN_FIRST 0x1000
-#define DN_CLICK DN_FIRST+1 /* Sent after mouse click */
-#define DN_DBLCLICK DN_FIRST+2 /* Sent after mouse double click */
-#define DN_CHANGE DN_FIRST+3 /* Sent after the dialog item is changed */
-#define DN_GOTFOCUS DN_FIRST+4 /* Sent when the dialog item gets input focus */
-#define DN_INITDIALOG DN_FIRST+5 /* Sent before showing the dialog */
-#define DN_KILLFOCUS DN_FIRST+6 /* Sent before a dialog item loses the input focus */
-#define DN_TIMER DN_FIRST+7 /* Sent when a timer expires */
+/* Log messages */
+#define DC_LOG_MSG_INFO     0
+#define DC_LOG_MSG_SUCCESS  1
+#define DC_LOG_MSG_ERROR    2
+#define DC_LOG_MSG_WARNING  3
 
-#define DN_KEYDOWN DM_KEYDOWN
-#define DN_KEYUP DM_KEYUP
-#define DN_CLOSE DM_CLOSE /* Sent before the dialog is closed */
+/* Initialization output flags (reported by plugin into StartupInfo->OutFlags) */
+// #define EXT_CAPS_WFX_BG_LIST    0x00000001
+// #define EXT_CAPS_WFX_BG_EXECUTE 0x00000002
+// #define EXT_CAPS_UTF8_EVERYWHERE ...
+#define EXT_INIT_FAILED            0x80000000  /* ExtensionInitialize failed (OutErrorMsg set) */
 
-#define DM_USER 0x4000 /* Starting value for user defined messages */
-
-/* Set/Get Property */
-#define TK_STRING  1
-#define TK_FLOAT   2
-#define TK_INT32   3
-#define TK_INT64   4
-#define TK_BOOL    5
 
 // MessageBox: To indicate the buttons displayed in the message box,
 // specify one of the following values.
@@ -159,6 +174,7 @@ typedef int (DCPCALL *tTranslateStringProc)(void *Translation, const char *Ident
 typedef intptr_t (DCPCALL *tSetProperty)(uintptr_t pDlg, const char* DlgItemName, const char *PropName, void *PropValue, int PropType);
 typedef intptr_t (DCPCALL *tGetProperty)(uintptr_t pDlg, const char* DlgItemName, const char *PropName, void *PropValue, int PropType, int PropSize);
 typedef uintptr_t (DCPCALL *tCreateComponent)(uintptr_t pDlg, const char* Parent, const char* DlgItemName, const char* DlgItemClass, void* Reserved);
+typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Force, int LogFile);
 
 #pragma pack(push)
 #pragma pack(1)
@@ -181,7 +197,11 @@ typedef struct {
   tGetProperty GetProperty;
   tCreateComponent CreateComponent;
   char LanguageID[16];
-  unsigned char Reserved[4086 * sizeof(void *)];
+  tLogWriteProc LogWrite;
+  char WidgetSet[28];
+  uint32_t OutFlags;
+  char OutErrorMsg[256];
+  unsigned char Reserved[4085 * sizeof(void *) - 288];
 } tExtensionStartupInfo;
 #pragma pack(pop)
 
@@ -195,3 +215,5 @@ void DCPCALL ExtensionInitialize(tExtensionStartupInfo* StartupInfo);
 void DCPCALL ExtensionFinalize(void* Reserved);
 
 */
+
+#endif /* DC_EXTENSIONS */
