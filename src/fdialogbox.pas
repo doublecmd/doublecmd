@@ -68,6 +68,7 @@ type
     FResult: LongBool;
     FDlgProc: TDlgProc;
     FPropValue: String;
+    FFloating: Boolean;
     FModuleName: String;
     FInfoList: TStringList;
     FPropsStorage: TPropsStorage;
@@ -86,7 +87,7 @@ type
     procedure ProcessResource; override;
     function InitResourceComponent(Instance: TComponent; RootAncestor: TClass): Boolean;
   public
-    constructor Create(const LRSData: String; DlgProc: TDlgProc; const AModuleName: String = ''); reintroduce;
+    constructor Create(const LRSData: String; DlgProc: TDlgProc; const AModuleName: String = ''; AFloating: Boolean = False); reintroduce;
     destructor Destroy; override;
   end; 
 
@@ -97,10 +98,11 @@ type
     FLRSData: String;
     FDlgProc: TDlgProc;
     FUserData: Pointer;
+    FFlags: UInt32;
     DialogResult: LongBool;
     procedure ShowDialogBox;
   public
-    constructor Create(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer);
+    constructor Create(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer; Flags: UInt32 = 0);
   end;
 
 function InputBox(Caption, Prompt: PAnsiChar; MaskInput: LongBool; Value: PAnsiChar; ValueMaxLen: Integer): LongBool; dcpcall;
@@ -172,13 +174,16 @@ begin
   end;
 end;
 
-function DialogBox(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer): LongBool;
+function DialogBox(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer; Flags: UInt32 = 0): LongBool;
 var
   AData: TDialogBoxData;
 begin
-  AData:= TDialogBoxData.Create(LRSData, DlgProc, UserData);
+  AData:= TDialogBoxData.Create(LRSData, DlgProc, UserData, Flags);
   try
-    TThread.Synchronize(nil, @AData.ShowDialogBox);
+    if GetCurrentThreadId = MainThreadID then
+      AData.ShowDialogBox
+    else
+      TThread.Synchronize(nil, @AData.ShowDialogBox);
     Result:= AData.DialogResult;
   finally
     AData.Free;
@@ -241,7 +246,7 @@ begin
     DataString:= LFMToLRS(DataString);
   end;
 
-  Result:= UIntPtr(DialogBox(DataString, DlgProc, UserData));
+  Result:= UIntPtr(DialogBox(DataString, DlgProc, UserData, Flags));
 end;
 
 procedure LoadRawPixelsToPicture(AData: PByte; AWidth, AHeight: Integer; AIsBGRA: Boolean; APicture: TPicture);
@@ -1128,7 +1133,7 @@ begin
   end;
 end;
 
-constructor TDialogBox.Create(const LRSData: String; DlgProc: TDlgProc; const AModuleName: String = '');
+constructor TDialogBox.Create(const LRSData: String; DlgProc: TDlgProc; const AModuleName: String = ''; AFloating: Boolean = False);
 var
   Path: String;
   Language: String;
@@ -1154,6 +1159,12 @@ begin
   FPropsStorage.OnReadString:= @ReadPropValue;
   FPropsStorage.OnWriteString:= @WritePropValue;
 
+  FFloating := AFloating;
+  if not Assigned(OnShow) then
+    OnShow := @DialogBoxShow;
+  if not Assigned(OnClose) then
+    OnClose := @DialogBoxClose;
+
   inherited Create(Screen.ActiveForm);
 end;
 
@@ -1170,6 +1181,7 @@ var
   I: Integer;
   AFileName: String;
   AStorage: TJSONPropStorage;
+  AButton: TCustomButton;
 begin
   inherited Loaded;
   for I := 0 to ComponentCount - 1 do
@@ -1184,6 +1196,16 @@ begin
       end
       else if ExtractFilePath(AStorage.JSONFileName) = '' then
         AStorage.JSONFileName := IncludeTrailingPathDelimiter(gpCfgDir) + AStorage.JSONFileName;
+    end
+    else if FFloating and (Components[I] is TCustomButton) then
+    begin
+      AButton := TCustomButton(Components[I]);
+      if AButton.ModalResult <> mrNone then
+      begin
+        DCDebug('%s (%s) has ModalResult=%d with floating dialog', [AButton.Name, Name, AButton.ModalResult]);
+        if not Assigned(AButton.OnClick) then
+          AButton.OnClick := @ControlClick;
+      end;
     end;
   end;
 end;
@@ -1395,12 +1417,18 @@ procedure TDialogBox.DialogBoxClose(Sender: TObject; var CloseAction: TCloseActi
 begin
   if Assigned(FDlgProc) then
     FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CLOSE, 0, 0);
+
+  if FFloating then
+    CloseAction := caFree;
 end;
 
 procedure TDialogBox.ControlClick(Sender: TObject);
 begin
   if Assigned(FDlgProc) then
     FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CLICK, 0, 0);
+
+  if FFloating and (Sender is TCustomButton) and (TCustomButton(Sender).ModalResult <> mrNone) then
+    Close;
 end;
 
 procedure TDialogBox.ControlDblClick(Sender: TObject);
@@ -1560,24 +1588,38 @@ var
   UserData: Pointer;
   Dialog: TDialogBox;
   TagData: PtrInt absolute UserData;
+  AFloating: Boolean;
 begin
-  Dialog:= TDialogBox.Create(FLRSData, FDlgProc);
+  AFloating := (FFlags and DB_ASYNC) <> 0;
+  Dialog := TDialogBox.Create(FLRSData, FDlgProc, '', AFloating);
   try
-    UserData:= FUserData;
-    Dialog.Tag:= TagData;
-    DialogResult:= (Dialog.ShowModal = mrOK);
-  finally
+    UserData := FUserData;
+    Dialog.Tag := TagData;
+    if AFloating then
+    begin
+      if Assigned(Dialog.Owner) then
+        Dialog.Owner.RemoveComponent(Dialog);
+      Dialog.Show;
+      DialogResult := True;
+    end
+    else begin
+      DialogResult := (Dialog.ShowModal = mrOK);
+      FreeAndNil(Dialog);
+    end;
+  except
     FreeAndNil(Dialog);
+    raise;
   end;
 end;
 
 constructor TDialogBoxData.Create(const LRSData: String; DlgProc: TDlgProc;
-  UserData: Pointer);
+  UserData: Pointer; Flags: UInt32 = 0);
 begin
   inherited Create;
   FLRSData:= LRSData;
   FDlgProc:= DlgProc;
   FUserData:= UserData;
+  FFlags:= Flags;
 end;
 
 initialization

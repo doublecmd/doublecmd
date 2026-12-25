@@ -89,10 +89,9 @@ const
   DC_LOG_MSG_WARNING = 3;
 
 
-  //EXT_CAPS_UTF8_EVERYWHERE = $00000001;
-  //EXT_CAPS_WFX_BG_LIST     = $00000002;
-  //EXT_CAPS_WFX_BG_EXECUTE...
-  EXT_INIT_FAILED          = $80000000;
+  //EXT_CAPS_SOMETHING = $00000001;
+  //...
+  EXT_INIT_FAILED      = $80000000;
 
 const
   // MessageBox: To indicate the buttons displayed in the message box,
@@ -130,6 +129,7 @@ const
   DB_LFM        = 0; // Data contains a form in the LFM format
   DB_LRS        = 1; // Data contains a form in the LRS format
   DB_FILENAME   = 2; // Data contains a form file name (*.lfm)
+  DB_ASYNC      = 4;
 
 const
   EXT_MAX_PATH = 16384; // 16 Kb

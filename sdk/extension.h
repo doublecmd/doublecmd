@@ -115,10 +115,9 @@ typedef struct {
 #define DC_LOG_MSG_WARNING  3
 
 /* Initialization output flags (reported by plugin into StartupInfo->OutFlags) */
-// #define EXT_CAPS_WFX_BG_LIST    0x00000001
-// #define EXT_CAPS_WFX_BG_EXECUTE 0x00000002
-// #define EXT_CAPS_UTF8_EVERYWHERE ...
-#define EXT_INIT_FAILED            0x80000000  /* ExtensionInitialize failed (OutErrorMsg set) */
+// #define EXT_CAPS_SOMETHING 0x00000001
+//  ...
+#define EXT_INIT_FAILED       0x80000000  /* ExtensionInitialize failed (OutErrorMsg set) */
 
 
 // MessageBox: To indicate the buttons displayed in the message box,
@@ -156,6 +155,7 @@ typedef struct {
 #define DB_LFM      0    // Data contains a form in the LFM format
 #define DB_LRS      1    // Data contains a form in the LRS format
 #define DB_FILENAME 2    // Data contains a form file name (*.lfm)
+#define DB_ASYNC    4
 
 /* other */
 #define EXT_MAX_PATH  16384 /* 16 Kb */

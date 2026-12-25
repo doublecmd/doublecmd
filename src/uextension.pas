@@ -47,7 +47,8 @@ type
 implementation
 
 uses
-  Math, LazFileUtils, DCOSUtils, fDialogBox, uGlobs, uGlobsPaths, uLog, uDebug;
+  Math, LazFileUtils, DCOSUtils, fDialogBox, uGlobs, uGlobsPaths, uLog, uDebug,
+  InterfaceBase, LCLPlatformDef;
 
 function Translate(Translation: Pointer; Identifier, Original: PAnsiChar; Output: PAnsiChar; OutLen: Integer): Integer; dcpcall;
 var
@@ -127,6 +128,7 @@ begin
       LanguageID:= Language;
     CreateComponent:= @fDialogBox.CreateComponent;
     LogWrite := @PluginLogWrite;
+    StrPLCopy(WidgetSet, LCLPlatformDisplayNames[InterfaceBase.WidgetSet.LCLPlatform], High(WidgetSet));
 
   end;
 end;
