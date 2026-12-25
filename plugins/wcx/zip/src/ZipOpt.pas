@@ -16,7 +16,8 @@ type
     afBzip2,
     afXzip,
     afLzma,
-    afZstd
+    afZstd,
+    afBrotli
   );
 
   TFormatOptions = record
@@ -28,7 +29,8 @@ const
   ARCHIVE_FORMAT: array[TAbArchiveType] of TArchiveFormat =
   (
     afNil, afZip, afZip, afZip, afNil, afGzip, afGzip, afNil,
-    afBzip2, afBzip2, afXzip, afXzip, afLzma, afLzma, afZstd, afZstd
+    afBzip2, afBzip2, afXzip, afXzip, afLzma, afLzma, afZstd, afZstd,
+    afBrotli, afBrotli
   );
 
 const
@@ -41,7 +43,8 @@ const
    (Level: 9; Method: PtrInt(cmBzip2);),
    (Level: 7; Method: PtrInt(cmXz);),
    (Level: 7; Method: PtrInt(cmLZMA);),
-   (Level: 11; Method: PtrInt(cmZstd);)
+   (Level: 11; Method: PtrInt(cmZstd);),
+   (Level: 11; Method: PtrInt(cmBrotli);)
   );
 
 var
@@ -70,6 +73,7 @@ begin
         PluginConfig[ArchiveFormat].Level:= Ini.ReadInteger(Section, 'Level', DefaultConfig[ArchiveFormat].Level);
         PluginConfig[ArchiveFormat].Method:= Ini.ReadInteger(Section, 'Method', DefaultConfig[ArchiveFormat].Method);
       end;
+      gFollowLinks:= Ini.ReadBool('Configuration', 'FollowLinks', False);
       gTarAutoHandle:= Ini.ReadBool('Configuration', 'TarAutoHandle', True);
       // Backward compatibility
       case Ini.ReadInteger('Configuration', 'DeflationOption', -1) of
@@ -108,6 +112,7 @@ begin
       end;
       Ini.DeleteKey('Configuration', 'DeflationOption');
       Ini.DeleteKey('Configuration', 'CompressionMethodToUse');
+      Ini.WriteBool('Configuration', 'FollowLinks', gFollowLinks);
       Ini.WriteBool('Configuration', 'TarAutoHandle', gTarAutoHandle);
       Ini.UpdateFile;
     finally

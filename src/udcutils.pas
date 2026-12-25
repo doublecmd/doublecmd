@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Several useful functions
    
-   Copyright (C) 2006-2024 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2006-2025 Alexander Koblov (alexx2000@mail.ru)
 
    contributors:
    
@@ -199,6 +199,7 @@ procedure SplitCmdLine(sCmdLine: String; out sCommand: String; out Args: TDynami
 procedure SplitCmdLine(sCmdLine : String; var sCmd, sParams : String);
 {$ENDIF}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt; inline;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr = 0);
 {en
@@ -235,7 +236,11 @@ function LightColor(AColor: TColor; APercent: Byte): TColor;
 function ContrastColor(Color: TColor; APercent: Byte): TColor;
 procedure SetColorInColorBox(const lcbColorBox: TColorBox; const lColor: TColor);
 procedure UpdateColor(Control: TControl; Checked: Boolean);
+function findScaleFactorByFirstForm: Double;
+function findScaleFactorByFirstFormEx: Double;
+function findScaleFactorByControl( control: TControl ): Double;
 procedure EnableControl(Control:  TControl; Enabled: Boolean);
+procedure AlignControlsEx(AContainer: TWinControl; AComboBox: TWinControl; ALabel: TLabel);
 procedure SetComboWidthToLargestElement(AComboBox: TCustomComboBox; iExtraWidthToAdd: integer = 0);
 
 procedure SplitCmdLineToCmdParams(sCmdLine : String; var sCmd, sParams : String);
@@ -248,10 +253,13 @@ procedure DCPlaceCursorNearControlIfNecessary(AControl: TControl);
 implementation
 
 uses
-  uLng, LCLProc, LCLType, uMasks, FileUtil, StrUtils, uOSUtils, uGlobs, uGlobsPaths,
+  Forms, uLng, LCLProc, LCLType, uMasks, FileUtil, StrUtils, uOSUtils, uGlobs, uGlobsPaths,
   DCStrUtils, DCOSUtils, DCConvertEncoding, LazUTF8
 {$IF DEFINED(MSWINDOWS)}
   , Windows
+{$ENDIF}
+{$IF DEFINED(DARWIN)}
+  , MacOSALL, UDarwinUtil
 {$ENDIF}
   ;
 
@@ -417,33 +425,42 @@ begin
 end;
 
 function cnvFormatFileSize(const iSize: int64; FSF: TFileSizeFormat; const Number: integer): string;
-const
-  DIVISORS: array[LOW(TFileSizeFormat) .. HIGH(TFileSizeFormat)] of uint64 = (1, 1, 1024, (1024*1024), (1024*1024*1024), (1024*1024*1024*1024), 1, 1, 1024, (1024*1024), (1024*1024*1024), (1024*1024*1024*1024));
 var
   FloatSize: extended;
 begin
   FloatSize := iSize;
   if FSF = fsfPersonalizedFloat then
   begin
-    if iSize div (1024 * 1024 * 1024 * 1024) > 0 then FSF := fsfPersonalizedTera
-    else if iSize div (1024 * 1024 * 1024) > 0 then FSF := fsfPersonalizedGiga
-    else if iSize div (1024 * 1024) > 0 then FSF := fsfPersonalizedMega
-    else if iSize div 1024 > 0 then FSF := fsfPersonalizedKilo
-    else FSF := fsfPersonalizedByte;
+    if iSize >= gFileSizeBases[fsfPersonalizedTera] then
+      FSF := fsfPersonalizedTera
+    else if iSize >= gFileSizeBases[fsfPersonalizedGiga] then
+      FSF := fsfPersonalizedGiga
+    else if iSize >= gFileSizeBases[fsfPersonalizedMega] then
+      FSF := fsfPersonalizedMega
+    else if iSize >= gFileSizeBases[fsfPersonalizedKilo] then
+      FSF := fsfPersonalizedKilo
+    else
+      FSF := fsfPersonalizedByte;
   end
   else if FSF = fsfFloat then
   begin
-    if iSize div (1024 * 1024 * 1024 * 1024) > 0 then FSF := fsfTera
-    else if iSize div (1024 * 1024 * 1024) > 0 then FSF := fsfGiga
-    else if iSize div (1024 * 1024) > 0 then FSF := fsfMega
-    else if iSize div 1024 > 0 then FSF := fsfKilo
-    else FSF := fsfByte;
+    if iSize >= gFileSizeBases[fsfTera] then
+      FSF := fsfTera
+    else if iSize >= gFileSizeBases[fsfGiga] then
+      FSF := fsfGiga
+    else if iSize >= gFileSizeBases[fsfMega] then
+      FSF := fsfMega
+    else if iSize >= gFileSizeBases[fsfKilo] then
+      FSF := fsfKilo
+    else
+      FSF := fsfByte;
   end;
 
   case FSF of
-    fsfByte, fsfPersonalizedByte: Result := Format('%.0n%s', [FloatSize, gSizeDisplayUnits[FSF]]);
+    fsfByte, fsfPersonalizedByte:
+      Result := Format('%.0n%s', [FloatSize, gSizeDisplayUnits[FSF]]);
     else
-      Result := FloatToStrF(FloatSize / DIVISORS[FSF], ffNumber, 15, Number) + gSizeDisplayUnits[FSF];
+      Result := FloatToStrF(FloatSize / gFileSizeBases[FSF], ffNumber, 15, Number) + gSizeDisplayUnits[FSF];
   end;
 end;
 
@@ -454,7 +471,7 @@ begin
       begin
         Result := cnvFormatFileSize(iSize, gOperationSizeFormat, gOperationSizeDigits);
         case gOperationSizeFormat of
-          fsfFloat: if iSize div 1024 > 0 then Result := Result + rsLegacyOperationByteSuffixLetter else Result := Result + ' ' + rsLegacyOperationByteSuffixLetter;
+          fsfFloat: if iSize >= g1KBase then Result := Result + rsLegacyOperationByteSuffixLetter else Result := Result + ' ' + rsLegacyOperationByteSuffixLetter;
           fsfByte: Result := Result + ' ' + rsLegacyOperationByteSuffixLetter;
           fsfKilo, fsfMega, fsfGiga, fsfTera: Result := Result + rsLegacyOperationByteSuffixLetter;
         end;
@@ -654,7 +671,8 @@ begin
       aFile.Path := sNewRootPath + ExtractDirLevel(Files.Path, aFile.Path);
     end;
 
-    Files.Path := sNewRootPath;
+    if sNewRootPath <> EmptyStr then
+      Files.Path := sNewRootPath;
   end;
 end;
 
@@ -707,6 +725,11 @@ begin
 end;
 {$ELSE}
 begin
+  if (Length(Str) > 1) then
+  begin
+    if (Str[1] = '"') and (Str[Length(Str)] = '"') then
+      Exit(Str);
+  end;
   if Pos(#32, Str) <> 0 then
     Result := QuoteDouble(Str)
   else
@@ -911,6 +934,26 @@ begin
 end;
 {$ENDIF}
 
+{$IF DEFINED(DARWIN)}
+// treat 'cstCharValue' as 'cstLocale' on macOS
+function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+var
+  flags: CFStringCompareFlags;
+  cfs1: CFStringRef;
+  cfs2: CFStringRef;
+begin
+  flags:= kCFCompareLocalized or kCFCompareNonliteral;
+  if CaseSensitivity = cstNotSensitive then
+    flags:= flags or kCFCompareCaseInsensitive;
+  if Natural then
+    flags:= flags or kCFCompareNumerically;
+  cfs1:= StringToCFStringRef(s1);
+  cfs2:= StringToCFStringRef(s2);
+  Result:= CFStringCompare(cfs1, cfs2, flags);
+  CFRelease(cfs1);
+  CFRelease(cfs2);
+end;
+{$ELSE}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt; inline;
 {$IF DEFINED(MSWINDOWS)}
 var
@@ -961,6 +1004,12 @@ begin
       end;
     end;
 end;
+{$ENDIF}
+
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt;
+begin
+  Result:= CompareStrings(s1, s2, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+end;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr);
 var
@@ -980,6 +1029,10 @@ begin
     else if (I > 0) then
       begin
         comboBox.Items.Move(I, 0);
+{$IF DEFINED(LCLQT) OR DEFINED(LCLQT5) OR DEFINED(LCLQT6)}
+        // https://github.com/doublecmd/doublecmd/issues/2386
+        comboBox.ItemIndex := -1;
+{$ENDIF}
         // Reset selected item (and combobox text), because Move has destroyed it.
         comboBox.ItemIndex := 0;
       end;
@@ -1262,6 +1315,43 @@ begin
     Control.Color:= $FFFFFFFF8000000F;
 end;
 
+function findScaleFactorByFirstForm: Double;
+begin
+  Result:= 1;
+  if Screen.FormCount > 0 then
+    Result:= Screen.Forms[0].GetCanvasScaleFactor();
+end;
+
+function findScaleFactorByFirstFormEx: Double;
+begin
+  Result:= 1;
+  if Screen.FormCount > 0 then
+  begin
+{$IF DEFINED(LCLGTK2) OR DEFINED(LCLWIN32)}
+    if Screen.Forms[0].PixelsPerInch > 96 then
+      Result:= Screen.Forms[0].PixelsPerInch / 96;
+{$ELSE}
+    Result:= Screen.Forms[0].GetCanvasScaleFactor();
+{$ENDIF}
+  end;
+end;
+
+function findScaleFactorByControl( control: TControl ): Double;
+var
+  topParent: TControl;
+begin
+  if Assigned(control) then begin
+    topParent:= control.GetTopParent;
+    if Assigned(topParent) then
+      control:= topParent;
+    if (control is TWinControl) and TWinControl(control).HandleAllocated then begin
+      Result:= control.GetCanvasScaleFactor;
+      Exit;
+    end;
+  end;
+  Result:= findScaleFactorByFirstForm();
+end;
+
 procedure EnableControl(Control: TControl; Enabled: Boolean);
 begin
   Control.Enabled:= Enabled;
@@ -1277,6 +1367,17 @@ begin
       Control.Font.Color:= clGrayText;
     end;
   {$ENDIF}
+end;
+
+procedure AlignControlsEx(AContainer: TWinControl; AComboBox: TWinControl; ALabel: TLabel);
+var
+  Delta: Integer;
+begin
+  Delta:= AComboBox.Height - ALabel.Height;
+  if (Delta > 0) then begin
+    AContainer.ChildSizing.VerticalSpacing:= AContainer.ChildSizing.VerticalSpacing + Delta;
+    AContainer.ChildSizing.TopBottomSpacing:= AContainer.ChildSizing.TopBottomSpacing + Delta;
+  end;
 end;
 
 { SetComboWidthToLargestElement }

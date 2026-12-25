@@ -19,7 +19,7 @@ const
     'components\Image32\Image32.lpk',
     'components\KASToolBar\kascomp.lpk',
     'components\viewer\viewerpackage.lpk',
-    'components\gifanim\pkg_gifanim.lpk',
+    'components\gifview\gifview.lpk',
     'components\synunihighlighter\synuni.lpk',
     'components\virtualterminal\virtualterminal.lpk'
   );
@@ -41,7 +41,7 @@ const
   (
     'plugins/wcx/cpio/src/cpio.lpi',
     'plugins/wfx/samba/src/samba.lpi',
-    'plugins/wlx/WlxMplayer/src/wlxMplayer.lpi',
+    'plugins/wlx/wlxmplayer/src/wlxMplayer.lpi',
     'plugins/dsx/DSXLocate/src/DSXLocate.lpi'
   );
 
@@ -50,9 +50,10 @@ const
     'plugins/wcx/cpio/src/cpio.lpi'
   );
 
-  DarwinPlugins: array[1..2] of String =
+  DarwinPlugins: array[1..3] of String =
   (
     'plugins/wcx/cpio/src/cpio.lpi',
+    'plugins/wfx/MacCloud/src/MacCloud.lpi',
     'plugins/wlx/MacPreview/src/MacPreview.lpi'
   );
 

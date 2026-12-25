@@ -42,12 +42,16 @@ type
   private
     FList: PStringHashItemList;
     FCount: Integer;
+    FCapacity: Integer;
+    FUpdating: Boolean;
+    fNormalize: Boolean;
     fCaseSensitive: Boolean;
     function BinarySearch(HashValue: Cardinal): Integer;
     function CompareString(const Low, Key: String): Boolean;
     function CompareValue(const Value1, Value2: Cardinal): Integer;
     procedure FindHashBoundaries(HashValue: Cardinal; StartFrom: Integer; out First, Last: Integer);
     function GetData(const S: String): Pointer;
+    procedure SetNormalize(AValue: Boolean);
     procedure SetCaseSensitive(const Value: Boolean);
     procedure Delete(Index: Integer);
     procedure SetData(const S: String; const AValue: Pointer);
@@ -59,6 +63,10 @@ type
     destructor Destroy; override;
     function Add(const S: String): Integer;
     function Add(const S: String; ItemData: Pointer): Integer;
+    // Many Adds: between these they are appended and sorted once at the end
+    // (one by one each goes into place: slow for 100 000 items). No Find meanwhile.
+    procedure BeginUpdate;
+    procedure EndUpdate;
     procedure Clear;
     procedure Remove(Index: Integer);
     function Find(const S: String): Integer;
@@ -66,6 +74,7 @@ type
     function Remove(const S: String): Integer;
     function Remove(const S: String; Data: Pointer): Integer;
     procedure FindBoundaries(StartFrom: Integer; out First, Last: Integer);
+    property Normalize: Boolean read fNormalize write SetNormalize;
     property CaseSensitive: Boolean read fCaseSensitive write SetCaseSensitive;
     property Count: Integer read FCount;
     property Data[const S: String]: Pointer read GetData write SetData; default;
@@ -75,7 +84,7 @@ type
 implementation
 
 uses
-  LazUTF8;
+  LazUTF8, DCOSUtils;
 
 { TStringHashListUtf8 }
 
@@ -97,11 +106,21 @@ begin
   else begin
     Text:= UTF8LowerCase(S);
   end;
+  if fNormalize then
+  begin
+    Text:= NormalizeFileName(Text);
+  end;
   New(Item);
   Val:= HashOf(Text);
   Item^.HashValue := Val;
   Item^.Key := S;
   Item^.Data := ItemData;
+  if FUpdating then
+  begin
+    Result:= FCount;
+    Insert(FCount, Item);
+    Exit;
+  end;
   if FCount > 0 then
   begin
     First:=0;
@@ -161,6 +180,7 @@ begin
     FList:=nil;
   end;
   fCount:= 0;
+  FCapacity:= 0;
 end;
 
 procedure TStringHashListUtf8.Remove(Index: Integer);
@@ -180,13 +200,20 @@ var
 begin
   P:= Pointer(Low);
   Len:= Length(Low);
-  if fCaseSensitive then
+  if not fNormalize then
   begin
-    Result:= (Len = Length(Key));
-    if Result then Result:= (CompareByte(P^, Pointer(Key)^, Len) = 0);
+    LKey:= Key;
   end
   else begin
-    LKey:= UTF8LowerCase(Key);
+    LKey:= NormalizeFileName(Key);
+  end;
+  if fCaseSensitive then
+  begin
+    Result:= (Len = Length(LKey));
+    if Result then Result:= (CompareByte(P^, Pointer(LKey)^, Len) = 0);
+  end
+  else begin
+    LKey:= UTF8LowerCase(LKey);
     Result:= (Len = Length(LKey));
     if Result then Result:= (CompareByte(P^, Pointer(LKey)^, Len) = 0);
   end;
@@ -232,6 +259,18 @@ begin
     Add(S,AValue);
 end;
 
+procedure TStringHashListUtf8.SetNormalize(AValue: Boolean);
+begin
+  if fNormalize <> AValue then
+  begin
+    if Count > 0 then
+    begin
+      raise EListError.Create(lrsListMustBeEmpty);
+    end;
+    fNormalize := AValue;
+  end;
+end;
+
 destructor TStringHashListUtf8.Destroy;
 begin
   Clear;
@@ -248,6 +287,10 @@ begin
     Text := S
   else begin
     Text:= UTF8LowerCase(S);
+  end;
+  if fNormalize then
+  begin
+    Text:= NormalizeFileName(Text);
   end;
   Value:= HashOf(Text);
   Result:= BinarySearch(Value);
@@ -274,6 +317,10 @@ begin
     Text := S
   else begin
     Text:= UTF8LowerCase(S);
+  end;
+  if fNormalize then
+  begin
+    Text:= NormalizeFileName(Text);
   end;
   Value:= HashOf(Text);
   Result:= BinarySearch(Value);
@@ -321,9 +368,52 @@ begin
   {$POP}
 end;
 
+procedure TStringHashListUtf8.BeginUpdate;
+begin
+  FUpdating:= True;
+end;
+
+procedure TStringHashListUtf8.EndUpdate;
+
+  procedure QuickSort(L, R: Integer);
+  var
+    I, J: Integer;
+    P: Cardinal;
+    T: PStringHashItem;
+  begin
+    repeat
+      I:= L;
+      J:= R;
+      P:= FList[(L + R) shr 1]^.HashValue;
+      repeat
+        while FList[I]^.HashValue < P do Inc(I);
+        while FList[J]^.HashValue > P do Dec(J);
+        if I <= J then
+        begin
+          T:= FList[I]; FList[I]:= FList[J]; FList[J]:= T;
+          Inc(I);
+          Dec(J);
+        end;
+      until I > J;
+      if L < J then QuickSort(L, J);
+      L:= I;
+    until I >= R;
+  end;
+
+begin
+  FUpdating:= False;
+  if FCount > 1 then
+    QuickSort(0, FCount - 1);
+end;
+
 procedure TStringHashListUtf8.Insert(Index: Integer; Item: PStringHashItem);
 begin
-  ReallocMem(FList, (fCount +1) * SizeOf(PStringHashItem));
+  // Room for more than one: a list made by Adds grows by halves, not by one
+  if FCount >= FCapacity then
+  begin
+    FCapacity:= FCount + FCount div 2 + 16;
+    ReallocMem(FList, FCapacity * SizeOf(PStringHashItem));
+  end;
   if Index > fCount then Index:= fCount;
   if Index < 0 then Index:= 0;
   if Index < FCount then
@@ -335,7 +425,8 @@ end;
 
 constructor TStringHashListUtf8.Create(CaseSensitivity: boolean);
 begin
-  fCaseSensitive:=CaseSensitivity;
+  fNormalize:= FileNameNormalized;
+  fCaseSensitive:= CaseSensitivity;
   inherited Create;
 end;
 

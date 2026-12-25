@@ -45,6 +45,7 @@ type
     FAutoSave               : Boolean;
     FCompressionMethodToUse : TAbZipSupportedMethod;
     FDeflationOption        : TAbZipDeflationOption;
+    FFollowLinks : Boolean;
     FDOSMode : Boolean;
     FOnConfirmSave          : TAbArchiveConfirmEvent;
     FOnSave                 : TAbArchiveEvent;
@@ -93,6 +94,10 @@ type
       read  FDeflationOption
       write SetDeflationOption
       default AbDefDeflationOption;
+    property FollowLinks : Boolean
+      read  FFollowLinks
+      write FFollowLinks
+      default False;
     property DOSMode : Boolean
       read  FDOSMode
       write SetDOSMode;
@@ -174,7 +179,7 @@ implementation
 
 uses
   SysUtils, AbUtils, AbTarTyp, AbGzTyp, AbBzip2Typ, AbExcept, AbZipPrc,
-  AbXzTyp, AbLzmaTyp, AbZstdTyp, DCOSUtils;
+  AbXzTyp, AbLzmaTyp, AbZstdTyp, AbBrotliTyp, DCOSUtils;
 
 { -------------------------------------------------------------------------- }
 constructor TAbCustomZipper.Create( AOwner : TComponent );
@@ -314,6 +319,7 @@ begin
     ZipArchive.AutoSave                              := FAutoSave;
     TAbZipArchive(ZipArchive).CompressionMethodToUse := FCompressionMethodToUse;
     TAbZipArchive(ZipArchive).DeflationOption        := FDeflationOption;
+    TAbZipArchive(ZipArchive).FollowLinks            := FFollowLinks;
     FArchive.DOSMode                                 := FDOSMode;
     ZipArchive.StoreOptions                          := FStoreOptions;
     {events}
@@ -474,6 +480,13 @@ begin
         FArchive := TAbZstdArchive.Create(FileName, AMode);
         TAbZstdArchive(FArchive).TarAutoHandle := FTarAutoHandle;
         TAbZstdArchive(FArchive).IsZstdTar := (ArcType = atZstdTar);
+        inherited InitArchive;
+      end;
+
+      atBrotli, atBrotliTar : begin
+        FArchive := TAbBrotliArchive.Create(FileName, AMode);
+        TAbBrotliArchive(FArchive).TarAutoHandle := FTarAutoHandle;
+        TAbBrotliArchive(FArchive).IsBrotliTar := (ArcType = atBrotliTar);
         inherited InitArchive;
       end;
 

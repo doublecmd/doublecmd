@@ -147,11 +147,12 @@ uses
   {$IFDEF UnzipZstdSupport}
   AbZstd,
   {$ENDIF}
+  {$IFDEF UnzipBrotliSupport}
+  AbBrotli,
+  {$ENDIF}
   AbBitBkt,
   AbConst,
-  AbDfBase,
   AbDfCryS,
-  AbDfDec,
   AbExcept,
   AbSpanSt,
   AbSWStm,
@@ -159,7 +160,9 @@ uses
   AbUtils,
   AbZlibPrc,
   AbWinZipAes,
+  Inflate64Stream,
   DCOSUtils,
+  DCStrUtils,
   DCClassesUtf8,
   DCConvertEncoding;
 
@@ -889,29 +892,28 @@ begin
     raise EAbZipInvalidPassword.Create;
   end;
 end;
-
-
 { -------------------------------------------------------------------------- }
 procedure DoInflate(Archive : TAbZipArchive; Item : TAbZipItem; InStream, OutStream : TStream);
 var
-  Hlpr  : TAbDeflateHelper;
+  InflateStream: TInflateStream;
 begin
-  Hlpr := TAbDeflateHelper.Create;
+  InflateStream := TInflateStream.Create(InStream, False);
   try
-    if Item.CompressionMethod = cmEnhancedDeflated then
-    begin
-      Hlpr.Options := Hlpr.Options or dfc_UseDeflate64;
-      Hlpr.StreamSize := Item.CompressedSize;
-
-      AbDfDec.Inflate(InStream, OutStream, Hlpr)
-    end
-    else begin
-      Hlpr.NormalSize := Item.UncompressedSize;
-
-      AbZlibPrc.Inflate(InStream, OutStream, Hlpr);
-    end;
+    OutStream.CopyFrom(InflateStream, Item.UncompressedSize);
   finally
-    Hlpr.Free;
+    InflateStream.Free;
+  end;
+end;
+{ -------------------------------------------------------------------------- }
+procedure DoInflate64(Archive : TAbZipArchive; Item : TAbZipItem; InStream, OutStream : TStream);
+var
+  Inflate64Stream: TInflate64Stream;
+begin
+  Inflate64Stream := TInflate64Stream.Create(InStream);
+  try
+    OutStream.CopyFrom(Inflate64Stream, Item.UncompressedSize);
+  finally
+    Inflate64Stream.Free;
   end;
 end;
 { -------------------------------------------------------------------------- }
@@ -992,6 +994,20 @@ begin
     OutStream.CopyFrom(ZstdStream, Item.UncompressedSize);
   finally
     ZstdStream.Free;
+  end;
+end;
+{$ENDIF}
+{ -------------------------------------------------------------------------- }
+{$IFDEF UnzipBrotliSupport}
+procedure DoExtractBrotli(Archive : TAbZipArchive; Item : TAbZipItem; InStream, OutStream : TStream);
+var
+  BrotliStream: TStream;
+begin
+  BrotliStream := TBrotliDecompressionStream.Create(InStream);
+  try
+    OutStream.CopyFrom(BrotliStream, Item.UncompressedSize);
+  finally
+    BrotliStream.Free;
   end;
 end;
 {$ENDIF}
@@ -1108,9 +1124,13 @@ begin
         { unstore aItem }
         OutStream.CopyFrom(aInStream, aItem.UncompressedSize);
       end;
-      cmDeflated, cmEnhancedDeflated: begin
+      cmDeflated: begin
         { inflate aItem }
         DoInflate(aZipArchive, aItem, aInStream, OutStream);
+      end;
+      cmEnhancedDeflated: begin
+        { inflate aItem }
+        DoInflate64(aZipArchive, aItem, aInStream, OutStream);
       end;
       {$IFDEF UnzipBzip2Support}
       cmBzip2: begin
@@ -1140,6 +1160,11 @@ begin
       {$IFDEF UnzipZstdSupport}
       cmZstd: begin
         DoExtractZstd(aZipArchive, aItem, aInStream, OutStream);
+      end;
+      {$ENDIF}
+      {$IFDEF UnzipBrotliSupport}
+      cmBrotli: begin
+        DoExtractBrotli(aZipArchive, aItem, aInStream, OutStream);
       end;
       {$ENDIF}
       cmShrunk..cmImploded: begin
@@ -1191,6 +1216,8 @@ procedure AbUnzip(Sender : TObject; Item : TAbZipItem; const UseName : string);
   {create the output filestream and pass it to DoExtract}
 var
   LinkTarget : String;
+  PathType : TPathType;
+  AbsolutePath : String;
   ZipArchive : TAbZipArchive;
   InStream, OutStream : TStream;
 begin
@@ -1208,12 +1235,32 @@ begin
           try    {OutStream}
             DoExtract(ZipArchive, Item, InStream, OutStream);
             SetString(LinkTarget, TMemoryStream(OutStream).Memory, OutStream.Size);
-            LinkTarget := CeRawToUtf8(LinkTarget);
+            LinkTarget := NormalizePathDelimiters(CeRawToUtf8(LinkTarget));
           finally {OutStream}
             OutStream.Free;
           end;   {OutStream}
-          if not CreateSymLink(LinkTarget, UseName) then
-            RaiseLastOSError;
+
+          PathType := GetPathType(LinkTarget);
+          if PathType in [ptRelative, ptAbsolute] then
+          begin
+            if PathType = ptAbsolute then
+              AbsolutePath := LinkTarget
+            else begin
+              AbsolutePath := GetAbsoluteFileName(ExtractFilePath(UseName), LinkTarget);
+            end;
+            if not IsInPath(ZipArchive.BaseDirectory, AbsolutePath, True, True) then
+              ZipArchive.SuspiciousLinks.Add(NormalizePathDelimiters(Item.FileName));
+          end;
+
+          if (Item.HostOS = hosUnix) then
+          begin
+            if not AbCreateSymLinkUnix(LinkTarget, UseName) then
+              RaiseLastOSError;
+          end
+          else begin
+            if not CreateSymLink(LinkTarget, UseName, UInt32(Item.NativeFileAttributes)) then
+              RaiseLastOSError;
+          end;
         except
           if ExceptObject is EAbUserAbort then
             ZipArchive.FStatus := asInvalid;
@@ -1221,6 +1268,7 @@ begin
         end;
       end
       else begin
+        ZipArchive.VerifyItem(Item);
         OutStream := TFileStreamEx.Create(UseName, fmCreate or fmShareDenyWrite);
         try
           try    {OutStream}
@@ -1241,7 +1289,7 @@ begin
   end;
   if not FPS_ISLNK(Item.NativeFileAttributes) then
   begin
-    AbSetFileTime(UseName, Item.LastModTimeAsDateTime);
+    AbSetFileTime(UseName, Item.LastWriteTime);
     AbSetFileAttr(UseName, Item.NativeFileAttributes);
   end;
 end;

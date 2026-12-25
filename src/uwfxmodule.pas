@@ -30,7 +30,7 @@ unit uWFXmodule;
 interface
 
 uses
-  SysUtils, Classes, WfxPlugin, uWFXprototypes,
+  SysUtils, Classes, Graphics, WfxPlugin, uWFXprototypes,
   dynlibs, DCClassesUtf8, Extension, DCBasicTypes, DCXmlConfig,
   uWdxPrototypes, uWdxModule, uFileSource;
 
@@ -62,7 +62,10 @@ type
 
   TWFXModule = class(TPluginWDX)
   private
+    procedure doWfxExecuteFile(const objParam: TObject);
+  private
     FBackgroundFlags: Integer;
+    FIconMutex: TRTLCriticalSection;
   public
   { Mandatory }
     FsInit : TFsInit;
@@ -119,7 +122,13 @@ type
     ExtensionInitialize: TExtensionInitializeProc;
     ExtensionFinalize:   TExtensionFinalizeProc;
   public
-    function WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
+    function WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle; overload;
+    {en
+       @param(ErrorCode ERROR_NO_MORE_FILES if the plugin reported that the directory is empty.
+                        Any other value together with wfxInvalidHandle means that the directory
+                        could not be listed or that the plugin does not report empty directories)
+    }
+    function WfxFindFirst(Path: String; var FindData: TWfxFindData; out ErrorCode: Integer): THandle; overload;
     function WfxFindNext(Hdl: THandle; var FindData: TWfxFindData): Boolean;
     procedure WfxStatusInfo(RemoteDir: String; InfoStartEnd, InfoOperation: Integer);
     function WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
@@ -137,7 +146,9 @@ type
     function WfxGetLocalName(var sFileName: String): Boolean;
     function WfxDisconnect(const DisconnectRoot: String): Boolean;
     function WfxContentGetDefaultView(out DefaultView: TFileSourceFields): Boolean;
+    function WfxExtractCustomIcon(var RemoteName: String; AIconSize: Integer; out TheIcon: TWfxIcon): Integer;
   private
+    procedure doLoadModule(const objParam: TObject);
     function LoadModule(const sName: String):Boolean; overload; {Load plugin}
     procedure UnloadModule; override;
   public
@@ -191,7 +202,7 @@ uses
   LazUTF8, FileUtil,
 
   //DC
-  uDCUtils, uLng, uGlobsPaths, uOSUtils, uWfxPluginUtil, fDialogBox, DCOSUtils,
+  uThreadCoordinator, uDCUtils, uLng, uGlobsPaths, uOSUtils, uWfxPluginUtil, DCOSUtils,
   DCStrUtils, DCConvertEncoding, uComponentsSignature, uOSForms, uExtension;
 
 const
@@ -343,23 +354,81 @@ end;
 
 { TWFXModule }
 
-function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
+type
+  TExecuteFileParam = class
+    MainWin: HWND;
+    RemoteName: String;
+    Verb: String;
+    ret: Integer;
+  end;
+
+function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+  function exec(const uiHandle: HWND): Integer;
+  var
+    param: TExecuteFileParam;
+  begin
+    param:= TExecuteFileParam.Create;
+    param.MainWin:= uiHandle;
+    param.RemoteName:= RemoteName;
+    param.Verb:= Verb;
+    if uiHandle <> 0 then
+      TMTCoordinator.ui(@self.doWfxExecuteFile, param)
+    else
+      self.doWfxExecuteFile(param);
+    Result:= param.ret;
+    RemoteName:= param.RemoteName;
+    param.Free;
+  end;
 begin
+  if (FBackgroundFlags and BG_EXECUTE) <> 0 then begin // supports executing file in background
+    if MainThreadID <> GetCurrentThreadId then begin   // in background thread now
+      Result:= exec(0);                                // try executing in current thread first
+      if Result <> FS_EXEC_UI then
+        Exit;
+    end;
+  end;
+  Result:= exec(MainWin);
+end;
+
+function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData): THandle;
+var
+  ErrorCode: Integer;
+begin
+  Result:= WfxFindFirst(Path, FindData, ErrorCode);
+end;
+
+function TWFXModule.WfxFindFirst(Path: String; var FindData: TWfxFindData; out ErrorCode: Integer): THandle;
+var
+  APath: String;
+  APathW: UnicodeString;
+begin
+  ErrorCode:= 0;
+  // Plugins must get the same path from the file panel and from the file operations
+  Path:= ExcludeBackPathDelimiter(Path);
   try
+    // Nothing else may be called between the plugin function
+    // and the error code functions, it can change the error code
     if Assigned(FsFindFirstW) then
       begin
-        Result:= FsFindFirstW(PWideChar(CeUtf8ToUtf16(Path)), FindData.FindDataW);
+        APathW:= CeUtf8ToUtf16(Path);
+        SetLastLibraryError(0);
+        Result:= FsFindFirstW(PWideChar(APathW), FindData.FindDataW);
+        ErrorCode:= GetLastLibraryError;
         if Result <> wfxInvalidHandle then ConvertFindData(FindData, False);
       end
     else if Assigned(FsFindFirst) then
       begin
-        Result:= FsFindFirst(PAnsiChar(CeUtf8ToSys(Path)), FindData.FindDataA);
+        APath:= CeUtf8ToSys(Path);
+        SetLastLibraryError(0);
+        Result:= FsFindFirst(PAnsiChar(APath), FindData.FindDataA);
+        ErrorCode:= GetLastLibraryError;
         if Result <> wfxInvalidHandle then ConvertFindData(FindData, True);
       end;
   except
     on E: Exception do
     begin
       Result:= wfxInvalidHandle;
+      ErrorCode:= 0;
     end;
   end;
 end;
@@ -388,29 +457,30 @@ begin
     FsStatusInfo(PAnsiChar(CeUtf8ToSys(RemoteDir)), InfoStartEnd, InfoOperation);
 end;
 
-function TWFXModule.WfxExecuteFile(MainWin: HWND; var RemoteName: String; Verb: String): Integer;
+procedure TWFXModule.doWfxExecuteFile(const objParam: TObject);
 var
+  param: TExecuteFileParam absolute objParam;
   pacRemoteName: PAnsiChar;
   pwcRemoteName: PWideChar;
 begin
-  Result:= WFX_NOTSUPPORTED;
-  MainWin:= GetWindowHandle(MainWin);
+  param.ret:= WFX_NOTSUPPORTED;
+  param.MainWin:= GetWindowHandle(param.MainWin);
   if Assigned(FsExecuteFileW) then
     begin
       pwcRemoteName:= GetMem(MAX_PATH * SizeOf(WideChar));
-      StrPCopyW(pwcRemoteName, CeUtf8ToUtf16(RemoteName));
-      Result:= FsExecuteFileW(MainWin, pwcRemoteName, PWideChar(CeUtf8ToUtf16(Verb)));
-      if Result = FS_EXEC_SYMLINK then
-          RemoteName:= UTF16ToUTF8(UnicodeString(pwcRemoteName));
+      StrPCopyW(pwcRemoteName, CeUtf8ToUtf16(param.RemoteName));
+      param.ret:= FsExecuteFileW(param.MainWin, pwcRemoteName, PWideChar(CeUtf8ToUtf16(param.Verb)));
+      if param.ret = FS_EXEC_SYMLINK then
+        param.RemoteName:= UTF16ToUTF8(UnicodeString(pwcRemoteName));
       FreeMem(pwcRemoteName);
     end
   else if Assigned(FsExecuteFile) then
     begin
       pacRemoteName:= GetMem(MAX_PATH);
-      StrPCopy(pacRemoteName, CeUtf8ToSys(RemoteName));
-      Result:= FsExecuteFile(MainWin, pacRemoteName, PAnsiChar(CeUtf8ToSys(Verb)));
-      if Result = FS_EXEC_SYMLINK then
-          RemoteName:= CeSysToUtf8(StrPas(pacRemoteName));
+      StrPCopy(pacRemoteName, CeUtf8ToSys(param.RemoteName));
+      param.ret:= FsExecuteFile(param.MainWin, pacRemoteName, PAnsiChar(CeUtf8ToSys(param.Verb)));
+      if param.ret = FS_EXEC_SYMLINK then
+        param.RemoteName:= CeSysToUtf8(StrPas(pacRemoteName));
       FreeMem(pacRemoteName);
     end;
 end;
@@ -614,10 +684,48 @@ begin
   end;
 end;
 
+function TWFXModule.WfxExtractCustomIcon(var RemoteName: String; AIconSize: Integer; out TheIcon: TWfxIcon): Integer;
+var
+  Flags: Integer = FS_ICONFLAG_BACKGROUND;
+  asFileName: array[0..MAX_PATH] of AnsiChar;
+  wsFileName: array[0..MAX_PATH] of WideChar;
+begin
+  TheIcon:= Default(TWfxIcon);
+
+  if (AIconSize = 16) then begin
+    Flags:= Flags or FS_ICONFLAG_SMALL;
+  end;
+  TheIcon.Size:= AIconSize;
+
+  EnterCriticalSection(FIconMutex);
+  try
+    if Assigned(FsExtractCustomIconW) then
+    begin
+      StrPLCopy(wsFileName, CeUtf8ToUtf16(RemoteName), MAX_PATH);
+      Result:= FsExtractCustomIconW(wsFileName, Flags, @TheIcon);
+      if Result in [FS_ICON_EXTRACTED, FS_ICON_EXTRACTED_DESTROY] then
+        RemoteName:= CeUtf16ToUtf8(UnicodeString(wsFileName));
+    end
+    else if Assigned(FsExtractCustomIcon) then
+    begin
+      StrPLCopy(asFileName, CeUtf8ToSys(RemoteName), MAX_PATH);
+      Result:= FsExtractCustomIcon(asFileName, Flags, @TheIcon);
+      if Result in [FS_ICON_EXTRACTED, FS_ICON_EXTRACTED_DESTROY] then
+        RemoteName:= CeSysToUtf8(StrPas(asFileName));
+    end
+    else begin
+      Result:= FS_ICON_USEDEFAULT;
+    end;
+  finally
+    LeaveCriticalSection(FIconMutex);
+  end;
+end;
+
 constructor TWFXModule.Create;
 begin
   inherited;
   FName:= 'FS';
+  InitCriticalSection(FIconMutex);
 end;
 
 destructor TWFXModule.Destroy;
@@ -630,19 +738,48 @@ begin
       ExtensionFinalize(nil);
   end;
   inherited Destroy;
+  DoneCriticalSection(FIconMutex);
 end;
 
+type
+  TLoadModuleParam = class
+    sName: String;
+    ret: Boolean;
+  end;
+
+// it’s quite strange — `LoadModule()` must be called from the Main Thread,
+// otherwise subsequent calls to `FsExtractCustomIconW` will cause a crash.
+// however, `dlopen`/`GetProcAddress()` that `LoadModule()` is based on
+// does not need to be called in the Main Thread.
+// moreover, when not loading on the Main Thread, it appears to be the only one
+// in WFX that fails to work correctly.
+// the cause has not been identified yet, we have to run on the Main Thread.
 function TWFXModule.LoadModule(const sName: String): Boolean;
 var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  param.sName:= sName;
+  TMTCoordinator.ui(@self.doLoadModule, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWFXModule.doLoadModule(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
   AHandle: TLibHandle;
 begin
   EnterCriticalSection(FMutex);
   try
-    if FModuleHandle <> NilHandle then Exit(True);
-    FModulePath:= mbExpandFileName(sName);
+    param.ret := True;
+    if FModuleHandle <> NilHandle then
+      Exit;
+    FModulePath:= mbExpandFileName(param.sName);
     AHandle := mbLoadLibrary(FModulePath);
-    Result := AHandle <> NilHandle;
-    if not Result then Exit;
+    param.ret := AHandle <> NilHandle;
+    if not param.ret then
+      Exit;
 
   { Mandatory }
     FsInit := TFsInit(GetProcAddress(AHandle,'FsInit'));
@@ -654,23 +791,24 @@ begin
     FsFindFirstW := TFsFindFirstW(GetProcAddress(AHandle,'FsFindFirstW'));
     FsFindNextW := TFsFindNextW(GetProcAddress(AHandle,'FsFindNextW'));
 
-    Result:= (FsInit <> nil) and (FsFindFirst <> nil) and (FsFindNext <> nil);
-    if (Result = False) then
+    param.ret:= (FsInit <> nil) and (FsFindFirst <> nil) and (FsFindNext <> nil);
+    if (param.ret = False) then
     begin
       FsInit:= nil;
       FsFindFirst:= nil;
       FsFindNext:= nil;
-      Result:= (FsInitW <> nil) and (FsFindFirstW <> nil) and (FsFindNextW <> nil);
+      param.ret:= (FsInitW <> nil) and (FsFindFirstW <> nil) and (FsFindNextW <> nil);
     end;
 
-    if (Result = False) or (FsFindClose = nil) then
+    if (param.ret = False) or (FsFindClose = nil) then
     begin
       FsInitW:= nil;
       FsFindFirstW:= nil;
       FsFindNextW:= nil;
       FsFindClose:= nil;
       FreeLibrary(AHandle);
-      Exit(False);
+      param.ret := False;
+      Exit;
     end;
 
   { Optional }

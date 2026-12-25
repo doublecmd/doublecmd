@@ -111,7 +111,7 @@ type
     function ClientToServer(const Value: AnsiString): AnsiString; overload;
     function ClientToServer(const Value: UnicodeString): AnsiString; overload;
   public
-    function FsFindFirstW(const Path: String; var FindData: TWin32FindDataW): Pointer; virtual;
+    function FsFindFirstW(const Path: String; var FindData: TWin32FindDataW; out IsEmpty: Boolean): Pointer; virtual;
     function FsFindNextW(Handle: Pointer; var FindData: TWin32FindDataW): BOOL; virtual;
     function FsFindClose(Handle: Pointer): Integer; virtual;
     function FsSetTime(const FileName: String; LastAccessTime, LastWriteTime: PWfxFileTime): BOOL; virtual;
@@ -477,6 +477,8 @@ begin
   if Result then
   begin
     pdir := False;
+    pcdir := False;
+    option := EmptyStr;
     FDataStream.Position := 0;
     FFTPList.Lines.LoadFromStream(FDataStream);
     for x:= 0 to FFTPList.Lines.Count - 1 do
@@ -606,9 +608,10 @@ begin
   Result:= UTF8ToUTF16(ConvertToUtf8(Value));
 end;
 
-function TFTPSendEx.FsFindFirstW(const Path: String; var FindData: TWin32FindDataW): Pointer;
+function TFTPSendEx.FsFindFirstW(const Path: String; var FindData: TWin32FindDataW; out IsEmpty: Boolean): Pointer;
 begin
   Result:= nil;
+  IsEmpty:= False;
   // Get directory listing
   if List(Path, False) then
   begin
@@ -618,6 +621,10 @@ begin
       Result:= TFTPListEx.Create;
       TFTPListEx(Result).Assign(FtpList);
       FsFindNextW(Result, FindData);
+    end
+    else begin
+      // There may be files in the lines that were not recognized
+      IsEmpty:= (FtpList.UnparsedLines.Count = 0);
     end;
   end;
 end;
@@ -686,6 +693,7 @@ end;
 function TFTPSendEx.Login: Boolean;
 var
   Index: Integer;
+  Client: Boolean = False;
 begin
   Result:= inherited Login;
   if Result then
@@ -700,10 +708,16 @@ begin
     begin
       for Index:= 0 to FFullResult.Count - 1 do
       begin
+        if not Client   then Client  := Pos('CLNT', FFullResult[Index]) > 0;
         if not FMachine then FMachine:= Pos('MLST', FFullResult[Index]) > 0;
         if not FMachine then FMachine:= Pos('MLSD', FFullResult[Index]) > 0;
         if not FUnicode then FUnicode:= Pos('UTF8', FFullResult[Index]) > 0;
         if not FSetTime then FSetTime:= Pos('MFMT', FFullResult[Index]) > 0;
+      end;
+      // Some servers refuse to enable UTF-8 if client does not send CLNT command
+      if Client then
+      begin
+        FTPCommand('CLNT Double Commander (UTF-8)');
       end;
       if FUnicode and FAuto then
       begin
@@ -841,6 +855,7 @@ begin
       Message:= UnicodeString(FSock.RecvPacket(1000));
       LogProc(PluginNumber, msgtype_importanterror, PWideChar(Message));
     end;
+    FTPCommand('TYPE I');
   end;
 end;
 

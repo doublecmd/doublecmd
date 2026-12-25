@@ -2,6 +2,9 @@
 
 set -e
 
+# Check zip tool
+ZIP=$(which zip || true)
+
 # Set processor architecture
 if [ -z $CPU_TARGET ]; then
    export CPU_TARGET=$(fpc -iTP)
@@ -52,6 +55,7 @@ mkdir -p $DC_INSTALL_DIR/plugins/wcx/deb
 mkdir -p $DC_INSTALL_DIR/plugins/wcx/rpm
 mkdir -p $DC_INSTALL_DIR/plugins/wcx/unrar
 mkdir -p $DC_INSTALL_DIR/plugins/wcx/zip
+mkdir -p $DC_INSTALL_DIR/plugins/wcx/sevenzip
 # WDX plugins directories
 mkdir -p $DC_INSTALL_DIR/plugins/wdx
 mkdir -p $DC_INSTALL_DIR/plugins/wdx/scripts
@@ -88,9 +92,13 @@ cp -r plugins/wcx/unrar/language                    $DC_INSTALL_DIR/plugins/wcx/
 install -m 644 plugins/wcx/unrar/unrar.wcx          $DC_INSTALL_DIR/plugins/wcx/unrar/
 cp -r plugins/wcx/zip/language                      $DC_INSTALL_DIR/plugins/wcx/zip
 install -m 644 plugins/wcx/zip/zip.wcx              $DC_INSTALL_DIR/plugins/wcx/zip/
+cp -r plugins/wcx/sevenzip/language                 $DC_INSTALL_DIR/plugins/wcx/sevenzip
+install -m 644 plugins/wcx/sevenzip/sevenzip.wcx    $DC_INSTALL_DIR/plugins/wcx/sevenzip/
 # WDX
 install -m 644 plugins/wdx/rpm_wdx/rpm_wdx.wdx      $DC_INSTALL_DIR/plugins/wdx/rpm_wdx/
+install -m 644 plugins/wdx/rpm_wdx/rpm_wdx.lng      $DC_INSTALL_DIR/plugins/wdx/rpm_wdx/
 install -m 644 plugins/wdx/deb_wdx/deb_wdx.wdx      $DC_INSTALL_DIR/plugins/wdx/deb_wdx/
+install -m 644 plugins/wdx/deb_wdx/deb_wdx.lng      $DC_INSTALL_DIR/plugins/wdx/deb_wdx/
 install -m 644 plugins/wdx/scripts/*                $DC_INSTALL_DIR/plugins/wdx/scripts/
 install -m 644 plugins/wdx/audioinfo/audioinfo.wdx  $DC_INSTALL_DIR/plugins/wdx/audioinfo/
 install -m 644 plugins/wdx/audioinfo/audioinfo.lng  $DC_INSTALL_DIR/plugins/wdx/audioinfo/
@@ -100,37 +108,48 @@ install -m 644 plugins/wfx/ftp/ftp.wfx              $DC_INSTALL_DIR/plugins/wfx/
 install -m 644 plugins/wfx/ftp/src/ftp.ico          $DC_INSTALL_DIR/plugins/wfx/ftp/
 install -m 644 plugins/wfx/samba/samba.wfx          $DC_INSTALL_DIR/plugins/wfx/samba/
 # WLX
-install -m 644 plugins/wlx/WlxMplayer/wlxmplayer.wlx  $DC_INSTALL_DIR/plugins/wlx/wlxmplayer/
+install -m 644 plugins/wlx/wlxmplayer/wlxmplayer.wlx  $DC_INSTALL_DIR/plugins/wlx/wlxmplayer/
 # DSX
 install -m 644 plugins/dsx/DSXLocate/dsxlocate.dsx    $DC_INSTALL_DIR/plugins/dsx/dsxlocate/
 
 if [ -z $CK_PORTABLE ]
   then
+    # Share directory
+    USR_SHARE=$DC_INSTALL_PREFIX/usr/share
+    DC_USR_SHARE=$DC_INSTALL_PREFIX/usr/share/doublecmd
     # Copy libraries
     install -d                $DC_INSTALL_PREFIX/usr/lib$LIB_SUFFIX
     if [ "$(echo *.so*)" != "*.so*" ]; then
       install -m 644 *.so*    $DC_INSTALL_PREFIX/usr/lib$LIB_SUFFIX
     fi
     # Create directory for platform independed files
-    install -d                $DC_INSTALL_PREFIX/usr/share/doublecmd
+    install -d                $DC_USR_SHARE
     # Copy man files
-    install -d -m 755                      $DC_INSTALL_PREFIX/usr/share/man/man1
-    install -c -m 644 install/linux/*.1    $DC_INSTALL_PREFIX/usr/share/man/man1
+    install -d -m 755                      $USR_SHARE/man/man1
+    install -c -m 644 install/linux/*.1    $USR_SHARE/man/man1
     # Copy documentation
-    install -d                $DC_INSTALL_PREFIX/usr/share/doublecmd/doc
-    install -m 644 doc/*.txt  $DC_INSTALL_PREFIX/usr/share/doublecmd/doc
+    install -d                $DC_USR_SHARE/doc
+    install -m 644 doc/*.txt  $DC_USR_SHARE/doc
     ln -sf ../../share/doublecmd/doc $DC_INSTALL_DIR/doc
     # Copy scripts
     install -d         $DC_INSTALL_DIR/scripts
     cp -a scripts/*.py $DC_INSTALL_DIR/scripts/
     # Copy languages
-    cp -r language $DC_INSTALL_PREFIX/usr/share/doublecmd
+    cp -r language $DC_USR_SHARE
     ln -sf ../../share/doublecmd/language $DC_INSTALL_DIR/language
     # Copy pixmaps
-    cp -r pixmaps $DC_INSTALL_PREFIX/usr/share/doublecmd
+    install -d $DC_USR_SHARE/pixmaps/dctheme
+    cp -r pixmaps/mainicon $DC_USR_SHARE/pixmaps
+    if [ -n "$ZIP" ]; then
+      install -m 644 pixmaps/dctheme/index.theme $DC_USR_SHARE/pixmaps/dctheme/
+      (cd pixmaps/dctheme && zip -0 -qrDX $DC_USR_SHARE/pixmaps/dctheme/icon-theme.zip * -x *theme*)
+    else
+      cp -r pixmaps/dctheme $DC_USR_SHARE/pixmaps
+      touch -r $DC_USR_SHARE/pixmaps/dctheme $DC_USR_SHARE/pixmaps/dctheme/icon-theme.cache
+    fi
     ln -sf ../../share/doublecmd/pixmaps $DC_INSTALL_DIR/pixmaps
     # Copy highlighters
-    cp -r highlighters $DC_INSTALL_PREFIX/usr/share/doublecmd
+    cp -r highlighters $DC_USR_SHARE
     ln -sf ../../share/doublecmd/highlighters $DC_INSTALL_DIR/highlighters
     # Create symlink and desktop files
     install -d $DC_INSTALL_PREFIX/usr/bin
@@ -139,11 +158,11 @@ if [ -z $CK_PORTABLE ]
     install -d $DC_INSTALL_PREFIX/usr/share/icons/hicolor/scalable/apps
     ln -sf  ../lib$LIB_SUFFIX/doublecmd/doublecmd $DC_INSTALL_PREFIX/usr/bin/doublecmd
     install -m 644 doublecmd.png $DC_INSTALL_PREFIX/usr/share/pixmaps/doublecmd.png
-    install -m 644 install/linux/doublecmd.desktop $DC_INSTALL_PREFIX/usr/share/applications/doublecmd.desktop
+    install -m 644 install/linux/doublecmd.desktop $USR_SHARE/applications/doublecmd.desktop
     ln -sf ../../../../doublecmd/pixmaps/mainicon/alt/dcfinal.svg \
-           $DC_INSTALL_PREFIX/usr/share/icons/hicolor/scalable/apps/doublecmd.svg
+           $USR_SHARE/icons/hicolor/scalable/apps/doublecmd.svg
     install -d $DC_INSTALL_PREFIX/usr/share/polkit-1/actions
-    install -m 644 install/linux/org.doublecmd.root.policy $DC_INSTALL_PREFIX/usr/share/polkit-1/actions/
+    install -m 644 install/linux/org.doublecmd.root.policy $USR_SHARE/polkit-1/actions/
   else
     # Make portable version
     mkdir $DC_INSTALL_DIR/settings

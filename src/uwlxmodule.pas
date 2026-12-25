@@ -4,7 +4,7 @@
    WLX-API implementation (TC WLX-API v2.0).
 
    Copyright (C) 2008  Dmitry Kolomiets (B4rr4cuda@rambler.ru)
-   Copyright (C) 2009-2023 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2009-2025 Alexander Koblov (alexx2000@mail.ru)
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -40,6 +40,9 @@ uses
   {$ENDIF}
   {$IFDEF LCLGTK2}
   , gtk2, glib2, gtk2proc
+  {$ENDIF}
+  {$IFDEF LCLGTK3}
+  , LazGtk3, Gtk3Widgets
   {$ENDIF}
   {$IFDEF LCLQT}
   , qt4, qtwidgets
@@ -87,9 +90,12 @@ type
   private
     FModuleHandle: TLibHandle;  // Handle to .DLL or .so
     FParser: TParserControl;
+    FParentWindow: HWND;
     FPluginWindow: HWND;
+    function GetCanCommand: Boolean;
     function GetCanPreview: Boolean;
     function GetCanPrint: Boolean;
+    function GetCanSearch: Boolean;
     function GetDetectStr: String;
     function GIsLoaded: Boolean;
     procedure SetDetectStr(const AValue: String);
@@ -104,6 +110,9 @@ type
     constructor Create;
     destructor Destroy; override;
     //---------------------
+  private
+    procedure doLoadModule(const objParam: TObject);
+  public
     function LoadModule: Boolean;
     procedure UnloadModule;
     //---------------------
@@ -128,7 +137,9 @@ type
     property DetectStr: String read GetDetectStr write SetDetectStr;
     property ModuleHandle: TLibHandle read FModuleHandle write FModuleHandle;
     property CanPreview: Boolean read GetCanPreview;
+    property CanCommand: Boolean read GetCanCommand;
     property PluginWindow: HWND read FPluginWindow;
+    property CanSearch: Boolean read GetCanSearch;
     property CanPrint: Boolean read GetCanPrint;
   end;
 
@@ -178,7 +189,7 @@ uses
   FileUtil,
 
   //DC
-  uComponentsSignature, uDebug, DCOSUtils, DCConvertEncoding, uOSUtils,
+  uComponentsSignature, uThreadCoordinator, uDebug, DCOSUtils, DCConvertEncoding, uOSUtils,
   uGlobsPaths, uGlobs;
 
 const
@@ -234,11 +245,14 @@ begin
   else begin
     ParentWin := Windows.GetAncestor(ParentWin, GA_ROOT);
   end;
+{$ELSEIF DEFINED(LCLGTK3)}
+  ParentWin := HWND(TGtk3Widget(ParentWin).GetContainerWidget);
 {$ELSEIF DEFINED(LCLGTK) or DEFINED(LCLGTK2)}
   ParentWin := HWND(GetFixedWidget(Pointer(ParentWin)));
 {$ELSEIF DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
   ParentWin := HWND(TQtWidget(ParentWin).GetContainerWidget);
 {$ENDIF}
+  FParentWindow := ParentWin;
 end;
 
 function TWlxModule.GIsLoaded: Boolean;
@@ -256,6 +270,11 @@ begin
   Result := Assigned(ListPrint) or Assigned(ListPrintW);
 end;
 
+function TWlxModule.GetCanSearch: Boolean;
+begin
+  Result:= Assigned(ListSearchText) or Assigned(ListSearchDialog) or Assigned(ListSearchTextW);
+end;
+
 function TWlxModule.GetDetectStr: String;
 begin
   Result:= FParser.DetectStr;
@@ -264,6 +283,11 @@ end;
 function TWlxModule.GetCanPreview: Boolean;
 begin
   Result:= Assigned(ListGetPreviewBitmap) or Assigned(ListGetPreviewBitmapW);
+end;
+
+function TWlxModule.GetCanCommand: Boolean;
+begin
+  Result := Assigned(ListSendCommand);
 end;
 
 constructor TWlxModule.Create;
@@ -284,12 +308,31 @@ begin
   inherited Destroy;
 end;
 
+type
+  TLoadModuleParam = class
+    ret: Boolean;
+  end;
+
 function TWlxModule.LoadModule: Boolean;
+var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  TMTCoordinator.ui(@self.doLoadModule, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWlxModule.doLoadModule(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
 begin
   // DCDebug('WLXM LoadModule entered');
-  if (FModuleHandle <> NilHandle) then Exit(True);
+  param.ret:= True;
+  if (FModuleHandle <> NilHandle) then
+    Exit;
   FModuleHandle := mbLoadLibrary(mbExpandFileName(Self.FileName));
-  Result := (FModuleHandle <> NilHandle);
+  param.ret := (FModuleHandle <> NilHandle);
   if FModuleHandle = NilHandle then Exit;
   { Mandatory }
   ListLoad := TListLoad(GetProcAddress(FModuleHandle, 'ListLoad'));
@@ -317,12 +360,12 @@ end;
 
 procedure TWlxModule.UnloadModule;
 begin
-{$IF NOT (DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6) or DEFINED(LCLGTK2))}
-{$IF (not DEFINED(LINUX)) or ((FPC_VERSION > 2) or ((FPC_VERSION=2) and (FPC_RELEASE >= 5)))}
+{$IF NOT (DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6) or DEFINED(LCLGTK2) or DEFINED(LCLGTK3))}
   if FModuleHandle <> 0 then
+  begin
     FreeLibrary(FModuleHandle);
-{$ENDIF}
-  FModuleHandle := 0;
+    FModuleHandle := 0;
+  end;
   { Mandatory }
   ListLoad := nil;
   { Optional }
@@ -419,7 +462,7 @@ begin
       ListCloseWindow(FPluginWindow)
 {$IF DEFINED(MSWINDOWS)}
     else DestroyWindow(FPluginWindow)
-{$ELSEIF DEFINED(LCLGTK) or DEFINED(LCLGTK2)}
+{$ELSEIF DEFINED(LCLGTK) or DEFINED(LCLGTK2) or DEFINED(LCLGTK3)}
     else gtk_widget_destroy(PGtkWidget(FPluginWindow));
 {$ELSEIF DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
     else QWidget_Destroy(QWidgetH(FPluginWindow));
@@ -492,7 +535,7 @@ begin
   Windows.SetFocus(FPluginWindow);
   {$ELSEIF DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
   QWidget_setFocus(QWidgetH(FPluginWindow));
-  {$ELSEIF DEFINED(LCLGTK2)}
+  {$ELSEIF DEFINED(LCLGTK2) or DEFINED(LCLGTK3)}
   gtk_widget_grab_focus(PGtkWidget(FPluginWindow));
   {$ENDIF}
 end;
@@ -512,6 +555,9 @@ begin
     {$ELSEIF DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
     QWidget_move(QWidgetH(FPluginWindow), Left, Top);
     QWidget_resize(QWidgetH(FPluginWindow), Right - Left, Bottom - Top);
+    {$ELSEIF DEFINED(LCLGTK3)}
+    PGtkLayout(FParentWindow)^.move(PGtkWidget(FPluginWindow), Left, Top);
+    PGtkWidget(FPluginWindow)^.set_size_request(Width, Height);
     {$ELSEIF DEFINED(LCLGTK2)}
     gtk_widget_set_uposition(PGtkWidget(FPluginWindow), Left, -1);
     gtk_widget_set_usize(PGtkWidget(FPluginWindow), Right - Left, Bottom - Top);

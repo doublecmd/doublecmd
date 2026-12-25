@@ -53,12 +53,13 @@ object frmEditor: TfrmEditor
   OnCreate = FormCreate
   SessionProperties = 'Height;Width;WindowState;Left;Top'
   ShowInTaskBar = stAlways
-  LCLVersion = '2.2.3.0'
+  LCLVersion = '3.8.0.0'
   object StatusBar: TStatusBar
     Left = 0
     Height = 23
     Top = 437
     Width = 640
+    AutoHint = True
     Panels = <    
       item
         Width = 50
@@ -70,12 +71,21 @@ object frmEditor: TfrmEditor
         Width = 96
       end    
       item
-        Width = 50
+        Width = 64
+      end    
+      item
+        Width = 64
+      end    
+      item
+        Width = 64
       end    
       item
         Width = 128
       end>
+    ParentShowHint = False
     SimplePanel = False
+    ShowHint = True
+    OnMouseMove = StatusBarMouseMove
   end
   inline Editor: TSynEdit
     Left = 0
@@ -660,7 +670,7 @@ object frmEditor: TfrmEditor
       end
     end
   end
-  object tbToolBar: TToolBar
+  object tbToolBar: TToolBarAdv
     Left = 0
     Height = 26
     Top = 0
@@ -728,19 +738,29 @@ object frmEditor: TfrmEditor
       Top = 2
       Style = tbsSeparator
     end
-    object tbConfig: TToolButton
+    object tbEditFind: TToolButton
       Left = 209
+      Top = 2
+      Action = actEditFind
+    end
+    object tbEditRplc: TToolButton
+      Left = 232
+      Top = 2
+      Action = actEditRplc
+    end
+    object tbSeparator4: TToolButton
+      Left = 255
+      Height = 22
+      Top = 2
+      Style = tbsSeparator
+    end
+    object tbConfig: TToolButton
+      Left = 263
       Top = 2
       Action = actConfHigh
     end
-    object tbHelp: TToolButton
-      Left = 232
-      Top = 2
-      Action = actAbout
-    end
   end
   object MainMenu1: TMainMenu
-    Images = dmComData.ilEditorImages
     Left = 48
     Top = 32
     object miFile: TMenuItem
@@ -820,6 +840,9 @@ object frmEditor: TfrmEditor
       object miGotoLine: TMenuItem
         Action = actEditGotoLine
       end
+      object miTimeDate: TMenuItem
+        Action = actEditTimeDate
+      end
       object N5: TMenuItem
         Caption = '-'
       end
@@ -837,6 +860,21 @@ object frmEditor: TfrmEditor
           Action = actEditLineEndCr
           AutoCheck = True
         end
+      end
+    end
+    object miView: TMenuItem
+      Caption = '&View'
+      object miZoomIn: TMenuItem
+        Action = actZoomIn
+      end
+      object miZoomOut: TMenuItem
+        Action = actZoomOut
+      end
+      object miSeparator3: TMenuItem
+        Caption = '-'
+      end
+      object miWordWrap: TMenuItem
+        Action = actWordWrap
       end
     end
     object miEncoding: TMenuItem
@@ -860,7 +898,7 @@ object frmEditor: TfrmEditor
   end
   object ActListEdit: TActionList
     Images = dmComData.ilEditorImages
-    Left = 112
+    Left = 120
     Top = 32
     object actAbout: TAction
       Category = 'Help'
@@ -1032,6 +1070,11 @@ object frmEditor: TfrmEditor
       ImageIndex = 16
       OnExecute = actExecute
     end
+    object actEditTimeDate: TAction
+      Category = 'Edit'
+      Caption = 'Time/Date'
+      OnExecute = actExecute
+    end
     object actEditFindPrevious: TAction
       Category = 'Edit'
       Caption = 'Find previous'
@@ -1041,6 +1084,21 @@ object frmEditor: TfrmEditor
       Category = 'File'
       Caption = 'Reload'
       ImageIndex = 17
+      OnExecute = actExecute
+    end
+    object actZoomIn: TAction
+      Category = 'View'
+      Caption = 'Zoom In'
+      OnExecute = actExecute
+    end
+    object actZoomOut: TAction
+      Category = 'View'
+      Caption = 'Zoom Out'
+      OnExecute = actExecute
+    end
+    object actWordWrap: TAction
+      Category = 'View'
+      Caption = '&Word wrap'
       OnExecute = actExecute
     end
   end

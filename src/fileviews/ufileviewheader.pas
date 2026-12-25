@@ -5,14 +5,17 @@ unit uFileViewHeader;
 interface
 
 uses
-  Classes, SysUtils, Controls, ExtCtrls, ComCtrls, LCLVersion,
+  Classes, SysUtils, Controls, ExtCtrls, ComCtrls, ShellCtrls, LCLVersion,
   uPathLabel, uFileView, KASPathEdit, uFileSorting;
 
 type
 
   { TFileViewHeader }
 
-  TFileViewHeader = class(TPanel)
+  TFileViewHeader = class(TPanel, IKASPathEditMate)
+  private
+    FActiveFileAtLoadProcessFinished: String;
+    procedure callSetActiveFileAtLoadProcessFinished;
   private
     FFileView: TFileView;
     FAddressLabel: TPathLabel;
@@ -35,6 +38,11 @@ type
     procedure HeaderShowHint(Sender: TObject; HintInfo: PHintInfo);
 
     procedure EachViewUpdateHeader(AFileView: TFileView; {%H-}UserData: Pointer);
+
+    function getFilesAtPath(
+      const path: String;
+      const types: TObjectTypes;
+      const sort: TFileSortType ): TStringList;
 
   protected
     tmViewHistoryMenu: TTimer;
@@ -89,9 +97,9 @@ type
 implementation
 
 uses
-  LCLType, ShellCtrls, Graphics, uDCUtils, DCOSUtils, DCStrUtils, uKeyboard,
+  LCLType, Graphics, uDCUtils, DCOSUtils, DCStrUtils, uKeyboard,
   fMain, uFileSourceUtil, uGlobs, uPixMapManager, uLng, uFileFunctions,
-  uArchiveFileSource, uFileViewWithPanels, uVfsModule;
+  uFileSource, uArchiveFileSource, uFileViewWithPanels, uVfsModule;
 
 const
   SortingImageIndex: array[TSortDirection] of Integer = (-1, 0, 1);
@@ -101,6 +109,12 @@ const
 procedure TFileViewHeader.PathEditExit(Sender: TObject);
 begin
   FPathEdit.Visible := False;
+end;
+
+procedure TFileViewHeader.callSetActiveFileAtLoadProcessFinished;
+begin
+  FFileView.SetActiveFileInMainThread(FActiveFileAtLoadProcessFinished);
+  FActiveFileAtLoadProcessFinished:= EmptyStr;
 end;
 
 procedure TFileViewHeader.PathLabelClick(Sender: TObject);
@@ -114,14 +128,12 @@ begin
     // User clicked on a subdirectory of the path.
     walkPath := FFileView.CurrentPath;
     selectedDir := FPathLabel.SelectedDir;
-    FFileView.CurrentPath := selectedDir;
-
     while (Length(walkPath) > Length(selectedDir) + 1) do
     begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-    FFileView.SetActiveFile(dirNameToSelect);
+    FFileView.SetCurrentPathInNewThread(selectedDir, dirNameToSelect);
   end
   else
     tmViewHistoryMenu.Enabled:=TRUE; //Let's start timer. If it's a double-click, we'll abort timer otherwise we'll show history as before but 250ms later.
@@ -136,7 +148,7 @@ end;
 procedure TFileViewHeader.PathLabelMouseWheelUp(Sender: TObject;
   Shift: TShiftState; MousePos: TPoint;var Handled:Boolean);
 begin
-  if (ssCtrl in Shift) and (gFonts[dcfPathEdit].Size < gFonts[dcfPathEdit].MaxValue) then
+  if gZoomWithCtrlWheel and (ssCtrl in Shift) and (gFonts[dcfPathEdit].Size < gFonts[dcfPathEdit].MaxValue) then
   begin
     gFonts[dcfPathEdit].Size:= gFonts[dcfPathEdit].Size + 1;
     frmMain.ForEachView(@EachViewUpdateHeader, nil);
@@ -146,7 +158,7 @@ end;
 procedure TFileViewHeader.PathLabelMouseWheelDown(Sender: TObject;
   Shift: TShiftState; MousePos: TPoint;var Handled:Boolean);
 begin
-  if (ssCtrl in Shift) and (gFonts[dcfPathEdit].Size > gFonts[dcfPathEdit].MinValue) then
+  if gZoomWithCtrlWheel and (ssCtrl in Shift) and (gFonts[dcfPathEdit].Size > gFonts[dcfPathEdit].MinValue) then
   begin
      gFonts[dcfPathEdit].Size:= gFonts[dcfPathEdit].Size - 1;
      frmMain.ForEachView(@EachViewUpdateHeader, nil);
@@ -204,7 +216,7 @@ begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-    FFileView.SetActiveFile(dirNameToSelect);
+    FFileView.SetActiveFilename(dirNameToSelect);
   end;
 end;
 
@@ -216,6 +228,14 @@ end;
 procedure TFileViewHeader.EachViewUpdateHeader(AFileView: TFileView; UserData: Pointer);
 begin
   TFileViewWithPanels(AFileView).Header.UpdateFont;
+end;
+
+function TFileViewHeader.getFilesAtPath(
+  const path: String;
+  const types: TObjectTypes;
+  const sort: TFileSortType ): TStringList;
+begin
+  Result:= FFileView.FileSource.GetFilesForPathAndType( path, types, sort );
 end;
 
 procedure TFileViewHeader.PathLabelSetColor(APathLabel: TPathLabel);
@@ -238,23 +258,10 @@ end;
 procedure TFileViewHeader.onKeyRETURN(Sender: TObject);
 var
   NewPath: String;
-  AClass: TFileSourceClass;
 begin
   NewPath:= ReplaceEnvVars(ReplaceTilde(FPathEdit.Text));
   NewPath:= mbExpandFileName(Trim(NewPath));
-  AClass:= gVfsModuleList.GetFileSource(NewPath);
-
-  // Check file name on the local file system only
-  if not ((AClass = nil) and mbFileExists(NewPath)) then
-  begin
-    if not ChooseFileSource(FFileView, NewPath, True) then
-      Exit;
-  end
-  else begin
-    if not ChooseFileSource(FFileView, ExtractFileDir(NewPath)) then
-      Exit;
-    FFileView.SetActiveFile(ExtractFileName(NewPath));
-  end;
+  FFileView.SetURIInNewThread(NewPath);
   FPathEdit.Visible := False;
   FFileView.SetFocus;
 end;
@@ -287,6 +294,9 @@ begin
 
   FPathEdit:= TKASPathEdit.Create(FPathLabel);
   FPathEdit.Parent:= Self;
+  FPathEdit.Mate:= Self;
+  FPathEdit.Align:= alCustom;
+  FPathEdit.AutoSize:= False;
   FPathEdit.Visible:= False;
   FPathEdit.TabStop:= False;
   FPathEdit.BorderStyle:= bsNone;

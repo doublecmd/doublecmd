@@ -123,6 +123,7 @@ Type
     ExtensionFinalize:   TExtensionFinalizeProc;
 
   private
+    procedure doLoadModule(const objParam: TObject);
     function LoadModule(const sName:String):Boolean; {Load WCX plugin}
     procedure UnloadModule;                          {UnLoad WCX plugin}
 
@@ -138,7 +139,7 @@ Type
     function WcxProcessFile(hArcData: TArcHandle; Operation: LongInt; DestPath, DestName: String): LongInt;
     function WcxPackFiles(PackedFile, SubPath, SrcPath, AddList: String; Flags: LongInt): LongInt;
     function WcxDeleteFiles(PackedFile, DeleteList: String): LongInt;
-    function WcxCanYouHandleThisFile(FileName: String): Boolean;
+    function WcxCanYouHandleThisFile(FileName: String): LongBool;
     function WcxStartMemPack(Options: LongInt;  FileName: String): TArcHandle;
     procedure WcxSetChangeVolProc(hArcData: TArcHandle); overload;
     procedure WcxSetChangeVolProc(hArcData: TArcHandle; ChangeVolProcA: TChangeVolProc; ChangeVolProcW: TChangeVolProcW); overload;
@@ -176,6 +177,7 @@ Type
     procedure Save(AConfig: TXmlConfig; ANode: TXmlNode);
     function ComputeSignature(seed: dword): dword;
     function Add(Ext: String; Flags: PtrInt; FileName: String): Integer; reintroduce;
+    function Add(Ext: String; Flags: PtrInt; AEnabled: Boolean; FileName: String): Integer; reintroduce;
     function FindFirstEnabledByName(Name: String): Integer;
     function Find(const aFileName, aExt: String): Integer; overload;
     function LoadModule(const FileName: String): TWcxModule;
@@ -195,6 +197,7 @@ uses
   SysConst, LazUTF8, FileUtil,
 
   //DC
+  uThreadCoordinator,
   uDCUtils, uComponentsSignature, uGlobsPaths, uLng, uOSUtils, DCOSUtils, uOSForms,
   DCDateTimeUtils, DCConvertEncoding, fDialogBox, uDebug, uShowMsg, uLog, uGlobs;
 
@@ -349,7 +352,7 @@ begin
     Result:= DeleteFiles(PAnsiChar(CeUtf8ToSys(PackedFile)), PAnsiChar(CeUtf8ToSys(DeleteList)));
 end;
 
-function TWcxModule.WcxCanYouHandleThisFile(FileName: String): Boolean;
+function TWcxModule.WcxCanYouHandleThisFile(FileName: String): LongBool;
 begin
   if Assigned(CanYouHandleThisFileW) then
     Result:= CanYouHandleThisFileW(PWideChar(CeUtf8ToUtf16(FileName)))
@@ -399,17 +402,42 @@ begin
     PkSetCryptCallback(PkCryptProcA, CryptoNr, Flags);
 end;
 
+type
+  TLoadModuleParam = class
+    sName: String;
+    ret: Boolean;
+  end;
+
 function TWcxModule.LoadModule(const sName:String):Boolean;
 var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  param.sName:= sName;
+  TMTCoordinator.ui(@self.doLoadModule, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWcxModule.doLoadModule(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
   StartupInfo: TExtensionStartupInfo;
   PackDefaultParamStruct : TPackDefaultParamStruct;
 begin
-  FModuleName := ExtractFileName(sName);
-  FModulePath := mbExpandFileName(sName);
+  if FModuleHandle <> 0 then begin
+    param.ret:= True;
+    Exit;
+  end;
+  FModuleName := ExtractFileName(param.sName);
+  FModulePath := mbExpandFileName(param.sName);
   FModuleHandle := mbLoadLibrary(FModulePath);
-  if FModuleHandle = 0 then Exit(False);
+  if FModuleHandle = 0 then begin
+    param.ret:= False;
+    Exit;
+  end;
 
-  DCDebug('WCX module loaded ' + sName + ' at ' + hexStr(Pointer(FModuleHandle)));
+  DCDebug('WCX module loaded ' + param.sName + ' at ' + hexStr(Pointer(FModuleHandle)));
 
   // Mandatory functions
   OpenArchive:= TOpenArchive(GetProcAddress(FModuleHandle,'OpenArchive'));
@@ -422,22 +450,23 @@ begin
   ReadHeaderExW:= TReadHeaderExW(GetProcAddress(FModuleHandle,'ReadHeaderExW'));
   ProcessFileW:= TProcessFileW(GetProcAddress(FModuleHandle,'ProcessFileW'));
 
-  Result:= (OpenArchive <> nil) and (ReadHeader <> nil) and (ProcessFile <> nil);
-  if (Result = False) then
+  param.ret:= (OpenArchive <> nil) and (ReadHeader <> nil) and (ProcessFile <> nil);
+  if (param.ret = False) then
   begin
     OpenArchive:= nil;
     ReadHeader:= nil;
     ProcessFile:= nil;
-    Result:= (OpenArchiveW <> nil) and (ReadHeaderExW <> nil) and (ProcessFileW <> nil);
+    param.ret:= (OpenArchiveW <> nil) and (ReadHeaderExW <> nil) and (ProcessFileW <> nil);
   end;
 
-  if (Result = False) or (CloseArchive = nil) then
+  if (param.ret = False) or (CloseArchive = nil) then
   begin
     OpenArchiveW:= nil;
     ReadHeaderExW:= nil;
     ProcessFileW:= nil;
     CloseArchive:= nil;
-    Exit(False);
+    param.ret:= False;
+    Exit;
   end;
 
   // Optional functions
@@ -760,6 +789,12 @@ end;
 function TWCXModuleList.Add(Ext: String; Flags: PtrInt; FileName: String): Integer;
 begin
   Result:= AddObject(Ext + '=' + IntToStr(Flags) + #44 + FileName, TObject(True));
+end;
+
+function TWCXModuleList.Add(Ext: String; Flags: PtrInt; AEnabled: Boolean;
+  FileName: String): Integer;
+begin
+  Result:= AddObject(Ext + '=' + IntToStr(Flags) + #44 + FileName, TObject(UIntPtr(AEnabled)));
 end;
 
 function TWCXModuleList.FindFirstEnabledByName(Name: String): Integer;

@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Wfx plugin for working with File Transfer Protocol
 
-   Copyright (C) 2009-2023 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2009-2026 Alexander Koblov (alexx2000@mail.ru)
 
    This library is free software; you can redistribute it and/or
    modify it under the terms of the GNU Lesser General Public
@@ -30,10 +30,6 @@ interface
 uses
   SysUtils, Classes,
   WfxPlugin, Extension;
-
-const
-  cAddConnection = '<Add connection>';
-  cQuickConnection = '<Quick connection>';
 
 type
 
@@ -96,6 +92,7 @@ procedure FsGetDefRootName(DefRootName: PAnsiChar; MaxLen: Integer); dcpcall; ex
 procedure FsSetDefaultParams(dps: pFsDefaultParamStruct); dcpcall; export;
 procedure FsStatusInfoW(RemoteDir: PWideChar; InfoStartEnd, InfoOperation: Integer); dcpcall; export;
 function FsGetBackgroundFlags: Integer; dcpcall; export;
+function FsExtractCustomIconW(RemoteName: PWideChar; ExtractFlags: Integer; TheIcon: PWfxIcon): Integer; dcpcall; export;
 { Network API }
 {
 procedure FsNetworkGetSupportedProtocols(Protocols: PAnsiChar; MaxLen: LongInt); dcpcall; export;
@@ -125,7 +122,7 @@ implementation
 uses
   IniFiles, StrUtils, FtpAdv, FtpUtils, FtpConfDlg, syncobjs, LazFileUtils,
   LazUTF8, DCClassesUtf8, DCConvertEncoding, SftpSend, ScpSend, FtpProxy,
-  FtpPropDlg, DCFileAttributes;
+  FtpPropDlg, FtpLng, DCFileAttributes, DCOSUtils;
 
 var
   DefaultIniName: String;
@@ -139,7 +136,6 @@ threadvar
 
 const
   FS_COPYFLAGS_FORCE = FS_COPYFLAGS_OVERWRITE or FS_COPYFLAGS_RESUME;
-  RootList: array [0 .. 1] of AnsiString = (cAddConnection, cQuickConnection);
 
 type
   TListRec = record
@@ -234,7 +230,12 @@ begin
     IniFile.WriteBool('FTP', 'Connection' + sIndex + 'KeepAliveTransfer', Connection.KeepAliveTransfer);
   end;
   SaveProxyList(IniFile);
-  IniFile.UpdateFile;
+  try
+    IniFile.UpdateFile;
+  except
+    on E: Exception do
+      gStartupInfo.MessageBox(PAnsiChar(E.Message), nil, MB_OK or MB_ICONERROR);
+  end;
 end;
 
 procedure FreeConnectionList;
@@ -587,13 +588,13 @@ var
 begin
   Result := False;
   if (ExtractFileDir(sPath) = PathDelim) then Exit;
-  sConnName := ExtractConnectionName(UTF16ToUTF8(sPath));
   if Assigned(ThreadCon) then
   begin
     Result:= True;
     FtpSend:= ThreadCon;
   end
   else begin
+    sConnName:= ExtractConnectionName(UTF16ToUTF8(sPath));
     Result:= FtpConnect(sConnName, FtpSend);
   end;
   if Result then begin
@@ -604,12 +605,15 @@ end;
 
 function LocalFindNext(Hdl: THandle; var FindData: TWin32FindDataW): Boolean;
 var
-  ListRec: PListRec absolute Hdl;
   I, RootCount: Integer;
   Connection: TConnection;
+  ListRec: PListRec absolute Hdl;
+  RootList: array [0..1] of String;
 begin
   Result := False;
   I := ListRec^.Index;
+  RootList[0]:= cAddConnection;
+  RootList[1]:= cQuickConnection;
   RootCount := High(RootList) + 1;
   FillChar(FindData, SizeOf(FindData), 0);
   if I < RootCount then
@@ -653,7 +657,11 @@ var
   sPath: AnsiString;
   FtpSend: TFTPSendEx;
   Directory: UnicodeString;
+  IsEmpty: Boolean = False;
 begin
+  if Path = '' then
+    Path := PathDelim;
+
   New(ListRec);
   ListRec.Index := 0;
   ListRec.Path := Path;
@@ -676,7 +684,7 @@ begin
         if GetConnectionByPath(Directory, FtpSend, sPath) then
         begin
           ListRec.FtpSend := FtpSend;
-          ListRec.FtpList := FtpSend.FsFindFirstW(sPath, FindData);
+          ListRec.FtpList := FtpSend.FsFindFirstW(sPath, FindData, IsEmpty);
           if Assigned(ListRec.FtpList) then Result:= THandle(ListRec);
         end;
       finally
@@ -684,6 +692,8 @@ begin
         if Result = wfxInvalidHandle then
           Dispose(ListRec);
       end;
+      // Must be the last, any other call can change the error code
+      if IsEmpty then SetLastLibraryError(ERROR_NO_MORE_FILES);
     end;
 end;
 
@@ -711,6 +721,13 @@ begin
   end;
 end;
 
+{
+  the FTP plugin requires `BG_EXECUTE` to be enabled, as `FsExecuteFileW` may
+  perform time-consuming network operations.
+  however, no changes to `FsExecuteFileW` itself are necessary; although it may
+  access the UI, it does so exclusively via standard dialog methods provided
+  by DC — methods that are already internally synchronized with the Main Thread.
+}
 function FsExecuteFileW(MainWin: THandle; RemoteName, Verb: PWideChar): Integer; dcpcall; export;
 var
   FtpSend: TFTPSendEx;
@@ -1079,7 +1096,29 @@ end;
 
 function FsGetBackgroundFlags: Integer; dcpcall; export;
 begin
-  Result:= BG_DOWNLOAD or BG_UPLOAD or BG_ASK_USER;
+  Result:= BG_DOWNLOAD or BG_UPLOAD or BG_ASK_USER or BG_LIST or BG_EXECUTE;
+end;
+
+function FsExtractCustomIconW(RemoteName: PWideChar; ExtractFlags: Integer; TheIcon: PWfxIcon): Integer; dcpcall; export;
+var
+  asRemoteName: String;
+begin
+  Result:= FS_ICON_USEDEFAULT;
+  if (ExtractFileDir(RemoteName) = PathDelim) then
+  begin
+    asRemoteName:= CeUtf16ToUtf8(RemoteName + 1);
+    if (asRemoteName='') or (RemoteName[1]='<') then
+    begin
+      Result:= FS_ICON_EXTRACTED;
+      TheIcon^.Format:= FS_ICON_FORMAT_FILE;
+      if asRemoteName = '' then
+        StrPCopy(RemoteName, gStartupInfo.PluginDir+'ftp.ico')
+      else if asRemoteName = cAddConnection then
+        StrPCopy(RemoteName, 'list-add')
+      else if asRemoteName = cQuickConnection then
+        StrPCopy(RemoteName, 'view-file');
+    end;
+  end;
 end;
 
 {
@@ -1171,15 +1210,21 @@ end;
 procedure ExtensionInitialize(StartupInfo: PExtensionStartupInfo);
 begin
   gStartupInfo:= StartupInfo^;
-
   DefaultIniName:= gStartupInfo.PluginConfDir + DefaultIniName;
-  IniFile := TIniFileEx.Create(DefaultIniName, fmOpenReadWrite);
+  TranslateResourceStrings;
 
-  // Use TCP keep alive for all connections: Useful for certain
-  // firewalls/router if the connection breaks very often.
-  TcpKeepAlive := IniFile.ReadBool('General', 'TcpKeepAlive', TcpKeepAlive);
+  try
+    IniFile := TIniFileEx.Create(DefaultIniName, fmOpenReadWrite);
 
-  ReadConnectionList;
+    // Use TCP keep alive for all connections: Useful for certain
+    // firewalls/router if the connection breaks very often.
+    TcpKeepAlive := IniFile.ReadBool('General', 'TcpKeepAlive', TcpKeepAlive);
+
+    ReadConnectionList;
+  except
+    on E: Exception do
+      gStartupInfo.MessageBox(PAnsiChar(E.Message), nil, MB_OK or MB_ICONERROR);
+  end;
 end;
 
 function ReadPassword(ConnectionName: AnsiString; out Password: AnsiString): Boolean;

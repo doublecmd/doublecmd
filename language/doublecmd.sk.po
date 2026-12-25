@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Double Commander 1.1.18g\n"
+"Project-Id-Version: Double Commander 1.2.7\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-11-15 11:15+0300\n"
-"PO-Revision-Date: 2024-09-24 18:53+0200\n"
+"PO-Revision-Date: 2026-07-30 16:02+0200\n"
 "Last-Translator: Jozef Gaal <preklady@mayday.sk>\n"
 "Language-Team: Jozef Gaál <preklady@mayday.sk>\n"
 "Language: sk\n"
@@ -11,7 +11,21 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: Slovenčina\n"
-"X-Generator: Poedit 3.4.2\n"
+"X-Generator: Poedit 3.9\n"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
+msgid "Active panel (source)"
+msgstr "Aktívny panel (zdroj)"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromclipboard
+msgid "Clipboard"
+msgstr "Schránky"
+
+#: fsetfileproperties.rssetfilepropertiesloadfrominactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfrominactivepanel"
+msgid "Inactive panel (target)"
+msgstr "Neaktívny panel (cieľ)"
 
 #: fsyncdirsdlg.rscomparingpercent
 #, object-pascal-format
@@ -67,6 +81,10 @@ msgstr "Kopírovať &povolenia"
 msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Kopírov&ať dátum/čas"
+
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -335,7 +353,7 @@ msgstr "Vytvoriť samostatný kontrolný súčet pre každý súbor"
 
 #: tfrmchecksumcalc.cbseparatefolder.caption
 msgid "Create separate checksum file for each &directory"
-msgstr ""
+msgstr "Vytvoriť samostatný kontrolný súčet pre &priečinok"
 
 #: tfrmchecksumcalc.lblfileformat.caption
 msgid "File &format"
@@ -352,6 +370,10 @@ msgstr "Unix (LF)"
 #: tfrmchecksumcalc.rbwindows.caption
 msgid "Windows"
 msgstr "Windows (CRLF)"
+
+#: tfrmchecksumcalc.rghashalgorithm.caption
+msgid "Algorithm"
+msgstr "Algoritmus"
 
 #: tfrmchecksumverify.btnclose.caption
 msgctxt "TFRMCHECKSUMVERIFY.BTNCLOSE.CAPTION"
@@ -509,23 +531,23 @@ msgstr "Zrušiť"
 
 #: tfrmdiffer.actcopylefttoright.caption
 msgctxt "tfrmdiffer.actcopylefttoright.caption"
-msgid "Copy Block Right"
-msgstr "Kopírovať blok vpravo"
+msgid "Copy Block To Right"
+msgstr "Kopírovať blok do prava"
 
 #: tfrmdiffer.actcopylefttoright.hint
 msgctxt "TFRMDIFFER.ACTCOPYLEFTTORIGHT.HINT"
-msgid "Copy Block Right"
-msgstr "Kopírovať blok vpravo"
+msgid "Copy Block From Left To Right"
+msgstr "Kopírovať blok zľava do prava"
 
 #: tfrmdiffer.actcopyrighttoleft.caption
 msgctxt "tfrmdiffer.actcopyrighttoleft.caption"
-msgid "Copy Block Left"
-msgstr "Kopírovať blok vľavo"
+msgid "Copy Block To Left"
+msgstr "Kopírovať blok do ľava"
 
 #: tfrmdiffer.actcopyrighttoleft.hint
 msgctxt "TFRMDIFFER.ACTCOPYRIGHTTOLEFT.HINT"
-msgid "Copy Block Left"
-msgstr "Kopírovať blok vľavo"
+msgid "Copy Block From Right To Left"
+msgstr "Kopírovať blok sprava do ľava"
 
 #: tfrmdiffer.acteditcopy.caption
 msgctxt "tfrmdiffer.acteditcopy.caption"
@@ -1000,6 +1022,10 @@ msgctxt "tfrmeditor.acteditselectall.hint"
 msgid "Select All"
 msgstr "Vybrať všetko"
 
+#: tfrmeditor.actedittimedate.caption
+msgid "Time/Date"
+msgstr "Čas/Dátum"
+
 #: tfrmeditor.acteditundo.caption
 msgctxt "TFRMEDITOR.ACTEDITUNDO.CAPTION"
 msgid "Undo"
@@ -1071,6 +1097,20 @@ msgstr "Uložiť &ako.."
 msgid "Save As"
 msgstr "Uložiť ako"
 
+#: tfrmeditor.actwordwrap.caption
+msgid "&Word wrap"
+msgstr "&Zalomiť text"
+
+#: tfrmeditor.actzoomin.caption
+msgctxt "tfrmeditor.actzoomin.caption"
+msgid "Zoom In"
+msgstr "Priblížiť"
+
+#: tfrmeditor.actzoomout.caption
+msgctxt "tfrmeditor.actzoomout.caption"
+msgid "Zoom Out"
+msgstr "Oddialiť"
+
 #: tfrmeditor.caption
 msgctxt "tfrmeditor.caption"
 msgid "Editor"
@@ -1084,7 +1124,7 @@ msgstr "&Pomoc"
 #: tfrmeditor.miedit.caption
 msgctxt "TFRMEDITOR.MIEDIT.CAPTION"
 msgid "&Edit"
-msgstr "&Editovať"
+msgstr "&Upraviť"
 
 #: tfrmeditor.miencoding.caption
 msgctxt "TFRMEDITOR.MIENCODING.CAPTION"
@@ -1112,6 +1152,11 @@ msgstr "Zvýrazňovanie syntaxe"
 #: tfrmeditor.milineendtype.caption
 msgid "End Of Line"
 msgstr "Koniec riadku"
+
+#: tfrmeditor.miview.caption
+msgctxt "tfrmeditor.miview.caption"
+msgid "&View"
+msgstr "&Zobraziť"
 
 #: tfrmeditsearchreplace.buttonpanel.cancelbutton.caption
 msgctxt "TFRMEDITSEARCHREPLACE.BUTTONPANEL.CANCELBUTTON.CAPTION"
@@ -1472,6 +1517,11 @@ msgstr "ID procesu"
 msgid "Executable Path"
 msgstr "Cesta spustenia"
 
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "Pridať do Stash"
+
 #: tfrmfinddlg.actcancel.caption
 msgctxt "TFRMFINDDLG.ACTCANCEL.CAPTION"
 msgid "C&ancel"
@@ -1576,6 +1626,10 @@ msgstr "Prid&ať"
 msgctxt "TFRMFINDDLG.BTNATTRSHELP.CAPTION"
 msgid "&Help"
 msgstr "&Pomoc"
+
+#: tfrmfinddlg.btndrives.caption
+msgid "Drives"
+msgstr "Disky"
 
 #: tfrmfinddlg.btnsavetemplate.caption
 msgctxt "TFRMFINDDLG.BTNSAVETEMPLATE.CAPTION"
@@ -2017,6 +2071,11 @@ msgstr "Kopírovať cestu do príkazového riadku"
 msgid "Add Plugin"
 msgstr "Pridať zásuvný modul"
 
+#: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "Pridať do Stash"
+
 #: tfrmmain.actbenchmark.caption
 msgid "&Benchmark"
 msgstr "&Benchmark"
@@ -2032,6 +2091,14 @@ msgstr "Jednoduché zobrazenie"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "Vypočítať &obsadené miesto"
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr "Vyvolať funkcie platformy"
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr "Vyvolať funkcie platformy (vyvolávaná funkcia je špecifikovaná parametrom „func“)"
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2274,6 +2341,10 @@ msgstr "Editovať nový súbor"
 msgid "Edit path field above file list"
 msgstr "Upraviť cestu nad zoznamom súborov"
 
+#: tfrmmain.actemptystash.caption
+msgid "Empty Stash"
+msgstr "Vyprázdniť Stash"
+
 #: tfrmmain.actexchange.caption
 msgid "Swap &Panels"
 msgstr "Zameniť &panely"
@@ -2447,13 +2518,23 @@ msgstr "Nahrať výber zo súboru..."
 msgid "&Load Tabs from File"
 msgstr "Načítať karty zo súboru"
 
+#: tfrmmain.actmainfontzoomin.caption
+msgctxt "tfrmmain.actmainfontzoomin.caption"
+msgid "Zoom In"
+msgstr "Priblížiť"
+
+#: tfrmmain.actmainfontzoomout.caption
+msgctxt "tfrmmain.actmainfontzoomout.caption"
+msgid "Zoom Out"
+msgstr "Oddialiť"
+
 #: tfrmmain.actmakedir.caption
 msgid "Create &Directory"
 msgstr "Vytvoriť priečinok"
 
 #: tfrmmain.actmapnetworkdrive.caption
 msgid "Map Network Drive..."
-msgstr "Namapovať sieťovú jednotku..."
+msgstr "Pripojiť sieťový disk..."
 
 #: tfrmmain.actmarkcurrentextension.caption
 msgid "Select All with the Same E&xtension"
@@ -2604,6 +2685,10 @@ msgstr "&Obnoviť"
 msgid "Reload the last Favorite Tabs loaded"
 msgstr "Znovunačítať posledné otvorené obľúbené karty"
 
+#: tfrmmain.actremovefromstash.caption
+msgid "Remove Stash Items"
+msgstr "Odobrať položky Stash"
+
 #: tfrmmain.actrename.caption
 msgctxt "tfrmmain.actrename.caption"
 msgid "Move"
@@ -2729,6 +2814,10 @@ msgstr "Všetky karty zamknuté s povolením zmeny priečinka"
 #: tfrmmain.actsetfileproperties.caption
 msgid "Change &Attributes..."
 msgstr "Zmena &atribútov..."
+
+#: tfrmmain.actsetsortmode.caption
+msgid "Set Sort Mode"
+msgstr "Nastaviť režim triedenia"
 
 #: tfrmmain.actsettaboptiondirsinnewtab.caption
 msgid "Locked with Directories Opened in New &Tabs"
@@ -2970,11 +3059,6 @@ msgstr "/"
 msgid "Go to root directory"
 msgstr "Ísť do koreňového priečinka"
 
-#: tfrmmain.btnleftup.caption
-msgctxt "tfrmmain.btnleftup.caption"
-msgid ".."
-msgstr ".."
-
 #: tfrmmain.btnleftup.hint
 msgid "Go to parent directory"
 msgstr "Ísť do nadradeného priečinka"
@@ -3007,11 +3091,6 @@ msgstr "~"
 msgctxt "TFRMMAIN.BTNRIGHTROOT.CAPTION"
 msgid "/"
 msgstr "/"
-
-#: tfrmmain.btnrightup.caption
-msgctxt "TFRMMAIN.BTNRIGHTUP.CAPTION"
-msgid ".."
-msgstr ".."
 
 #: tfrmmain.caption
 msgctxt "TFRMMAIN.CAPTION"
@@ -3130,7 +3209,7 @@ msgstr "Kon&figurácia"
 
 #: tfrmmain.mnufavoritetabs.caption
 msgid "F&avorites"
-msgstr "Obľúbené"
+msgstr "O&bľúbené"
 
 #: tfrmmain.mnufiles.caption
 msgid "&Files"
@@ -3150,7 +3229,13 @@ msgctxt "tfrmmain.mnunetwork.caption"
 msgid "&Network"
 msgstr "S&ieť"
 
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr "Otvoriť Stash"
+
 #: tfrmmain.mnushow.caption
+msgctxt "tfrmmain.mnushow.caption"
 msgid "&Show"
 msgstr "&Zobraziť"
 
@@ -3221,6 +3306,7 @@ msgid "Select all categories by default"
 msgstr "Označiť ako predvolené všetky kategórie"
 
 #: tfrmmaincommandsdlg.gbselection.caption
+msgctxt "tfrmmaincommandsdlg.gbselection.caption"
 msgid "Selection:"
 msgstr "Výber:"
 
@@ -3311,6 +3397,64 @@ msgstr "Vstupná maska:"
 #: tfrmmaskinputdlg.lblsearchtemplate.caption
 msgid "O&r select predefined selection type:"
 msgstr "Alebo zvoľte preddefinovaný typ výbe&ru:"
+
+#: tfrmmasterkey.btntest.caption
+msgid "Test"
+msgstr "Vyskúšať"
+
+#: tfrmmasterkey.caption
+msgid "Create Key"
+msgstr "Vytvoriť kľúč"
+
+#: tfrmmasterkey.gbkeytransform.caption
+msgid "Key transformation"
+msgstr "Transformácia kľúča"
+
+#: tfrmmasterkey.gbmasterkey.caption
+msgctxt "tfrmmasterkey.gbmasterkey.caption"
+msgid "Main Password"
+msgstr "Hlavné heslo"
+
+#: tfrmmasterkey.lblfooter.caption
+msgid "The more iterations, the harder are dictionary and guessing attacks, but also password store loading/saving takes more time."
+msgstr "Čím viac iterácií, tým ťažšie sú slovníkové a odhadovacie útoky, ale aj načítanie/ukladanie hesiel trvá dlhšie."
+
+#: tfrmmasterkey.lblfunction.caption
+msgid "&Key derivation function:"
+msgstr "Funkcia odvodenia &kľúča:"
+
+#: tfrmmasterkey.lblheader.caption
+msgid "The key is transformed using a key derivation function. This adds a work factor and makes dictionary and guessing attacks harder."
+msgstr "Kľúč sa transformuje pomocou funkcie odvodenia kľúča. To pridáva pracovný faktor a sťažuje útoky pomocou slovníkov a hádania."
+
+#: tfrmmasterkey.lbliterations.caption
+msgid "&Iterations:"
+msgstr "&Iterácie:"
+
+#: tfrmmasterkey.lblmemory.caption
+msgid "&Memory:"
+msgstr "Pa&mäť:"
+
+#: tfrmmasterkey.lblparallelism.caption
+msgid "&Parallelism:"
+msgstr "&Paralelizmus:"
+
+#: tfrmmasterkey.lblpassword.caption
+msgid "Pass&word:"
+msgstr "&Heslo:"
+
+#: tfrmmasterkey.lblrepeat.caption
+msgid "&Repeat password:"
+msgstr "&Opakovať heslo:"
+
+#: tfrmmasterkey.lbltext.caption
+msgid "Specify a new key, which will be used to encrypt the password store."
+msgstr "Určite nový kľúč, ktorý sa bude používať na šifrovanie úložiska hesiel."
+
+#: tfrmmasterkey.lblunit.caption
+msgctxt "tfrmmasterkey.lblunit.caption"
+msgid "MB"
+msgstr "MB"
 
 #: tfrmmkdir.caption
 msgid "Create new directory"
@@ -3490,6 +3634,10 @@ msgstr "Vyvolať ponuku relatívnej cesty"
 msgid "Load Last Preset"
 msgstr "Načítať poslednú predvoľbu"
 
+#: tfrmmultirename.actloadnamesfromclipboard.caption
+msgid "Load Names from Clipboard"
+msgstr "Načítať názvy zo schránky"
+
 #: tfrmmultirename.actloadnamesfromfile.caption
 msgid "Load Names from File..."
 msgstr "Načítať názvy zo súboru..."
@@ -3634,6 +3782,14 @@ msgstr "Nahradiť len raz na súbor"
 #: tfrmmultirename.cbregexp.caption
 msgid "Regular e&xpressions"
 msgstr "&Regulárne výrazy"
+
+#: tfrmmultirename.cbrepext.caption
+msgid "E"
+msgstr "E"
+
+#: tfrmmultirename.cbrepext.hint
+msgid "Replace also in file extensions"
+msgstr "Nahradiť aj v príponách súborov"
 
 #: tfrmmultirename.cbusesubs.caption
 msgid "&Use substitution"
@@ -3920,7 +4076,7 @@ msgstr "Použiť názov archívu bez prípony ako zoznam"
 
 #: tfrmoptionsarchivers.chkhide.caption
 msgid "Show as normal files"
-msgstr ""
+msgstr "Zobraziť ako normálne súbory"
 
 #: tfrmoptionsarchivers.ckbarchiverunixfileattributes.caption
 msgid "Uni&x file attributes"
@@ -4150,11 +4306,11 @@ msgstr "Binárny mód"
 
 #: tfrmoptionscolors.dbbookmode.caption
 msgid "Book Mode"
-msgstr "Režim prezerania knihy"
+msgstr "Režim knihy"
 
 #: tfrmoptionscolors.dbimagemode.caption
 msgid "Image Mode"
-msgstr "Typ obrázku"
+msgstr "Režim obrázku"
 
 #: tfrmoptionscolors.dbtextmode.caption
 msgid "Text Mode"
@@ -4180,7 +4336,11 @@ msgstr "Kategória:"
 
 #: tfrmoptionscolors.lbldeleted.caption
 msgid "Deleted:"
-msgstr "Vymazať:"
+msgstr "Vymazané:"
+
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
+msgstr ""
 
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
@@ -4188,7 +4348,7 @@ msgstr "Chyba:"
 
 #: tfrmoptionscolors.lblimagebackground1.caption
 msgid "Background 1:"
-msgstr "Pozadie 2:"
+msgstr "Pozadie 1:"
 
 #: tfrmoptionscolors.lblimagebackground2.caption
 msgctxt "tfrmoptionscolors.lblimagebackground2.caption"
@@ -4201,19 +4361,19 @@ msgstr "&Indikátor Zadnej Farby:"
 
 #: tfrmoptionscolors.lblindcolor.caption
 msgid "&Indicator Fore Color:"
-msgstr "&Indikátor Prednej Farby:"
+msgstr "&Indikátor farby popredia:"
 
 #: tfrmoptionscolors.lblindthresholdcolor.caption
 msgid "Indicator &Threshold Color:"
-msgstr "&Indikátor Prednej Farby:"
+msgstr "Indikátor &hraničnej farby:"
 
 #: tfrmoptionscolors.lblinformation.caption
 msgid "Information:"
-msgstr "Nastavenie:"
+msgstr "Informácie:"
 
 #: tfrmoptionscolors.lblleft.caption
 msgid "Left:"
-msgstr "&Ľavý:"
+msgstr "Ľavý:"
 
 #: tfrmoptionscolors.lblmodified.caption
 msgctxt "tfrmoptionscolors.lblmodified.caption"
@@ -4227,7 +4387,12 @@ msgstr "Upravený:"
 
 #: tfrmoptionscolors.lblright.caption
 msgid "Right:"
-msgstr "&Pravý:"
+msgstr "Pravý:"
+
+#: tfrmoptionscolors.lblselection.caption
+msgctxt "tfrmoptionscolors.lblselection.caption"
+msgid "Selection:"
+msgstr "Výber:"
 
 #: tfrmoptionscolors.lblsuccess.caption
 msgctxt "tfrmoptionscolors.lblsuccess.caption"
@@ -4240,7 +4405,7 @@ msgstr "Neznáme:"
 
 #: tfrmoptionscolors.rgdarkmode.caption
 msgid "State"
-msgstr "Otočiť"
+msgstr "Stav"
 
 #: tfrmoptionscolumnsview.cbcolumnstitlelikevalues.caption
 msgid "Column titles alignment &like values"
@@ -4482,31 +4647,6 @@ msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNALLUSEINVERTEDSELECTION.HINT"
 msgid "Apply modification to all columns"
 msgstr "Použiť zmenu na všetky stĺpce"
 
-#: tfrmoptionscustomcolumns.btnbackcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNBACKCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnbackcolor2.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNBACKCOLOR2.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorbordercolor.caption
-msgctxt "tfrmoptionscustomcolumns.btncursorbordercolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNCURSORCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursortext.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNCURSORTEXT.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btndeleteconfigcolumns.caption
 msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNDELETECONFIGCOLUMNS.CAPTION"
 msgid "&Delete"
@@ -4517,29 +4657,9 @@ msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNFONT.CAPTION"
 msgid "..."
 msgstr "..."
 
-#: tfrmoptionscustomcolumns.btnforecolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNFORECOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btngotosetdefault.caption
 msgid "Go to set default"
 msgstr "Nastaviť predvolené"
-
-#: tfrmoptionscustomcolumns.btninactivecursorcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNINACTIVECURSORCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btninactivemarkcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNINACTIVEMARKCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnmarkcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNMARKCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionscustomcolumns.btnnewconfig.caption
 msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNNEWCONFIG.CAPTION"
@@ -5267,7 +5387,7 @@ msgstr "Umožňuje odsadiť striešku, keď sa nový riadok vytvorí pomocou <En
 
 #: tfrmoptionseditor.chkgroupundo.caption
 msgid "Group Undo"
-msgstr "Skupina"
+msgstr "Zoskupiť zrušenie"
 
 #: tfrmoptionseditor.chkgroupundo.hint
 msgid "All continuous changes of the same type will be processed in one call instead of undoing/redoing each one"
@@ -5360,11 +5480,6 @@ msgstr "Pozadie"
 #: tfrmoptionseditorcolors.btnresetmask.hint
 msgid "Reset"
 msgstr "Obnoviť"
-
-#: tfrmoptionseditorcolors.btnsavemask.hint
-msgctxt "TFRMOPTIONSEDITORCOLORS.BTNSAVEMASK.HINT"
-msgid "Save"
-msgstr "Uložiť"
 
 #: tfrmoptionseditorcolors.bvlattributesection.caption
 msgid "Element Attributes"
@@ -6003,6 +6118,14 @@ msgstr "Operácie kopírovania"
 msgid "&Delete operation"
 msgstr "Operácie zmazania"
 
+#: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
+msgid "Delete hidden/system files"
+msgstr ""
+
+#: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
+msgid "Delete read-only files"
+msgstr ""
+
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgid "Dele&te to recycle bin (Shift key reverses this setting)"
 msgstr "Vymazať do koša (klávesa Shift ruší toto nastavenie)"
@@ -6215,6 +6338,10 @@ msgstr "Použiť vlastné skratky:"
 msgid "Sorting"
 msgstr "Triedenie"
 
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr "1K ="
+
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
 msgstr "&Byte:"
@@ -6279,6 +6406,14 @@ msgstr "&Terabyte:"
 msgid "&Move updated files:"
 msgstr "Presunúť aktualizované súbory:"
 
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr "1000"
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr "1024"
+
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
 msgid "&Add"
@@ -6341,15 +6476,15 @@ msgstr "Označenie/Odznačenie položiek"
 msgid "Default attribute mask value to use:"
 msgstr "Predvolená hodnota atribútu masky, ktorá sa má použiť:"
 
+#: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
+msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
+msgid "Extra line span:"
+msgstr "Rozsah ďalšieho riadku:"
+
 #: tfrmoptionsfiletypescolors.btnaddcategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNADDCATEGORY.CAPTION"
 msgid "A&dd"
 msgstr "Pri&dať"
-
-#: tfrmoptionsfiletypescolors.btnapplycategory.caption
-msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNAPPLYCATEGORY.CAPTION"
-msgid "A&pply"
-msgstr "&Použiť"
 
 #: tfrmoptionsfiletypescolors.btndeletecategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNDELETECATEGORY.CAPTION"
@@ -6512,6 +6647,16 @@ msgstr "Parametre"
 msgid "Controls"
 msgstr "Ovládanie"
 
+#: tfrmoptionsicloud.appslistview.columns[0].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[0].caption"
+msgid "Applications"
+msgstr "Aplikácie"
+
+#: tfrmoptionsicloud.appslistview.columns[1].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[1].caption"
+msgid "Count of Contents"
+msgstr "Obsah"
+
 #: tfrmoptionsicons.cbiconsexclude.caption
 msgctxt "TFRMOPTIONSICONS.CBICONSEXCLUDE.CAPTION"
 msgid "For the following &paths and their subdirectories:"
@@ -6603,6 +6748,32 @@ msgstr "&Ignorovať (nezobrazovať) nasledujúce súbory a priečinky:"
 #: tfrmoptionsignorelist.lblsavein.caption
 msgid "&Save in:"
 msgstr "Uložiť do:"
+
+#: tfrmoptionskeyboard.cbfnkey.caption
+msgid ""
+"Force F1, F2, etc. to be treated as function keys\n"
+"ignore the settings in System Settings > Keyboard"
+msgstr ""
+"Nastaviť klávesy F1, F2 atď. tak, aby sa správali ako funkčné klávesy\n"
+"ignorovať nastavenia v časti Systémové nastavenia > Klávesnica"
+
+#: tfrmoptionskeyboard.cbfnkey.hint
+msgid ""
+"This feature requires additional system permission.\n"
+"\n"
+"Enabling it will automatically guide you to the\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
+"\n"
+"Each time a new version of DC is installed, you must first\n"
+"remove DC from the list and then add it back in."
+msgstr ""
+"Táto funkcia vyžaduje dodatočné systémové oprávnenie.\n"
+"\n"
+"Po jej aktivácii budete automaticky nasmerovaní do\n"
+"Nastavenia systému > Súkromie a bezpečnosť > Panel prístupnosti.\n"
+"\n"
+"Pri každej inštalácii novej verzie DC musíte najskôr\n"
+"odstrániť DC zo zoznamu a potom ho znova pridať."
 
 #: tfrmoptionskeyboard.cblynxlike.caption
 msgid "Le&ft, Right arrows change directory (Lynx-like movement)"
@@ -6788,11 +6959,6 @@ msgstr "Zaznamenávať operácie"
 msgid "Operation status"
 msgstr "Stav operácie"
 
-#: tfrmoptionsmisc.btnoutputpathfortoolbar.caption
-msgctxt "TFRMOPTIONSMISC.BTNOUTPUTPATHFORTOOLBAR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionsmisc.btnrelativeoutputpathfortoolbar.hint
 msgctxt "TFRMOPTIONSMISC.BTNRELATIVEOUTPUTPATHFORTOOLBAR.HINT"
 msgid "Some functions to select appropriate path"
@@ -6901,6 +7067,11 @@ msgstr "Textový kurzor už nesleduje kurzor myši"
 msgid "By clic&king on icon"
 msgstr "Kliknutím na ikonu"
 
+#: tfrmoptionsmouse.chkzoomwithctrlwheel.caption
+msgctxt "tfrmoptionsmouse.chkzoomwithctrlwheel.caption"
+msgid "Zoom with Ctrl + Scroll Wheel"
+msgstr "Zväčšenie pomocou klávesy Ctrl + kolieska myši"
+
 #: tfrmoptionsmouse.gbopenwith.caption
 msgctxt "tfrmoptionsmouse.gbopenwith.caption"
 msgid "Open with"
@@ -6913,6 +7084,11 @@ msgstr "Skrolovanie"
 #: tfrmoptionsmouse.gbselection.caption
 msgid "Selection"
 msgstr "Výber"
+
+#: tfrmoptionsmouse.gbzoom.caption
+msgctxt "tfrmoptionsmouse.gbzoom.caption"
+msgid "Zoom"
+msgstr "Priblíženie"
 
 #: tfrmoptionsmouse.lblmousemode.caption
 msgid "&Mode:"
@@ -7140,8 +7316,8 @@ msgstr "Názov súboru"
 
 #: tfrmoptionspluginswfx.lblplugindescription.caption
 msgctxt "tfrmoptionspluginswfx.lblplugindescription.caption"
-msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like Palm/PocketPC."
-msgstr "Zásuvné moduly súborových systémov umožnia prístup k bežne nedostupným médiám ako sú napr. externé zariadenia (Palm/PocketPC)."
+msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like smartphones."
+msgstr "Zásuvné moduly súborového systému umožňujú prístup k diskom, ktoré sú pre operačný systém nedostupné, alebo k externým zariadeniam, ako sú smartfóny."
 
 #: tfrmoptionspluginswfx.stgplugins.columns[0].title.caption
 msgctxt "tfrmoptionspluginswfx.stgplugins.columns[0].title.caption"
@@ -7267,7 +7443,11 @@ msgstr "Na kartách zobraziť tlačidlo zavrieť"
 
 #: tfrmoptionstabs.cbtabsshowdriveletter.caption
 msgid "Always show drive letter in tab title"
-msgstr "Vždy zobraziť písmeno jednotky v názve karty"
+msgstr "Vždy zobraziť písmeno disku v názve karty"
+
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr ""
 
 #: tfrmoptionstabs.gbtabs.caption
 msgid "Folder tabs headers"
@@ -7419,11 +7599,6 @@ msgstr "&Vložiť nové tlačidlo"
 msgid "Select"
 msgstr "Vybrať"
 
-#: tfrmoptionstoolbarbase.btnopenfile.caption
-msgctxt "tfrmoptionstoolbarbase.BTNOPENFILE.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstoolbarbase.btnother.caption
 msgctxt "tfrmoptionstoolbarbase.btnother.caption"
 msgid "Other..."
@@ -7432,11 +7607,6 @@ msgstr "Iné ..."
 #: tfrmoptionstoolbarbase.btnremovehotkey.caption
 msgid "Remove hotke&y"
 msgstr "V&ymazať klávesovú skratku"
-
-#: tfrmoptionstoolbarbase.btnstartpath.caption
-msgctxt "tfrmoptionstoolbarbase.BTNSTARTPATH.CAPTION"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionstoolbarbase.btnsuggestiontooltip.caption
 msgid "Suggest"
@@ -7840,7 +8010,7 @@ msgstr "hneď pred aktuálny výber"
 
 #: tfrmoptionstoolbarbase.rblinebreak.caption
 msgid "Line break"
-msgstr ""
+msgstr "Zalomenie riadku"
 
 #: tfrmoptionstoolbarbase.rbseparator.caption
 msgid "Separator"
@@ -7936,11 +8106,6 @@ msgstr "Kopírovať"
 msgctxt "tfrmoptionstooltips.btndeletetooltipsfiletype.caption"
 msgid "Delete"
 msgstr "Vymazať"
-
-#: tfrmoptionstooltips.btnfieldslist.caption
-msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSLIST.CAPTION"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionstooltips.btnfieldssearchtemplate.hint
 msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSSEARCHTEMPLATE.HINT"
@@ -8153,7 +8318,7 @@ msgstr "Zmeňte farbu na ľavej strane a uvidíte tu náhľad toho, ako budú vy
 
 #: tfrmoptionsviewer.gbinternalviewer.caption
 msgid "Internal viewer options"
-msgstr "Možnosti interného editora"
+msgstr "Možnosti interného prehliadača"
 
 #: tfrmoptionsviewer.lblnumbercolumnsviewer.caption
 msgid "&Number of columns in book viewer"
@@ -8188,10 +8353,6 @@ msgstr "Pre&sunúť do archívu"
 #: tfrmpackdlg.cbmultivolume.caption
 msgid "&Multiple disk archive"
 msgstr "&Viaczväzkový archív"
-
-#: tfrmpackdlg.cbotherplugins.caption
-msgid "=>"
-msgstr "=>"
 
 #: tfrmpackdlg.cbputintarfirst.caption
 msgid "P&ut in the TAR archive first"
@@ -8310,6 +8471,14 @@ msgstr "Aa"
 #: tfrmquicksearch.sbcasesensitive.hint
 msgid "Case Sensitive"
 msgstr "Rozlišovať veľkosť písmen"
+
+#: tfrmquicksearch.sbdiacritics.caption
+msgid "Ďï"
+msgstr "Ďï"
+
+#: tfrmquicksearch.sbdiacritics.hint
+msgid "Diacritics and ligatures"
+msgstr "Diakritika a ligatúry"
 
 #: tfrmquicksearch.sbdirectories.caption
 msgid "D"
@@ -8447,6 +8616,26 @@ msgstr "Vybrať podľa &názvu/prípony:"
 msgid "&2."
 msgstr "&2."
 
+#: tfrmselectfileproperties.chkattributes.caption
+msgctxt "tfrmselectfileproperties.chkattributes.caption"
+msgid "File &attributes"
+msgstr ""
+
+#: tfrmselectfileproperties.chkpermissions.caption
+msgctxt "tfrmselectfileproperties.chkpermissions.caption"
+msgid "&Permissions /  Ownership"
+msgstr ""
+
+#: tfrmselectfileproperties.chktime.caption
+msgctxt "tfrmselectfileproperties.chktime.caption"
+msgid "&Timestamp (date+time)"
+msgstr ""
+
+#: tfrmselectfileproperties.chkxattributes.caption
+msgctxt "tfrmselectfileproperties.chkxattributes.caption"
+msgid "&Extended attributes"
+msgstr ""
+
 #: tfrmselectpathrange.buttonpanel.cancelbutton.caption
 msgctxt "tfrmselectpathrange.buttonpanel.cancelbutton.caption"
 msgid "&Cancel"
@@ -8546,6 +8735,26 @@ msgctxt "TFRMSETFILEPROPERTIES.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "&Zrušiť"
 
+#: tfrmsetfileproperties.btnloadadv.caption
+msgctxt "tfrmsetfileproperties.btnloadadv.caption"
+msgid "Advanced(&0)..."
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromclipboard.caption
+msgctxt "tfrmsetfileproperties.btnloadfromclipboard.caption"
+msgid "First file in clipboard(&3)"
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromsource.caption
+msgctxt "tfrmsetfileproperties.btnloadfromsource.caption"
+msgid "File under cursor in active panel (source)(&1)"
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromtarget.caption
+msgctxt "tfrmsetfileproperties.btnloadfromtarget.caption"
+msgid "File in target(&2)"
+msgstr ""
+
 #: tfrmsetfileproperties.btnok.caption
 msgctxt "TFRMSETFILEPROPERTIES.BTNOK.CAPTION"
 msgid "&OK"
@@ -8605,6 +8814,11 @@ msgstr "Vrátane podpriečinkov"
 msgctxt "tfrmsetfileproperties.chksystem.caption"
 msgid "System"
 msgstr "Systémový"
+
+#: tfrmsetfileproperties.gbloadattributes.caption
+msgctxt "tfrmsetfileproperties.gbloadattributes.caption"
+msgid "Load attributes from"
+msgstr ""
 
 #: tfrmsetfileproperties.gbtimesamp.caption
 msgid "Timestamp properties"
@@ -8695,6 +8909,15 @@ msgctxt "tfrmsetfileproperties.zvlastwritedatetime.textfornulldate"
 msgid " "
 msgstr " "
 
+#: tfrmsetfilepropertiesadvload.gbloadattributes.caption
+msgid "Load these attributes"
+msgstr ""
+
+#: tfrmsetfilepropertiesadvload.rgloadfrom.caption
+msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
+msgid "Load attributes from"
+msgstr ""
+
 #: tfrmsortanything.btnsort.caption
 msgid "&Sort"
 msgstr "&Zoradiť"
@@ -8770,7 +8993,7 @@ msgstr "Double Commander"
 #: tfrmstartingsplash.lblbuild.caption
 msgctxt "TFRMSTARTINGSPLASH.LBLBUILD.CAPTION"
 msgid "Build"
-msgstr "Build"
+msgstr "Zostavenie"
 
 #: tfrmstartingsplash.lblcommit.caption
 msgctxt "tfrmstartingsplash.lblcommit.caption"
@@ -8841,6 +9064,14 @@ msgstr "Cieľ (kde odkaz bude smerovať)"
 msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "Názov odkazu"
+
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr ""
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr ""
 
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
@@ -8923,6 +9154,10 @@ msgstr "asymetrické"
 msgid "by content"
 msgstr "podľa obsahu"
 
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr ""
+
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
 msgstr "ignorovať dátum"
@@ -8932,8 +9167,8 @@ msgid "only selected"
 msgstr "iba vybrané"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
-msgstr "Podpriečinky"
+msgid "subdirs"
+msgstr "podpriečinky"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
 msgid "Show:"
@@ -9018,6 +9253,10 @@ msgstr "!="
 msgid "singles"
 msgstr "jednotlivé"
 
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
+msgstr ""
+
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
 msgstr "Prosím, stlačte \"Porovnať\" pre spustenie"
@@ -9030,6 +9269,23 @@ msgstr "Synchronizovať"
 #: tfrmsyncdirsperformdlg.chkconfirmoverwrites.caption
 msgid "Confirm overwrites"
 msgstr "Potvrdiť prepísanie"
+
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr ""
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr ""
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr ""
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
@@ -9281,7 +9537,7 @@ msgstr "Prejsť na riadok"
 
 #: tfrmviewer.actimagecenter.caption
 msgid "Center"
-msgstr "Centrovať"
+msgstr "Na stred"
 
 #: tfrmviewer.actloadnextfile.caption
 msgid "&Next"
@@ -9289,7 +9545,7 @@ msgstr "&Další"
 
 #: tfrmviewer.actloadnextfile.hint
 msgid "Load Next File"
-msgstr "Načítať Nasledujúci Súbor"
+msgstr "Načítať nasledujúci súbor"
 
 #: tfrmviewer.actloadprevfile.caption
 msgid "&Previous"
@@ -9297,7 +9553,7 @@ msgstr "&Predchádzajúci"
 
 #: tfrmviewer.actloadprevfile.hint
 msgid "Load Previous File"
-msgstr "Načítať Predchádzajúci Súbor"
+msgstr "Načítať predchádzajúci súbor"
 
 #: tfrmviewer.actmirrorhorz.caption
 msgid "Mirror Horizontally"
@@ -9476,6 +9732,7 @@ msgid "&Wrap text"
 msgstr "&Zalomiť text"
 
 #: tfrmviewer.actzoom.caption
+msgctxt "tfrmviewer.actzoom.caption"
 msgid "Zoom"
 msgstr "Priblíženie"
 
@@ -9774,14 +10031,6 @@ msgctxt "TWFXPLUGINCOPYMOVEOPERATIONOPTIONSUI.LBLFILEEXISTS.CAPTION"
 msgid "When file exists"
 msgstr "Ak súbor existuje"
 
-#: uaccentsutils.rsstraccents
-msgid "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;À;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-msgstr "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;À;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-
-#: uaccentsutils.rsstraccentsstripped
-msgid "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-msgstr "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-
 #: uadministrator.rselevationrequired
 msgid "You need to provide administrator permission"
 msgstr "Potrebujete povolenia administrátora"
@@ -10033,6 +10282,7 @@ msgid "KB"
 msgstr "KB"
 
 #: ulng.rsdefaultpersonalizedabbrevmega
+msgctxt "ulng.rsdefaultpersonalizedabbrevmega"
 msgid "MB"
 msgstr "MB"
 
@@ -10087,6 +10337,11 @@ msgstr " Zhoduje sa: "
 #: ulng.rsdiffmodifies
 msgid " Modifies: "
 msgstr " Upraví: "
+
+#: ulng.rsdiffshow
+msgctxt "ulng.rsdiffshow"
+msgid "&Show"
+msgstr "&Zobraziť"
 
 #: ulng.rsdifftextdifferenceencoding
 msgctxt "ulng.rsdifftextdifferenceencoding"
@@ -10272,7 +10527,7 @@ msgstr "Formát rozšíreného textu;HTML formát;Unicode formát;Formát jednod
 
 #: ulng.rsdrivefreespaceindicator
 msgid "Drive Free Space Indicator"
-msgstr "Indikátor Voľného Miesta na Disku"
+msgstr "Indikátor voľného miesta na disku"
 
 #: ulng.rsdrivenolabel
 msgid "<no label>"
@@ -10294,6 +10549,22 @@ msgstr "Ísť na riadok:"
 msgctxt "ulng.rseditgotolinetitle"
 msgid "Goto Line"
 msgstr "Prejsť na riadok"
+
+#: ulng.rsedithintcursorpos
+msgid "Cursor Position"
+msgstr "Poloha kurzora"
+
+#: ulng.rsedithintinsertmode
+msgid "Insert Mode"
+msgstr "Režim vkladania"
+
+#: ulng.rsedithintmodified
+msgid "Modified"
+msgstr "Upravené"
+
+#: ulng.rsedithintselectionmode
+msgid "Selection Mode"
+msgstr "Režim výberu"
 
 #: ulng.rseditnewfile
 msgid "new.txt"
@@ -10324,6 +10595,26 @@ msgstr "V&pred"
 msgctxt "ulng.rseditsearchreplace"
 msgid "Replace"
 msgstr "Nahradiť"
+
+#: ulng.rseditstatinsertmodeins
+msgid "INS"
+msgstr "INS"
+
+#: ulng.rseditstatinsertmodeovr
+msgid "OVR"
+msgstr "OVR"
+
+#: ulng.rseditstatselmodecol
+msgid "COL"
+msgstr "COL"
+
+#: ulng.rseditstatselmodeline
+msgid "LINE"
+msgstr "LINE"
+
+#: ulng.rseditstatselmodenorm
+msgid "NORM"
+msgstr "NORM"
 
 #: ulng.rseditwithexternaleditor
 msgid "with external editor"
@@ -10442,6 +10733,11 @@ msgstr "Súbory panela nástrojov DC"
 msgid ".xml Config files"
 msgstr "Konfiguračné súbory .xml"
 
+#: ulng.rsfindconfirmafteraddtostash
+#, object-pascal-format
+msgid "%d files/directories have been added. Close the search window and open %s now?"
+msgstr ""
+
 #: ulng.rsfinddefinetemplate
 msgid "Define template"
 msgstr "Definovať šablónu"
@@ -10490,6 +10786,10 @@ msgstr "Prehľadávam"
 msgctxt "ulng.rsfindsearchfiles"
 msgid "Find files"
 msgstr "Hľadať súbory"
+
+#: ulng.rsfindselectdrives
+msgid "Select drives"
+msgstr "Vybrať disky"
 
 #: ulng.rsfindtimeofscan
 msgid "Time of scan: "
@@ -10739,6 +11039,16 @@ msgstr "Žiadna skratka pomocou \"ENTER\""
 msgid "By command name;By shortcut key (grouped);By shortcut key (one per row)"
 msgstr "Podľa názvu príkazu;Podľa kláv. skratky (zoskupené);Podľa kláv. skratky (po riadkoch)"
 
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgmessage
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgmessage"
+msgid "It is recommended to download the files first. Otherwise, what is copied is not the content of the files, but the corresponding placeholder files, which will result in hidden files with the .iCloud extension."
+msgstr "Odporúča sa najskôr stiahnuť súbory. V opačnom prípade sa nekopíruje obsah súborov, ale príslušné zástupné súbory, čo bude mať za následok skryté súbory s príponou .iCloud."
+
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgtitle
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgtitle"
+msgid "The operation may contain files that were not downloaded, continue anyway?"
+msgstr "Operácia môže obsahovať súbory, ktoré neboli stiahnuté, pokračovať aj tak?"
+
 #: ulng.rsimporttoolbarproblem
 msgid "Cannot find reference to default bar file"
 msgstr "Nie je možné nájsť odkaz na predvolený bar súbor"
@@ -10767,6 +11077,25 @@ msgstr "B"
 #: ulng.rslistoffindfileswindows
 msgid "List of \"Find files\" windows"
 msgstr "Zoznam okien \"Nájsť súbory\""
+
+#: ulng.rsmacosassignfindertagstomultiitems
+#, object-pascal-format
+msgid "Assign tags to %d items"
+msgstr "Priradiť štítky k %d položkám"
+
+#: ulng.rsmacosconnectserverprompt
+msgid ""
+"URL:\n"
+"(eg. smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+msgstr ""
+"URL adresa:\n"
+"(napr. smb://server/share; https://dav.server.com; nfs://server/cesta)\n"
+" "
+
+#: ulng.rsmacosconnectservertitle
+msgid "SMB / Samba / WebDAV / NFS ..."
+msgstr "SMB / Samba / WebDAV / NFS ..."
 
 #: ulng.rsmarkminus
 msgid "Unselect mask"
@@ -10799,25 +11128,25 @@ msgstr "Zadajte názov nového vlastného stĺpca"
 #: ulng.rsmenumacosaddfindertag
 #, object-pascal-format
 msgid "Add \"%s\""
-msgstr ""
+msgstr "Pridať \"%s\""
 
 #: ulng.rsmenumacoseditfindertags
 msgctxt "ulng.rsmenumacoseditfindertags"
 msgid "Edit Finder Tags..."
-msgstr ""
+msgstr "Upraviť štítky Finder..."
 
 #: ulng.rsmenumacosgrantpermissiontosupportfindertags
 msgid "Grant \"Full Disk Access\" permission to support Finder Tags..."
-msgstr ""
+msgstr "Udeliť oprávnenie „Plný prístup k disku“ na podporu štítkov aplikácie Finder..."
 
 #: ulng.rsmenumacosremovefindertag
 #, object-pascal-format
 msgid "Remove \"%s\""
-msgstr ""
+msgstr "Odstrániť \"%s\""
 
 #: ulng.rsmenumacosshare
 msgid "Share..."
-msgstr "Zbaliť sem..."
+msgstr "Zdieľať..."
 
 #: ulng.rsmfstbiairdroptips
 msgctxt "ulng.rsmfstbiairdroptips"
@@ -10850,10 +11179,9 @@ msgstr "Príkaz"
 
 #: ulng.rsmfstbicomparetips
 msgid "Compare by Contents..."
-msgstr ""
+msgstr "Porovnať podľa obsahu..."
 
 #: ulng.rsmfstbicomparetitle
-#, fuzzy
 msgctxt "ulng.rsmfstbicomparetitle"
 msgid "Compare"
 msgstr "Porovnať"
@@ -10861,29 +11189,48 @@ msgstr "Porovnať"
 #: ulng.rsmfstbieditfindertagtips
 msgctxt "ulng.rsmfstbieditfindertagtips"
 msgid "Edit Finder Tags..."
-msgstr ""
+msgstr "Upraviť štítky Finder..."
 
 #: ulng.rsmfstbieditfindertagtitle
 msgid "EditTag"
-msgstr ""
+msgstr "Upraviť štítok"
 
 #: ulng.rsmfstbiedittips
 msgid "Edit..."
-msgstr ""
+msgstr "Upraviť..."
 
 #: ulng.rsmfstbiedittitle
-#, fuzzy
 msgctxt "ulng.rsmfstbiedittitle"
 msgid "Edit"
 msgstr "Upraviť"
 
 #: ulng.rsmfstbifinderrevealtips
 msgid "Reveal in Finder"
-msgstr "Zobraziť vo vyhľadávači"
+msgstr "Zobraziť v aplikácii Finder"
 
 #: ulng.rsmfstbifinderrevealtitle
 msgid "Finder"
 msgstr "Vyhľadávač"
+
+#: ulng.rsmfstbigobackwardtips
+msgctxt "ulng.rsmfstbigobackwardtips"
+msgid "Backward"
+msgstr "Späť"
+
+#: ulng.rsmfstbigobackwardtitle
+msgctxt "ulng.rsmfstbigobackwardtitle"
+msgid "Backward"
+msgstr "Späť"
+
+#: ulng.rsmfstbigoforwardtips
+msgctxt "ulng.rsmfstbigoforwardtips"
+msgid "Forward"
+msgstr "Dopredu"
+
+#: ulng.rsmfstbigoforwardtitle
+msgctxt "ulng.rsmfstbigoforwardtitle"
+msgid "Forward"
+msgstr "Dopredu"
 
 #: ulng.rsmfstbigotips
 msgctxt "ulng.rsmfstbigotips"
@@ -10903,13 +11250,41 @@ msgstr "Prepnúť režim s horizontálnymi panelmi"
 msgid "HorzSplit"
 msgstr "Horizontálne rozdelenie"
 
+#: ulng.rsmfstbiiclouddrivetips
+msgctxt "ulng.rsmfstbiiclouddrivetips"
+msgid "iCloud Drive"
+msgstr "iCloud Disk"
+
+#: ulng.rsmfstbiiclouddrivetitle
+msgctxt "ulng.rsmfstbiiclouddrivetitle"
+msgid "iCloud Drive"
+msgstr "iCloud Disk"
+
+#: ulng.rsmfstbinetworktips
+msgctxt "ulng.rsmfstbinetworktips"
+msgid "network"
+msgstr "sieť"
+
+#: ulng.rsmfstbinetworktitle
+msgctxt "ulng.rsmfstbinetworktitle"
+msgid "network"
+msgstr "sieť"
+
 #: ulng.rsmfstbiprivilegetips
 msgid "As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add \"Double Commander.app\" to the \"Full Disk Access\" list to complete the authorization."
-msgstr ""
+msgstr "Double Commander ako správca súborov vyžaduje plné oprávnenie na prístup k disku. Kliknutím na toto tlačidlo sa zobrazí stránka systémových nastavení MacOS. Do zoznamu „Plný prístup na disk“ prosím pridajte „Double Commander.app“, aby ste dokončili autorizáciu."
+
+#: ulng.rsmfstbiprivilegetips2
+msgid "If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete."
+msgstr "Ak ma vidíte, znamená to, že DC ešte nebolo autorizované. Akonáhle bude autorizácia dokončená, DC ma skryje."
+
+#: ulng.rsmfstbiprivilegetips3
+msgid "You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work."
+msgstr "Pri každej inštalácii novej verzie je potrebné vykonať opätovnú autorizáciu. V tomto prípade je potrebné najskôr odstrániť DC zo zoznamu a potom ho opäť pridať. Keďže nová verzia má odlišné identifikačné údaje, nestačí len zaškrtnúť príslušné políčka."
 
 #: ulng.rsmfstbiprivilegetitle
 msgid "Privilege"
-msgstr ""
+msgstr "Privilégiá"
 
 #: ulng.rsmfstbiquicklooktips
 msgid "macOS Quick Look Panel"
@@ -10929,7 +11304,7 @@ msgstr "Obnoviť"
 
 #: ulng.rsmfstbisearchcombinedtags
 msgid "Search for combined tags..."
-msgstr ""
+msgstr "Vyhľadať kombinované štítky..."
 
 #: ulng.rsmfstbisearchtips
 msgid "Search Files..."
@@ -10982,11 +11357,11 @@ msgstr "Zameniť panely"
 
 #: ulng.rsmfstbisynctips
 msgid "Synchronize Dirs..."
-msgstr ""
+msgstr "Synchronizovať priečinky..."
 
 #: ulng.rsmfstbisynctitle
 msgid "Sync"
-msgstr ""
+msgstr "Synchronizovať"
 
 #: ulng.rsmfstbiterminaltips
 msgid "Open in Terminal"
@@ -11038,6 +11413,16 @@ msgstr "Vysunúť"
 #: ulng.rsmnuextracthere
 msgid "Extract here..."
 msgstr "Rozbaliť sem..."
+
+#: ulng.rsmnuiclouddrivedownloadnow
+msgctxt "ulng.rsmnuiclouddrivedownloadnow"
+msgid "Download Now"
+msgstr "Stiahnuť teraz"
+
+#: ulng.rsmnuiclouddriveremovedownload
+msgctxt "ulng.rsmnuiclouddriveremovedownload"
+msgid "Remove Download"
+msgstr "Odstrániť stiahnutie"
 
 #: ulng.rsmnumount
 msgid "Mount"
@@ -11093,6 +11478,24 @@ msgctxt "ulng.rsmnuview"
 msgid "View"
 msgstr "Zobraziť"
 
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgmessage
+msgid ""
+"Some virtual filesystem contain specific directory structures. When copying from it to a compressed archive, only one directory can be selected at a time, unless the actual locations of the selected directories are all located under the same parent directory.\n"
+"\n"
+"For example, for iCloud Drive, when copying directory from the root to a compressed archive, maybe only one directory should be selected.\n"
+"\n"
+"It is recommended that you follow your usual practice and try to select only one directory when you receive this prompt."
+msgstr ""
+"Niektoré virtuálne súborové systémy obsahujú špecifické štruktúry priečinkov. Pri kopírovaní z nich do komprimovaného archívu je možné vybrať vždy len jeden priečinok, pokiaľ sa skutočné umiestnenia vybraných priečinkov nenachádzajú všetky v rovnakom nadradenom priečinku.\n"
+"\n"
+"Napríklad v prípade iCloud Disku by sa pri kopírovaní priečinka z koreňového priečinka do komprimovaného archívu, by sa mal vybrať len jeden priečinok.\n"
+"\n"
+"Odporúčame postupovať podľa bežnej praxe a pri zobrazení tejto výzvy sa pokúsiť vybrať len jeden priečinok."
+
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgtitle
+msgid "The operation is not supported"
+msgstr "Operácia nie je podporovaná"
+
 #: ulng.rsmsgaccount
 msgid "Account:"
 msgstr "Účet:"
@@ -11130,6 +11533,10 @@ msgstr ""
 #: ulng.rsmsgcanceloperation
 msgid "Are you sure that you want to cancel this operation?"
 msgstr "Ste si istí, že chcete túto operáciu zrušiť?"
+
+#: ulng.rsmsgcannotchangetarget
+msgid "You cannot change a target location!"
+msgstr "Nemôžete zmeniť cieľovú polohu!"
 
 #: ulng.rsmsgcannotcopymoveitself
 #, object-pascal-format
@@ -11172,7 +11579,7 @@ msgstr "Potvrdenie parametra"
 #: ulng.rsmsgcommandnotfound
 #, object-pascal-format
 msgid "Command not found! (%s)"
-msgstr "%s nebol nájdený!"
+msgstr "Príkaz nebol nájdený! (%s)"
 
 #: ulng.rsmsgconfirmquit
 msgid "Are you sure you want to quit?"
@@ -11816,6 +12223,16 @@ msgstr "Nesprávne úvodzovky"
 msgid "Invalid selection."
 msgstr "Neplatný výber."
 
+#: ulng.rsmsgkeytransformerror
+#, object-pascal-format
+msgid "The key transformation failed (error code %d)!"
+msgstr "Transformácia kľúča zlyhala (kód chyby %d)!"
+
+#: ulng.rsmsgkeytransformtime
+#, object-pascal-format
+msgid "The key transformation took %f seconds."
+msgstr "Transformácia kľúča trvala %f sekúnd."
+
 #: ulng.rsmsgloadingfilelist
 msgid "Loading file list..."
 msgstr "Nahrávam zoznam súborov..."
@@ -11917,11 +12334,12 @@ msgid "Wipe directory %s"
 msgstr "Bezpečne vymazať priečinok %s"
 
 #: ulng.rsmsgmasterpassword
-msgid "Master Password"
+msgctxt "ulng.rsmsgmasterpassword"
+msgid "Main Password"
 msgstr "Hlavné heslo"
 
 #: ulng.rsmsgmasterpasswordenter
-msgid "Please enter the master password:"
+msgid "Please enter the main password:"
 msgstr "Prosím, zadajte hlavné heslo:"
 
 #: ulng.rsmsgnewfile
@@ -13323,6 +13741,26 @@ msgctxt "ulng.rsoptionseditorplugins"
 msgid "Plugins"
 msgstr "Zásuvné moduly"
 
+#: ulng.rsoptionseditorpluginsdsx
+msgid "Search plugins"
+msgstr "Zásuvné moduly vyhľadávania"
+
+#: ulng.rsoptionseditorpluginswcx
+msgid "Packer plugins"
+msgstr "Zásuvné moduly komprimácie"
+
+#: ulng.rsoptionseditorpluginswdx
+msgid "Content plugins"
+msgstr "Zásuvné moduly pre obsah"
+
+#: ulng.rsoptionseditorpluginswfx
+msgid "File system plugins"
+msgstr "Zásuvné moduly súborového systému"
+
+#: ulng.rsoptionseditorpluginswlx
+msgid "Viewer plugins"
+msgstr "Zásuvné moduly pre zobrazenie"
+
 #: ulng.rsoptionseditorquicksearch
 msgid "Quick search/filter"
 msgstr "Rýchle hľadanie/filter"
@@ -13445,8 +13883,8 @@ msgid "&Files;Di&rectories;Files a&nd Directories"
 msgstr "Súbory;Priečinky;Súbory a Priečinky"
 
 #: ulng.rsoptsearchopt
-msgid "&Hide filter panel when not focused;Keep saving setting modifications for next session"
-msgstr "Skryť filter panelu, keď nie je aktívny;Ponechať zmeny uloženia nastavení pre ďalšiu reláciu"
+msgid "Ignore &diacritics and ligatures;&Hide filter panel when not focused;Keep saving setting modifications for next session"
+msgstr "Ignorovať &diakritiku a ligatúry;&Skryť panel filtrov, ak nie je aktívny;Ukladať zmeny nastavení pre ďalšiu reláciu"
 
 #: ulng.rsoptsortcasesens
 msgid "not case sensitive;according to locale settings (aAbBcC);first upper then lower case (ABCabc)"
@@ -13817,6 +14255,10 @@ msgstr "Automatické;1457664B - 3.5\" Vysoká hustota 1.44M;1213952B - 5.25\" Vy
 msgid "Select directory:"
 msgstr "Zvoľte priečinok:"
 
+#: ulng.rsstashname
+msgid "Stash"
+msgstr "Stash"
+
 #: ulng.rsstrpreviewjustpreview
 msgid "Just preview"
 msgstr "Iba náhľad"
@@ -14123,10 +14565,12 @@ msgid "Will show a simple message"
 msgstr "Zobrazí jednoduchú správu"
 
 #: ulng.rsvarsourcepanel
+msgctxt "ulng.rsvarsourcepanel"
 msgid "Active panel (source)"
 msgstr "Aktívny panel (zdroj)"
 
 #: ulng.rsvartargetpanel
+msgctxt "ulng.rsvartargetpanel"
 msgid "Inactive panel (target)"
 msgstr "Neaktívny panel (cieľ)"
 

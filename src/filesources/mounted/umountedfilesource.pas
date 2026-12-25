@@ -6,15 +6,16 @@ interface
 
 uses
   Classes, SysUtils, Generics.Collections,
+  Dialogs,
   uFile, uFileSource, uFileSourceManager,
-  uLocalFileSource, uFileSystemFileSource, uFileSystemMoveOperation,
+  uFileSystemFileSource, uArchiveFileSource,
   uFileSourceProperty, uFileSourceOperation, uFileSourceOperationTypes,
-  uDCUtils;
+  uLng, uDCUtils, DCStrUtils;
 
 type
   { IMountedFileSource }
 
-  IMountedFileSource = interface(IFileSource)
+  IMountedFileSource = interface(IFileSystemFileSource)
     ['{47A3B4E6-5C40-A86A-E325-E4ABDC069B42}']
 
     procedure mount( const path: String; const mountPoint: String );
@@ -27,17 +28,19 @@ type
   strict private
     _path: String;
     _point: String;
+    _name: String;
   public
     constructor Create( const path: String; const point: String );
     property path: String read _path;
     property point: String read _point;
+    property name: String read _name;
   end;
 
   TMountPoints = specialize TList<TMountPoint>;
 
   { TMountedFileSource }
 
-  TMountedFileSource = class(TLocalFileSource, IMountedFileSource)
+  TMountedFileSource = class(TFileSystemFileSource, IMountedFileSource)
   private
     _mountPoints: TMountPoints;
   public
@@ -46,44 +49,49 @@ type
     procedure mount( const path: String; const point: String );
     procedure mount( const path: String );
     function getDefaultPointForPath( const path: String ): String; virtual;
-    function getRealPath( const path: String ): String; virtual;
+    function getMountPointFromPath(const realPath: String): TMountPoint;
   public
-    class function CreateFile(const APath: String): TFile; override;
     function GetProcessor: TFileSourceProcessor; override;
-    function GetRootDir(sPath : String): String; override;
-    function GetProperties: TFileSourceProperties; override;
-    function GetOperationsTypes: TFileSourceOperationTypes; override;
-    function CreateListOperation(TargetPath: String): TFileSourceOperation; override;
-    function CreateCopyOperation(var SourceFiles: TFiles; TargetPath: String
-      ): TFileSourceOperation; override;
-    function CreateCopyInOperation(SourceFileSource: IFileSource;
-      var SourceFiles: TFiles; TargetPath: String): TFileSourceOperation;
-      override;
-    function CreateCopyOutOperation(TargetFileSource: IFileSource;
-      var SourceFiles: TFiles; TargetPath: String): TFileSourceOperation;
-      override;
-    function CreateMoveOperation(var SourceFiles: TFiles; TargetPath: String
-      ): TFileSourceOperation; override;
-    function CreateDeleteOperation(var FilesToDelete: TFiles
-      ): TFileSourceOperation; override;
-    function GetLocalName(var aFile: TFile): Boolean; override;
+    function GetRealPath(const APath: String): String; override;
+    function GetVirtualPath(const APath: String): String; override;
+    function GetFileName(aFile: TFile): String; override;
 
+    function GetProperties: TFileSourceProperties; override;
+    function GetParentDir(sPath : String): String; override;
+    function GetRootDir(sPath : String): String; override;
+    function IsPathAtRoot(Path: String): Boolean; override;
+    function CreateListOperation(TargetPath: String): TFileSourceOperation; override;
+    function CreateCreateDirectoryOperation(BasePath: String; DirectoryPath: String): TFileSourceOperation; override;
   public
     property mountPoints: TMountPoints read _mountPoints;
+  end;
+
+  { TMountedFileSourceProcessor }
+
+  TMountedFileSourceProcessor = class( TFileSystemFileSourceProcessor )
+  private
+    procedure detectIfOperateDiffPaths(var params: TFileSourceConsultParams);
+    procedure detectIfCopyDiffPaths(var params: TFileSourceConsultParams);
+    procedure resolveRealPath( var params: TFileSourceConsultParams );
+    procedure calcTargetPath( var params: TFileSourceConsultParams );
+  private
+    procedure consultCopyOperation(var params: TFileSourceConsultParams);
+    procedure consultMoveOperation(var params: TFileSourceConsultParams);
+    procedure consultPackOperation(var params: TFileSourceConsultParams);
+  protected
+    function calcSourcePath(
+      const mountedFS: TMountedFileSource;
+      const targetFS: IFileSource;
+      const realPath: String ): String; virtual;
+  public
+    procedure consultOperation(var params: TFileSourceConsultParams); override;
+    procedure confirmOperation( var params: TFileSourceConsultParams ); override;
   end;
 
 implementation
 
 uses
   uMountedListOperation;
-
-type
-
-  { TMountedFileSourceProcessor }
-
-  TMountedFileSourceProcessor = class( TDefaultFileSourceProcessor )
-    procedure consultBeforeOperate( var params: TFileSourceConsultParams ); override;
-  end;
 
 var
   mountedFileSourceProcessor: TMountedFileSourceProcessor;
@@ -94,6 +102,7 @@ constructor TMountPoint.Create(const path: String; const point: String);
 begin
   _path:= path;
   _point:= point;
+  _name:= ExcludeLeadingPathDelimiter(ExcludeTrailingPathDelimiter( _point ));
 end;
 
 { TMountedFileSource }
@@ -102,7 +111,6 @@ constructor TMountedFileSource.Create;
 begin
   inherited Create;
   _mountPoints:= TMountPoints.Create;
-  FOperationsClasses[fsoMove]:= TFileSystemMoveOperation.GetOperationClass;
 end;
 
 destructor TMountedFileSource.Destroy;
@@ -141,23 +149,19 @@ begin
   Result:= String.Empty;
 end;
 
-function TMountedFileSource.getRealPath( const path: String ): String;
+function TMountedFileSource.getMountPointFromPath(const realPath: String): TMountPoint;
 var
   mountPoint: TMountPoint;
-  logicPath: String;
+  path: String;
 begin
-  logicPath:= Path.Substring( self.GetRootDir.Length - 1 );
+  Result:= nil;
+  path:= IncludeTrailingPathDelimiter( realPath );
   for mountPoint in _mountPoints do begin
-    if logicPath.StartsWith(mountPoint.point) then begin
-      Result:= mountPoint.path + logicPath.Substring(mountPoint.point.Length);
+    if path.Equals(mountPoint.path) then begin
+      Result:= mountPoint;
       Exit;
     end;
   end;
-end;
-
-class function TMountedFileSource.CreateFile(const APath: String): TFile;
-begin
-  Result:= TFileSystemFileSource.CreateFile( APath );
 end;
 
 function TMountedFileSource.GetProcessor: TFileSourceProcessor;
@@ -165,37 +169,71 @@ begin
   Result:= mountedFileSourceProcessor;
 end;
 
-function TMountedFileSource.GetRootDir(sPath: String): String;
+function TMountedFileSource.GetRealPath( const APath: String ): String;
+var
+  mountPoint: TMountPoint;
+  logicPath: String;
 begin
-  Result:= PathDelim + PathDelim + PathDelim + 'mount' + PathDelim;
+  Result:= EmptyStr;
+  logicPath:= APath.Substring( self.GetRootDir.Length - 1 );
+  logicPath:= IncludeTrailingPathDelimiter( logicPath );
+  for mountPoint in _mountPoints do begin
+    if logicPath.StartsWith(mountPoint.point) then begin
+      Result:= mountPoint.path + logicPath.Substring(mountPoint.point.Length);
+      if NOT APath.EndsWith(PathDelim) then
+        Result:= ExcludeTrailingPathDelimiter(Result);
+      Exit;
+    end;
+  end;
+end;
+
+function TMountedFileSource.GetVirtualPath( const APath: String ): String;
+var
+  mountPoint: TMountPoint;
+  logicPath: String;
+begin
+  Result:= EmptyStr;
+  logicPath:= IncludeTrailingPathDelimiter( APath );
+  for mountPoint in _mountPoints do begin
+    if logicPath.StartsWith(mountPoint.path) then begin
+      Result:= self.GetRootDir() +
+               ExcludeLeadingPathDelimiter(mountPoint.point) +
+               APath.Substring(mountPoint.path.Length);
+      Exit;
+    end;
+  end;
+end;
+
+function TMountedFileSource.GetFileName(aFile: TFile): String;
+var
+  mountPoint: TMountPoint;
+begin
+  mountPoint:= self.getMountPointFromPath( aFile.FullPath );
+  if mountPoint <> nil then
+    Result:= mountPoint.name
+  else
+    Result:= inherited;
 end;
 
 function TMountedFileSource.GetProperties: TFileSourceProperties;
 begin
-  Result := [
-    fspDirectAccess, fspListFlatView, fspNoneParent, fspLinksToLocalFiles
-{$IFDEF UNIX}
-  , fspCaseSensitive
-{$ENDIF}
-  ];
+  Result:= inherited GetProperties;
+  Result:= Result + [fspMounted] - [fspListFlatView];
 end;
 
-function TMountedFileSource.GetOperationsTypes: TFileSourceOperationTypes;
+function TMountedFileSource.GetParentDir(sPath : String): String;
 begin
-  Result := [fsoList,
-             fsoCopy,
-             fsoCopyIn,
-             fsoCopyOut,
-             fsoMove,
-             fsoDelete,
-             fsoWipe,
-             fsoSplit,
-             fsoCombine,
-             fsoCreateDirectory,
-             fsoCalcChecksum,
-             fsoCalcStatistics,
-             fsoSetFileProperty,
-             fsoExecute];
+  Result := DCStrUtils.GetParentDir(sPath);
+end;
+
+function TMountedFileSource.GetRootDir(sPath: String): String;
+begin
+  Result:= PathDelim;
+end;
+
+function TMountedFileSource.IsPathAtRoot(Path: String): Boolean;
+begin
+  Result:= ( Path=self.GetRootDir );
 end;
 
 function TMountedFileSource.CreateListOperation(TargetPath: String): TFileSourceOperation;
@@ -203,80 +241,157 @@ begin
   Result:= TMountedListOperation.Create( self, TargetPath );
 end;
 
-function TMountedFileSource.CreateCopyOperation(var SourceFiles: TFiles;
-  TargetPath: String): TFileSourceOperation;
+function TMountedFileSource.CreateCreateDirectoryOperation(BasePath: String; DirectoryPath: String): TFileSourceOperation;
 var
-  fs: TFileSystemFileSource;
   realPath: String;
 begin
-  fs:= TFileSystemFileSource.create;
-  realPath:= getRealPath( TargetPath );
-  Result:= fs.CreateCopyOperation( SourceFiles, RealPath );
-end;
-
-function TMountedFileSource.CreateCopyInOperation(
-  SourceFileSource: IFileSource; var SourceFiles: TFiles; TargetPath: String
-  ): TFileSourceOperation;
-var
-  fs: TFileSystemFileSource;
-  realPath: String;
-begin
-  fs:= TFileSystemFileSource.create;
-  realPath:= getRealPath( TargetPath );
-  Result:= fs.CreateCopyInOperation( SourceFileSource, SourceFiles, RealPath );
-end;
-
-function TMountedFileSource.CreateCopyOutOperation(
-  TargetFileSource: IFileSource; var SourceFiles: TFiles; TargetPath: String
-  ): TFileSourceOperation;
-var
-  fs: TFileSystemFileSource;
-begin
-  fs:= TFileSystemFileSource.create;
-  Result:= fs.CreateCopyOutOperation( TargetFileSource, SourceFiles, TargetPath );
-end;
-
-function TMountedFileSource.CreateMoveOperation(var SourceFiles: TFiles;
-  TargetPath: String): TFileSourceOperation;
-var
-  fs: TFileSystemFileSource;
-begin
-  fs:= TFileSystemFileSource.create;
-  Result:= fs.CreateMoveOperation( SourceFiles, TargetPath );
-end;
-
-function TMountedFileSource.CreateDeleteOperation(var FilesToDelete: TFiles
-  ): TFileSourceOperation;
-var
-  fs: TFileSystemFileSource;
-begin
-  fs:= TFileSystemFileSource.create;
-  Result:= fs.CreateDeleteOperation( FilesToDelete );
-end;
-
-function TMountedFileSource.GetLocalName(var aFile: TFile): Boolean;
-begin
-  Result:= True;
+  realPath:= self.GetRealPath( BasePath );
+  Result:= inherited CreateCreateDirectoryOperation(realPath, DirectoryPath);
 end;
 
 { TMountedFileSourceProcessor }
 
-procedure TMountedFileSourceProcessor.consultBeforeOperate( var params: TFileSourceConsultParams );
-  procedure process;
-  var
-    mountedFS: TMountedFileSource;
-  begin
-    if params.operationType <> fsoMove then
-      Exit;
-    if params.currentFS <> params.targetFS then
-      Exit;
-
-    mountedFS:= params.currentFS as TMountedFileSource;
-    params.targetPath:= mountedFS.getRealPath(params.targetPath);
-  end;
+procedure TMountedFileSourceProcessor.resolveRealPath( var params: TFileSourceConsultParams);
+var
+  mountedFS: TMountedFileSource;
+  pathType: TPathType;
+  targetPath: String;
+  realPath: String;
 begin
-  process;
-  Inherited;
+  mountedFS:= params.currentFS as TMountedFileSource;
+  targetPath:= params.targetPath;
+  pathType:= GetPathType( targetPath );
+
+  if ((params.phase=TFileSourceConsultPhase.source) and (pathType<>ptAbsolute)) or
+     ((params.phase=TFileSourceConsultPhase.target) and (pathType=ptAbsolute)) then begin
+    if pathType <> ptAbsolute then begin
+      targetPath:= params.files.Path + targetPath;
+      targetPath:= ExpandAbsolutePath( targetPath );
+    end;
+    params.resultTargetPath:= mountedFS.getRealPath( targetPath );
+  end;
+
+  if params.phase=TFileSourceConsultPhase.source then begin
+    realPath:= params.files[0].FullPath;
+    params.files.Path:= calcSourcePath( mountedFS, params.targetFS, realPath );
+  end;
+end;
+
+procedure TMountedFileSourceProcessor.calcTargetPath(var params: TFileSourceConsultParams);
+var
+  mountedFS: TMountedFileSource;
+  mountPoint: TMountPoint;
+  realPath: String;
+begin
+  if params.phase<>TFileSourceConsultPhase.source then
+    Exit;
+  if NOT params.partnerFS.IsClass(TArchiveFileSource) then
+    Exit;
+  if params.files = nil then
+    Exit;
+
+  mountedFS:= params.currentFS as TMountedFileSource;
+  realPath:= params.files[0].FullPath;
+  mountPoint:= mountedFS.getMountPointFromPath( realPath );
+  if mountPoint = nil then
+    Exit;
+
+  params.targetPath:= IncludeTrailingPathDelimiter(params.targetPath) + mountPoint.name + PathDelim;
+end;
+
+procedure TMountedFileSourceProcessor.detectIfOperateDiffPaths(
+  var params: TFileSourceConsultParams);
+begin
+  if params.phase<>TFileSourceConsultPhase.source then
+    Exit;
+
+  if (params.files=nil) or (params.files.allFilesAtSamePath) then
+    Exit;
+
+  MessageDlg(
+    rsMountedFileSourceCopyMultiFilesToWcxDlgTitle,
+    rsMountedFileSourceCopyMultiFilesToWcxDlgMessage,
+    mtInformation,
+    [mbOK],
+    0 );
+
+  params.consultResult:= fscrCancel;
+  params.handled:= True;
+end;
+
+procedure TMountedFileSourceProcessor.detectIfCopyDiffPaths(
+  var params: TFileSourceConsultParams);
+begin
+  if fspDirectAccess in params.partnerFS.Properties then
+    Exit;
+
+  self.detectIfOperateDiffPaths( params );
+end;
+
+procedure TMountedFileSourceProcessor.consultCopyOperation(var params: TFileSourceConsultParams);
+begin
+  detectIfCopyDiffPaths( params );
+  if params.handled then
+    Exit;
+
+  inherited consultOperation( params );
+  self.calcTargetPath( params );
+end;
+
+procedure TMountedFileSourceProcessor.consultMoveOperation(var params: TFileSourceConsultParams);
+begin
+  params.consultResult:= fscrNotSupported;
+  params.handled:= True;
+  if params.phase=TFileSourceConsultPhase.source then
+    Exit;
+  if NOT (fspDirectAccess in params.sourceFS.Properties) then
+    Exit;
+
+  params.consultResult:= fscrSuccess;
+end;
+
+procedure TMountedFileSourceProcessor.consultPackOperation(var params: TFileSourceConsultParams);
+begin
+  detectIfOperateDiffPaths( params );
+  if params.handled then
+    Exit;
+
+  inherited consultOperation( params );
+  self.calcTargetPath( params );
+end;
+
+function TMountedFileSourceProcessor.calcSourcePath(
+  const mountedFS: TMountedFileSource;
+  const targetFS: IFileSource;
+  const realPath: String ): String;
+var
+  mountPoint: TMountPoint;
+begin
+  mountPoint:= mountedFS.getMountPointFromPath( realPath );
+  if mountPoint <> nil then begin
+    Result:= mountPoint.path
+  end else begin
+    Result:= GetParentDir( realPath );
+  end;
+end;
+
+procedure TMountedFileSourceProcessor.consultOperation(
+  var params: TFileSourceConsultParams);
+begin
+  case params.operationType of
+    fsoCopy:
+      consultCopyOperation( params );
+    fsoMove:
+      consultMoveOperation( params );
+    fsoPack:
+      consultPackOperation( params );
+  end;
+end;
+
+procedure TMountedFileSourceProcessor.confirmOperation( var params: TFileSourceConsultParams );
+begin
+  inherited confirmOperation( params );
+  self.resolveRealPath( params );
 end;
 
 initialization

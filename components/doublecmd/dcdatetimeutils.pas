@@ -4,7 +4,7 @@
    Date and time functions.
 
    Copyright (C) 2009-2012 Przemysław Nagay (cobines@gmail.com)
-   Copyright (C) 2017-2024 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2017-2025 Alexander Koblov (alexx2000@mail.ru)
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -22,7 +22,8 @@
 
 unit DCDateTimeUtils;
 
-{$mode objfpc}{$H+}
+{$mode objfpc}
+{$H+}{$R-}{$Q-}
 
 interface
 
@@ -44,6 +45,7 @@ function DateTimeToFileTime(DateTime : TDateTime) : DCBasicTypes.TFileTime;
 function DateTimeToFileTimeEx(DateTime : TDateTime) : DCBasicTypes.TFileTimeEx;
 
 function FileTimeToWinFileTime(FileTime : DCBasicTypes.TFileTime) : TWinFileTime;
+function FileTimeExToWinFileTime(FileTime : DCBasicTypes.TFileTimeEx) : TWinFileTime;
 function WinFileTimeToFileTimeEx(FileTime: TWinFileTime) : DCBasicTypes.TFileTimeEx;
 
 {en
@@ -104,9 +106,15 @@ function UnixFileTimeToDateTimeEx(UnixTime: DCBasicTypes.TFileTimeEx) : TDateTim
 function DateTimeToUnixFileTime(DateTime: TDateTime) : TUnixFileTime;
 function DateTimeToUnixFileTimeEx(DateTime: TDateTime) : DCBasicTypes.TFileTimeEx;
 function UnixFileTimeToFileTime(UnixTime: TUnixFileTime): DCBasicTypes.TFileTime;
+
 function UnixFileTimeToDosTime(UnixTime: TUnixFileTime): TDosFileTime;
+function DosTimeToUnixFileTime(DosTime: TDosFileTime): TUnixFileTime;
+
 function UnixFileTimeToWinTime(UnixTime: TUnixFileTime): TWinFileTime;
 function WinFileTimeToUnixTime(WinTime: TWinFileTime) : TUnixFileTime;
+
+function WinFileTimeToDosTime(FileTime: TWinFileTime): TDosFileTime;
+function DosTimeToWinFileTime(FileTime: TDosFileTime): TWinFileTime;
 
 function WcxFileTimeToFileTime(WcxTime: LongInt): DCBasicTypes.TFileTime; inline;
 function FileTimeToWcxFileTime(FileTime: DCBasicTypes.TFileTime): LongInt; inline;
@@ -147,6 +155,8 @@ uses
 
 const
   UnixWinEpoch = TWinFileTime($019DB1DED53E8000); // Unix epoch start
+  MinWinUnixSec = (0 - TUnixFileTime(UnixWinEpoch div 10000000 - 1));
+  MaxWinUnixSec = TUnixFileTime(High(TWinFileTime) div 10000000 - 1);
 
 const  { Short names of months. }
   ShortMonthNames: TMonthNameArray = ('Jan','Feb','Mar','Apr','May','Jun',
@@ -283,7 +293,7 @@ begin
 end;
 {$ENDIF}
 
-function FileTimeToWinFileTime(FileTime: DCBasicTypes.TFileTime): TWinFileTime;
+function FileTimeToWinFileTime(FileTime: DCBasicTypes.TFileTime): TWinFileTime; inline;
 {$IF DEFINED(MSWINDOWS)}
 begin
   Result:= TWinFileTime(FileTime)
@@ -294,6 +304,23 @@ begin
 end;
 {$ENDIF}
 
+function FileTimeExToWinFileTime(FileTime: DCBasicTypes.TFileTimeEx): TWinFileTime;
+{$IF DEFINED(MSWINDOWS)}
+begin
+  Result:= TWinFileTime(FileTime)
+end;
+{$ELSEIF DEFINED(UNIX)}
+begin
+  if (FileTime.Sec > MaxWinUnixSec) then
+    Result:= High(TWinFileTime)
+  else if (FileTime.Sec < MinWinUnixSec) then
+    Result:= Low(TWinFileTime)
+  else begin
+    Result:= UnixWinEpoch + FileTime.sec * 10000000 + FileTime.nanosec div 100;
+  end;
+end;
+{$ENDIF}
+
 function WinFileTimeToFileTimeEx(FileTime: TWinFileTime): DCBasicTypes.TFileTimeEx;
 {$IF DEFINED(MSWINDOWS)}
 begin
@@ -301,8 +328,20 @@ begin
 end;
 {$ELSEIF DEFINED(UNIX)}
 begin
-  Result.Sec:= Int64((FileTime - UnixWinEpoch) div 10000000);
-  Result.NanoSec:= Int64((FileTime - UnixWinEpoch) mod 10000000) * 100;
+  if (FileTime >= UnixWinEpoch) then
+  begin
+    Result.Sec:= Int64((FileTime - UnixWinEpoch) div 10000000);
+    Result.NanoSec:= Int64((FileTime - UnixWinEpoch) mod 10000000) * 100;
+  end
+  else begin
+    Result.Sec:= (Int64(FileTime) - Int64(UnixWinEpoch)) div 10000000;
+    if (Result.Sec = 0) then
+      Result.NanoSec:= 0
+    else begin
+      Result.NanoSec:= (Int64(UnixWinEpoch - FileTime) mod 10000000) * 100;
+      if (Result.NanoSec > 0) then Result.NanoSec:= 1000000000 - Result.NanoSec;
+    end;
+  end;
 end;
 {$ENDIF}
 
@@ -358,9 +397,7 @@ function WinFileTimeToDateTime(ft : TWinFileTime) : TDateTime;
 {$IF DEFINED(MSWINDOWS)}
 var
   lpUniversalTime, lpLocalTime: TSystemTime;
-{$ENDIF}
 begin
-{$IF DEFINED(MSWINDOWS)}
   if (Win32MajorVersion > 5) then
   begin
     FileTimeToSystemTime(@ft, @lpUniversalTime);
@@ -368,20 +405,22 @@ begin
     Result := SystemTimeToDateTime(lpLocalTime);
   end
   else
-{$ENDIF}
   begin
     WinFileTimeToLocalFileTime(ft,ft);
     Result := (ft / 864000000000.0) - 109205.0;
   end;
 end;
+{$ELSE}
+begin
+  Result := FileTimeToDateTimeEx(WinFileTimeToFileTimeEx(ft));
+end;
+{$ENDIF}
 
 function DateTimeToWinFileTime(dt : TDateTime) : TWinFileTime;
 {$IF DEFINED(MSWINDOWS)}
 var
   lpUniversalTime, lpLocalTime: TSystemTime;
-{$ENDIF}
 begin
-{$IF DEFINED(MSWINDOWS)}
   if (Win32MajorVersion > 5) then
   begin
     DateTimeToSystemTime(dt, lpLocalTime);
@@ -389,12 +428,16 @@ begin
     SystemTimeToFileTime(@lpUniversalTime, @Result);
   end
   else
-{$ENDIF}
   begin
     Result := Round((Extended(dt) + 109205.0) * 864000000000.0);
     WinLocalFileTimeToFileTime(Result, Result);
   end;
 end;
+{$ELSE}
+begin
+  Result := FileTimeExToWinFileTime(DateTimeToFileTimeEx(dt));
+end;
+{$ENDIF}
 
 function DosFileTimeToDateTime(const DosTime: TDosFileTime): TDateTime;
 var
@@ -435,9 +478,15 @@ var
   Hr, Mn, S, MS: Word;
 begin
   DecodeDate(DateTime, Yr, Mo, Dy);
-  if (Yr < 1980) or (Yr > 2107) then // outside DOS file date year range
-    Yr := 1980;
   DecodeTime(DateTime, Hr, Mn, S, MS);
+
+  // Outside DOS file date year range
+  if (Yr < 1980) then
+    Yr := 1980
+  else if (Yr > 2107) then
+  begin
+    Yr := 2107;
+  end;
 
   LongRec(Result).Lo := (S shr 1) or (Mn shl 5) or (Hr shl 11);
   LongRec(Result).Hi := Dy or (Mo shl 5) or (Word(Yr - 1980) shl 9);
@@ -547,31 +596,10 @@ end;
 function DateTimeToUnixFileTime(DateTime : TDateTime): TUnixFileTime;
 {$IF DEFINED(UNIX)}
 var
-  AUnixTime: TTime;
-  ATime: TTimeStruct;
-  Year, Month, Day: Word;
-  Hour, Minute, Second, MilliSecond: Word;
+  AUnixTime: TFileTimeEx;
 begin
-  DecodeDate(DateTime, Year, Month, Day);
-  DecodeTime(DateTime, Hour, Minute, Second, MilliSecond);
-
-  ATime.tm_isdst:= -1;
-
-  ATime.tm_year:= Year - 1900;
-  ATime.tm_mon:=  Month - 1;
-  ATime.tm_mday:= Day;
-
-  ATime.tm_hour:= Hour;
-  ATime.tm_min:= Minute;
-  ATime.tm_sec:= Second;
-
-  AUnixTime:= fpMkTime(@ATime);
-
-  if (AUnixTime = -1) then
-    Result:= 0
-  else begin
-    Result:= TUnixFileTime(AUnixTime);
-  end;
+  AUnixTime:= DateTimeToUnixFileTimeEx(DateTime);
+  Result:= TUnixFileTime(AUnixTime.Sec);
 end;
 {$ELSE}
 var
@@ -590,9 +618,6 @@ var
   Year, Month, Day: Word;
   Hour, Minute, Second, MilliSecond: Word;
 begin
-  if DateTime < UnixEpoch then
-    raise EDateOutOfRange.Create(DateTime);
-
   DecodeDate(DateTime, Year, Month, Day);
   DecodeTime(DateTime, Hour, Minute, Second, MilliSecond);
 
@@ -611,7 +636,8 @@ begin
   if (AUnixTime = -1) then
     Result:= TFileTimeExNull
   else begin
-    Result:= TFileTimeEx.create(AUnixTime, MilliSecond*1000*1000);
+    if (AUnixTime < 0) then MilliSecond:= 0;
+    Result:= TFileTimeEx.Create(AUnixTime, MilliSecond * 1000 * 1000);
   end;
 end;
 {$ELSE}
@@ -637,6 +663,11 @@ begin
   Result := DateTimeToDosFileTime(UnixFileTimeToDateTime(UnixTime));
 end;
 
+function DosTimeToUnixFileTime(DosTime: TDosFileTime): TUnixFileTime;
+begin
+  Result:= DateTimeToUnixFileTime(DosFileTimeToDateTime(DosTime));
+end;
+
 function UnixFileTimeToWinTime(UnixTime: TUnixFileTime): TWinFileTime;
 var
   WinFileTime: TWinFileTime;
@@ -652,6 +683,16 @@ begin
     Result:= 0
   else
     Result:= TUnixFileTime((WinTime - UnixWinEpoch) div 10000000);
+end;
+
+function WinFileTimeToDosTime(FileTime: TWinFileTime): TDosFileTime;
+begin
+  Result := DateTimeToDosFileTime(WinFileTimeToDateTime(FileTime));
+end;
+
+function DosTimeToWinFileTime(FileTime: TDosFileTime): TWinFileTime;
+begin
+  Result := DateTimeToWinFileTime(DosFileTimeToDateTime(FileTime));
 end;
 
 function WcxFileTimeToFileTime(WcxTime: LongInt): DCBasicTypes.TFileTime;

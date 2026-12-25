@@ -45,27 +45,30 @@ type
 
   TDriveWatcherObserverList = specialize TFPGList<TDriveWatcherEventNotify>;
 
+  { TDriveWatcher }
+
   TDriveWatcher = class
     class procedure Initialize(Handle: HWND);
     class procedure Finalize;
     class procedure AddObserver(Func: TDriveWatcherEventNotify);
     class procedure RemoveObserver(Func: TDriveWatcherEventNotify);
     class function GetDrivesList: TDrivesList;
+    class function GetUniquePaths: TStringList;
   end;
 
 implementation
 
 uses
   {$IFDEF UNIX}
-  Unix, DCConvertEncoding, uMyUnix, uDebug
+  Unix, DCConvertEncoding, DCStrUtils, uMyUnix, uDebug
    {$IFDEF BSD_not_DARWIN}
    , BSD, BaseUnix, StrUtils, FileUtil
    {$ENDIF}
    {$IFDEF LINUX}
-   , uUDisks, uUDev, uMountWatcher, DCStrUtils, uOSUtils, FileUtil, uGVolume, DCOSUtils
+   , uUDisks, uUDev, uMountWatcher, uOSUtils, FileUtil, uGVolume, DCOSUtils
    {$ENDIF}
    {$IFDEF DARWIN}
-   , StrUtils, uMyDarwin, uDarwinFSWatch
+   , StrUtils, uDarwinFSWatch, uDarwinIO, ExtCtrls
    {$ENDIF}
    {$IFDEF HAIKU}
    , BaseUnix, DCHaiku
@@ -76,6 +79,9 @@ uses
   uShlObjAdditional, JwaNative, uGlobs
   {$ENDIF}
   ;
+
+const
+  MAX_FS = 128;
 
 {$IFDEF LINUX}
 type
@@ -95,16 +101,22 @@ type
 type TFixedStatfs = TDarwinStatfs;
 
 const
+  MNT_RDONLY     = $00000001;
   MNT_DONTBROWSE = $00100000;
 
 type
   
-  { TDarwinDriverWatcher }
+  { TDarwinDriveWatcher }
 
-  TDarwinDriverWatcher = class
+  TDarwinDriveWatcher = class( IDarwinVolumnHandler )
   private
-    _monitor: TSimpleDarwinFSWatcher;
-    procedure handleEvent( event:TDarwinFSWatchEvent );
+    _drivePath: String;
+    _timer: TTimer;
+    procedure handleAdded( const fullpath: String );
+    procedure handleRemoved( const fullpath: String );
+    procedure handleRenamed( const fullpath: String );
+    procedure createTimer;
+    procedure tryAddDrive( Sender: TObject );
   public
     constructor Create;
     destructor Destroy; override;
@@ -167,7 +179,7 @@ var
   OldWProc: WNDPROC;
   {$ENDIF}
   {$IFDEF DARWIN}
-  DarwinDriverWatcher: TDarwinDriverWatcher;
+  DarwinDriveWatcher: TDarwinDriveWatcher;
   {$ENDIF}
   {$IFDEF BSD_not_DARWIN}
   KQueueDriveWatcher: TKQueueDriveEventWatcher;
@@ -208,34 +220,90 @@ end;
 
 {$IFDEF DARWIN}
 
-{ TDarwinDriverWatcher }
+{ TDarwinDriveWatcher }
 
-procedure TDarwinDriverWatcher.handleEvent( event:TDarwinFSWatchEvent );
+procedure TDarwinDriveWatcher.handleAdded(const fullpath: String);
 var
   drive: TDrive;
 begin
-  Sleep( 1*1000 ); // wait so drive gets available in MacOSX
-  drive.Path:= event.fullPath;
-  if ecCreated in event.categories then begin
+  drive.Path:= fullpath;
+  _drivePath:= fullpath;
+  _timer.Interval:= 1*1000;
+  _timer.Enabled:= True;
+end;
+
+procedure TDarwinDriveWatcher.handleRemoved(const fullpath: String);
+var
+  drive: TDrive;
+begin
+  drive.Path:= fullpath;
+  DoDriveRemoved( @drive );
+end;
+
+procedure TDarwinDriveWatcher.handleRenamed(const fullpath: String);
+var
+  drive: TDrive;
+begin
+  drive.Path:= fullpath;
+  DoDriveChanged( @drive );
+end;
+
+procedure TDarwinDriveWatcher.createTimer;
+begin
+  _timer:= TTimer.Create( nil );
+  _timer.Enabled:= False;
+  _timer.OnTimer:= @tryAddDrive;
+end;
+
+procedure TDarwinDriveWatcher.tryAddDrive( Sender: TObject );
+  function driveReady: Boolean;
+  var
+    fsPtr: ^TFixedStatfs;
+    fsList: array[0..MAX_FS] of TFixedStatfs;
+    count: Integer;
+    i: Integer;
+  begin
+    Result:= False;
+    count := getfsstat(@fsList, SizeOf(fsList), MNT_WAIT);
+    fsPtr := @fsList;
+    for i:=0 to count-1 do begin
+      if _drivePath = fsPtr^.mountpoint then
+        Exit( True );
+      inc( fsPtr );
+    end;
+  end;
+var
+  drive: TDrive;
+  action: Boolean;
+begin
+  action:= False;
+  if driveReady then begin
+    action:= True;
+  end else begin
+    _timer.Interval:= _timer.Interval + 1*1000;
+    if _timer.Interval > 10*1000 then
+      action:= True;
+  end;
+
+  if action then begin
+    _timer.Enabled:= False;
+    drive.Path:= _drivePath;
+    _drivePath:= EmptyStr;
     DoDriveAdded( @drive );
-  end else if ecRemoved in event.categories then begin
-    DoDriveRemoved( @drive );
-  end else if not event.fullPath.IsEmpty then begin
-    DoDriveChanged( @drive );
   end;
 end;
 
-constructor TDarwinDriverWatcher.Create;
-const
-  VOLUME_PATH = '/Volumes';
+constructor TDarwinDriveWatcher.Create;
 begin
   Inherited;
-  _monitor:= TSimpleDarwinFSWatcher.Create( VOLUME_PATH , @handleEvent );
+  TDarwinVolumnUtil.setHandler( self );
+  self.createTimer;
 end;
 
-destructor TDarwinDriverWatcher.Destroy;
+destructor TDarwinDriveWatcher.Destroy;
 begin
-  FreeAndNil( _monitor );
+  TDarwinVolumnUtil.removeHandler;
+  FreeAndNil( _timer );
   inherited Destroy;
 end;
 
@@ -396,7 +464,7 @@ begin
   {$ENDIF}
 
   {$IFDEF DARWIN}
-  DarwinDriverWatcher := TDarwinDriverWatcher.Create;
+  DarwinDriveWatcher := TDarwinDriveWatcher.Create;
   {$ENDIF}
 
   {$IFDEF BSD_not_DARWIN}
@@ -427,7 +495,7 @@ begin
   {$ENDIF}
 
   {$IFDEF DARWIN}
-  FreeAndNil( DarwinDriverWatcher );
+  FreeAndNil( DarwinDriveWatcher );
   {$ENDIF}
 
   {$IFDEF BSD_not_DARWIN}
@@ -796,6 +864,7 @@ end;
          (StrBegins(mnt_dir, '/sys/')) or
          (StrBegins(mnt_dir, '/proc/')) or
          (StrBegins(mnt_dir, '/snap/')) or
+         (StrBegins(mnt_dir, '/var/tmp/')) or
          (StrPos(mnt_dir, '/snapd/') <> nil) or
          (StrBegins(ExtractFileName(mnt_dir), '.')) then Exit;
 
@@ -1243,16 +1312,17 @@ end;
     else
       Result := dtUnknown; // devfs, nullfs, procfs, etc.
   end;
-const
-  MAX_FS = 128;
 var
   drive: PDrive;
   fstab: PFSTab;
-  fs: TFixedStatfs;
+  fsPtr: ^TFixedStatfs;
   fsList: array[0..MAX_FS] of TFixedStatfs;
   iMounted, iAdded, count: Integer;
   found: boolean;
   dtype: TDriveType;
+{$IF DEFINED(DARWIN)}
+  darwinVolumns: TDarwinIOVolumns;
+{$ENDIF}
 begin
   Result := TDrivesList.Create;
 
@@ -1291,12 +1361,15 @@ begin
   endfsent();
 
   count := getfsstat(@fsList, SizeOf(fsList), MNT_WAIT);
+{$IF DEFINED(DARWIN)}
+  darwinVolumns:= TDarwinIOVolumns.Create( @fsList, count );
+{$ENDIF}
   for iMounted := 0 to count - 1 do
   begin
-    fs := fsList[iMounted];
+    fsPtr := @fsList[iMounted];
 
 {$IF DEFINED(DARWIN)}
-    if (fs.fflags and MNT_DONTBROWSE <> 0) then
+    if (fsPtr^.fflags and MNT_DONTBROWSE <> 0) then
       Continue;
 {$ENDIF}
 
@@ -1304,7 +1377,7 @@ begin
     found := false;
     for iAdded := 0 to Result.Count - 1 do
     begin
-      if Result[iAdded]^.Path = fs.mountpoint then
+      if Result[iAdded]^.Path = fsPtr^.mountpoint then
       begin
         drive := Result[iAdded];
         with drive^ do
@@ -1322,27 +1395,34 @@ begin
 
     dtype := GetDriveTypeFromDeviceOrFSType(
                                             {$IF DEFINED(DARWIN)}
-                                            fs.mntfromname
+                                            fsPtr^.mntfromname
                                             {$ELSE}
-                                            fs.mnfromname
+                                            fsPtr^.mnfromname
                                             {$ENDIF},
-                                            fs.fstypename
+                                            fsPtr^.fstypename
                                             );
 
     // only add known drive types and skip root directory
-    if (dtype = dtUnknown) {$IFNDEF DARWIN}or (fs.mountpoint = PathDelim){$ENDIF} then
+    if (dtype = dtUnknown) {$IFNDEF DARWIN}or (fsPtr^.mountpoint = PathDelim){$ENDIF} then
       Continue;
+
+    if (dtype = dtHardDisk) and (fsPtr^.mountpoint <> PathDelim) then
+      dtype := dtRemovableUsb;
+    {$IFDEF DARWIN}
+      if darwinVolumns.isRemovable(fsPtr) then
+        dtype := dtRemovable;
+    {$ENDIF}
 
     New(drive);
     Result.Add(drive);
 
     with drive^ do
     begin
-      Path := CeSysToUtf8(fs.mountpoint);
-      DisplayName := ExtractFileName(Path);
+      DeviceId := {$IFDEF DARWIN}fsPtr^.mntfromname{$ELSE}fsPtr^.mnfromname{$ENDIF};
+      Path := {$IFDEF DARWIN}darwinVolumns.getPath(fsPtr){$ELSE}CeSysToUtf8(fsPtr^.mountpoint){$ENDIF};
+      DisplayName := ExtractFileName({$IFDEF DARWIN}darwinVolumns.getDisplayName(fsPtr){$ELSE}Path{$ENDIF});
       DriveLabel := Path;
-      FileSystem := fs.fstypename;
-      DeviceId := {$IF DEFINED(DARWIN)}fs.mntfromname{$ELSE}fs.mnfromname{$ENDIF};
+      FileSystem := fsPtr^.fstypename;
       DriveType := dtype;
       IsMediaAvailable := true;
       IsMediaEjectable := false;
@@ -1350,14 +1430,10 @@ begin
       IsMounted := true;
       AutoMount := true;
     end; { with }
-{$IF DEFINED(DARWIN)}
-    if (fs.mountpoint = PathDelim) then
-    begin
-      Drive^.DisplayName:= GetVolumeName(fs.mntfromname);
-      if Length(Drive^.DisplayName) = 0 then Drive^.DisplayName:= 'System';
-    end;
-{$ENDIF}
   end; { for }
+{$IF DEFINED(DARWIN)}
+  FreeAndNil( darwinVolumns );
+{$ENDIF}
 end;
 {$ELSEIF DEFINED(HAIKU)}
 var
@@ -1448,6 +1524,46 @@ begin
   Result := TDrivesList.Create;
 end;
 {$ENDIF}
+
+class function TDriveWatcher.GetUniquePaths: TStringList;
+var
+  I: Integer;
+{$IFDEF UNIX}
+  J: Integer;
+  APath: String;
+{$ENDIF}
+  ADrive: PDrive;
+  Drives: TDrivesList;
+begin
+  Drives:= GetDrivesList;
+  Result:= TStringList.Create;
+  for I:= 0 to Drives.Count - 1 do
+  begin
+    ADrive:= Drives[I];
+    if (ADrive^.IsMounted) and (ADrive^.DriveType <> dtSpecial) and
+       (Length(ADrive^.Path) > 0) and (ADrive^.Path <> PathDelim) then
+    begin
+      Result.Add(ADrive^.Path);
+    end;
+  end;
+  Drives.Free;
+{$IF DEFINED(UNIX)}
+  // Remove a sub-drives
+  for I:= Result.Count - 1 downto 0 do
+  begin
+    APath:= Result[I];
+
+    for J:= Result.Count - 1 downto 0 do
+    begin
+      if IsInPath(Result[J], APath, True, False) then
+      begin
+        Result.Delete(I);
+        Break;
+      end;
+    end;
+  end;
+{$ENDIF}
+end;
 
 {$IFDEF LINUX}
 procedure TFakeClass.OnMountWatcherNotify(Sender: TObject);

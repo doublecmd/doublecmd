@@ -7,7 +7,8 @@ interface
 uses
   Classes, SysUtils, Controls, Grids, Graphics, StdCtrls, LCLVersion,
   uDisplayFile, DCXmlConfig, uFileSorting, uFileProperty,
-  uFileViewWithMainCtrl, uFile, uFileViewHeader, uFileView, uFileSource;
+  uFileViewWithMainCtrl, uFile, uFileViewHeader, uFileView, uFileSource,
+  uFileViewBaseGrid;
 
 type
 
@@ -15,12 +16,13 @@ type
 
   { TFileViewGrid }
 
-  TFileViewGrid = class(TDrawGrid)
+  TFileViewGrid = class(TFileViewBaseGrid)
   protected
     FLastMouseMoveTime: QWord;
     FLastMouseScrollTime: QWord;
     FFileView: TFileViewWithGrid;
   protected
+    function getFileView: TFileView; override;
     procedure Scroll(Message: Cardinal; ScrollCode: SmallInt);
     {$IF lcl_fullversion < 1080003}
     function SelectCell(aCol, aRow: Integer): Boolean; override;
@@ -29,7 +31,6 @@ type
     procedure ColWidthsChanged;  override;
     procedure FinalizeWnd; override;
     procedure InitializeWnd; override;
-    function MouseOnGrid(X, Y: LongInt): Boolean;
     procedure DoOnResize; override;
     procedure DragCanceled; override;
     procedure KeyDown(var Key : Word; Shift : TShiftState); override;
@@ -50,7 +51,6 @@ type
     {$endif}
   public
     constructor Create(AOwner: TComponent; AParent: TWinControl); reintroduce; virtual;
-    function  CellToIndex(ACol, ARow: Integer): Integer; virtual; abstract;
     procedure IndexToCell(Index: Integer; out ACol, ARow: Integer); virtual; abstract;
     property BorderWidth: Integer read GetBorderWidth;
   end;
@@ -67,15 +67,14 @@ type
     dgPanel: TFileViewGrid;
     lblDetails: TLabel;
   private
+    function ResetPosition: Boolean;
     procedure SetFilesDisplayItems;
     procedure UpdateFooterDetails;
     procedure dgPanelSelection(Sender: TObject; aCol, aRow: Integer);
   protected
-    procedure MakeColumnsStrings(AFile: TDisplayFile);
     function GetFileViewGridClass: TFileViewGridClass; virtual; abstract;
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
-    procedure BeforeMakeFileList; override;
     procedure ClearAfterDragDrop; override;
     procedure AfterChangePath; override;
     procedure DisplayFileListChanged; override;
@@ -88,7 +87,6 @@ type
     procedure RedrawFile(DisplayFile: TDisplayFile); override;
     procedure RedrawFiles; override;
     procedure SetActiveFile(FileIndex: PtrInt; ScrollTo: Boolean; aLastTopRowIndex: PtrInt = -1); override;
-    procedure DoFileUpdated(AFile: TDisplayFile; UpdatedProperties: TFilePropertiesTypes = []); override;
     procedure DoHandleKeyDown(var Key: Word; Shift: TShiftState); override;
     procedure UpdateFlatFileName; override;
     procedure UpdateInfoPanel; override;
@@ -208,6 +206,11 @@ begin
   inherited KeyDown(Key, Shift);
 end;
 
+function TFileViewGrid.getFileView: TFileView;
+begin
+  Result:= self.FFileView;
+end;
+
 procedure TFileViewGrid.Scroll(Message: Cardinal; ScrollCode: SmallInt);
 var
   Msg: TLMScroll;
@@ -245,25 +248,13 @@ begin
   CalculateColRowCount;
 end;
 
-function TFileViewGrid.MouseOnGrid(X, Y: LongInt): Boolean;
-var
-  bTemp: Boolean;
-  iRow, iCol: LongInt;
-begin
-  bTemp:= AllowOutboundEvents;
-  AllowOutboundEvents:= False;
-  MouseToCell(X, Y, iCol, iRow);
-  AllowOutboundEvents:= bTemp;
-  Result:= not (CellToIndex(iCol, iRow) < 0);
-end;
-
 procedure TFileViewGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X,
   Y: Integer);
 begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if FFileView.IsLoadingFileList then Exit;
+  if FFileView.isLoadProcessing then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -286,10 +277,10 @@ begin
     begin
       OnMouseDown(Self, Button, Shift, X, Y);
     end;
-    if not Focused then
-    begin
-      if CanSetFocus then SetFocus;
-    end;
+  end;
+  if not Focused then
+  begin
+    if CanSetFocus then SetFocus;
   end;
 end;
 
@@ -299,7 +290,7 @@ var
   BackgroundClick: Boolean;
   Point: TPoint;
 begin
-  if FFileView.IsLoadingFileList then Exit;
+  if FFileView.isLoadProcessing then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -551,17 +542,6 @@ begin
   dgPanel.Invalidate;
 end;
 
-procedure TFileViewWithGrid.MakeColumnsStrings(AFile: TDisplayFile);
-begin
-  AFile.DisplayStrings.BeginUpdate;
-  try
-    AFile.DisplayStrings.Clear;
-    AFile.DisplayStrings.Add(FormatFileFunction('DC().GETFILENAME{}', AFile.FSFile, FileSource));
-  finally
-    AFile.DisplayStrings.EndUpdate;
-  end;
-end;
-
 procedure TFileViewWithGrid.RedrawFile(FileIndex: PtrInt);
 var
   ACol, ARow: Integer;
@@ -619,26 +599,23 @@ begin
                            fpLink,            // For distinguishing directories (link to dir) and link icons
                            fpModificationTime // For selecting/coloring files (by SearchTemplate)
                            {$IFDEF DARWIN}
-                           ,fpMacOSFinderTag    // macOS finder tag
+                           ,fpMacOSSpecific   // macOS
                            {$ENDIF}
                           ];
 end;
 
-procedure TFileViewWithGrid.BeforeMakeFileList;
-begin
-  inherited BeforeMakeFileList;
-end;
-
 procedure TFileViewWithGrid.FileSourceFileListLoaded;
+var
+  ADone: Boolean;
 begin
   inherited;
 
-  FUpdatingActiveFile := True;
-  dgPanel.MoveExtend(False, 0, 0);
-  FUpdatingActiveFile := False;
+  ADone:= ResetPosition;
 
   dgPanel.CalculateColRowCount;
   dgPanel.CalculateColumnWidth;
+
+  if not ADone then ResetPosition;
 end;
 
 procedure TFileViewWithGrid.ClearAfterDragDrop;
@@ -653,11 +630,9 @@ procedure TFileViewWithGrid.AfterChangePath;
 begin
   inherited AfterChangePath;
 
-  if not IsLoadingFileList then
+  if not isCreateWorkerWorking then
   begin
-    FUpdatingActiveFile := True;
-    dgPanel.MoveExtend(False, 0, 0);
-    FUpdatingActiveFile := False;
+    ResetPosition;
   end;
 end;
 
@@ -670,17 +645,13 @@ end;
 
 function TFileViewWithGrid.GetFileIndexFromCursor(X, Y: Integer; out AtFileList: Boolean): PtrInt;
 var
-  bTemp: Boolean;
   iRow, iCol: LongInt;
 begin
   with dgPanel do
   begin
-    bTemp:= AllowOutboundEvents;
-    AllowOutboundEvents:= False;
-    MouseToCell(X, Y, iCol, iRow);
-    AllowOutboundEvents:= bTemp;
+    MouseToCellWithoutOutbound(X, Y, iCol, iRow);
     Result:= CellToIndex(iCol, iRow);
-    AtFileList := True; // Always at file list because header in dgPanel not used
+    AtFileList:= True; // Always at file list because header in dgPanel not used
   end;
 end;
 
@@ -722,13 +693,6 @@ var
   I: Integer;
 begin
   inherited Create(AOwner, AFileView, AFlags);
-
-  if (not (AFileView is TFileViewWithGrid)) and Assigned(FAllDisplayFiles) then
-  begin
-    // Update display strings in case FileView type have changed.
-    for I := 0 to FAllDisplayFiles.Count - 1 do
-      MakeColumnsStrings(FAllDisplayFiles[I]);
-  end;
   TabHeader.UpdateSorting(Sorting);
 end;
 
@@ -755,11 +719,9 @@ function TFileViewWithGrid.AddFileSource(aFileSource: IFileSource; aPath: String
 begin
   Result:= inherited AddFileSource(aFileSource, aPath);
 
-  if Result and (not IsLoadingFileList) then
+  if Result and (not isCreateWorkerWorking) then
   begin
-    FUpdatingActiveFile := True;
-    dgPanel.MoveExtend(False, 0, 0);
-    FUpdatingActiveFile := False;
+    ResetPosition;
   end;
 end;
 
@@ -782,6 +744,13 @@ begin
   end;
 end;
 
+function TFileViewWithGrid.ResetPosition: Boolean;
+begin
+  FUpdatingActiveFile := True;
+  Result:= dgPanel.MoveExtend(False, 0, 0);
+  FUpdatingActiveFile := False;
+end;
+
 procedure TFileViewWithGrid.SetFilesDisplayItems;
 var
   i: Integer;
@@ -792,7 +761,7 @@ end;
 
 procedure TFileViewWithGrid.UpdateFooterDetails;
 var
-  AFile: TFile;
+  AFile: TDisplayFile;
   AFileName: String;
 begin
   if not Assigned(FAllDisplayFiles) or (FAllDisplayFiles.Count = 0)
@@ -800,23 +769,26 @@ begin
     lblDetails.Caption:= EmptyStr
   else
     begin
-      AFile:= CloneActiveFile;
+      AFile:= GetActiveDisplayFile;
       if Assigned(AFile) then
-      try
-        // Get details info about file
-        AFileName:= #32#32 +FormatFileFunction('DC().GETFILEEXT{}', AFile, FileSource);
-        AFileName:= AFileName + #32#32 + FormatFileFunction('DC().GETFILESIZE{}', AFile, FileSource);
-        AFileName:= AFileName + #32#32 + FormatFileFunction('DC().GETFILETIME{}', AFile, FileSource);
-        AFileName:= AFileName + #32#32 + FormatFileFunction('DC().GETFILEATTR{}', AFile, FileSource);
-        lblDetails.Caption:= AFileName;
-        // Get file name
-        if not FlatView then
-        begin
-          AFileName:= FormatFileFunction('DC().GETFILENAMENOEXT{}', AFile, FileSource);
-          lblInfo.Caption:= FitFileName(AFileName, lblInfo.Canvas, AFile, lblInfo.ClientWidth);
+      begin
+        AFile:= AFile.Clone(True);
+        try
+          // Get details info about file
+          AFileName:= #32#32 +FormatFileFunction('DC().GETFILEEXT{}', AFile, FileSource);
+          AFileName:= AFileName + #32#32 + FormatFileFunction('DC().GETFILESIZE{}', AFile, FileSource);
+          AFileName:= AFileName + #32#32 + FormatFileFunction('DC().GETFILETIME{}', AFile, FileSource);
+          AFileName:= AFileName + #32#32 + FormatFileFunction('DC().GETFILEATTR{}', AFile, FileSource);
+          lblDetails.Caption:= AFileName;
+          // Get file name
+          if not FlatView then
+          begin
+            AFileName:= FormatFileFunction('DC().GETFILENAMENOEXT{}', AFile, FileSource);
+            lblInfo.Caption:= FitFileName(AFileName, lblInfo.Canvas, AFile.FSFile, lblInfo.ClientWidth);
+          end;
+        finally
+          AFile.Free;
         end;
-      finally
-        AFile.Free;
       end;
     end;
 end;
@@ -883,12 +855,6 @@ constructor TFileViewWithGrid.Create(AOwner: TWinControl;
   AFileSource: IFileSource; APath: String; AFlags: TFileViewFlags);
 begin
   inherited Create(AOwner, AFileSource, APath, AFlags);
-end;
-
-procedure TFileViewWithGrid.DoFileUpdated(AFile: TDisplayFile; UpdatedProperties: TFilePropertiesTypes);
-begin
-  MakeColumnsStrings(AFile);
-  inherited DoFileUpdated(AFile, UpdatedProperties);
 end;
 
 procedure TFileViewWithGrid.DoHandleKeyDown(var Key: Word; Shift: TShiftState);

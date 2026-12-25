@@ -26,7 +26,7 @@ unit uOSForms;
 interface
 
 uses
-  LCLType, LMessages, Forms, Classes, SysUtils, Controls,
+  LCLType, LMessages, Forms, Classes, SysUtils, Controls, LCLVersion,
   uGlobs, uShellContextMenu, uDrive, uFile, uFileSource;
 
 type
@@ -34,10 +34,6 @@ type
   { TAloneForm }
 
   TAloneForm = class(TForm)
-  {$IF DEFINED(DARWIN) AND DEFINED(LCLQT)}
-  protected
-    procedure DoClose(var CloseAction: TCloseAction); override;
-  {$ENDIF}
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
   end;
@@ -110,7 +106,14 @@ procedure ShowTrashContextMenu(Parent: TWinControl; X, Y : Integer;
 }
 function ShowOpenIconDialog(Owner: TCustomControl; var sFileName : String) : Boolean;
 
+function SelectDirectoryEx(const Caption, InitialDirectory: string;
+                           out Directory: string; ShowHidden: Boolean): Boolean;
+
 {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
+{en
+   Returns @true when application is running on the native Wayland platform
+}
+function IsWaylandSession: Boolean;
 {en
    Show open with dialog
    @param(FileList List of files to open with)
@@ -124,20 +127,27 @@ function GetWindowHandle(AHandle: HWND): HWND; overload;
 procedure CopyNetNamesToClip;
 procedure MapNetworkDrive;
 function DarkStyle: Boolean;
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+{en
+   Update the text color of the menu bar and of the tabs after a theme change.
+   Workaround: the LCL sets both only once, so they don't follow a palette change.
+}
+procedure UpdateThemeColors(Form: TCustomForm);
+{$ENDIF}
 
 implementation
 
 uses
-  ExtDlgs, LCLProc, Menus, Graphics, InterfaceBase, WSForms, LCLIntf,
+  ExtDlgs, LCLProc, Menus, Dialogs, Graphics, InterfaceBase, WSForms, LCLIntf,
   fMain, uConnectionManager, uShowMsg, uLng, uDCUtils, uDebug
   {$IF DEFINED(MSWINDOWS)}
   , LCLStrConsts, ComObj, ActiveX, DCOSUtils, uOSUtils, uFileSystemFileSource
   , uTotalCommander, FileUtil, Windows, ShlObj, uShlObjAdditional
   , uWinNetFileSource, uVfsModule, uMyWindows, DCStrUtils, uOleDragDrop
   , uDCReadRSVG, uFileSourceUtil, uGdiPlusJPEG, uListGetPreviewBitmap
-  , Dialogs, Clipbrd, JwaDbt, uThumbnailProvider, uShellFolder
-  , uRecycleBinFileSource, uWslFileSource, uDCReadHEIF, uDCReadWIC
-  , uShellFileSource, uPixMapManager
+  , Clipbrd, JwaDbt, uThumbnailProvider, uShellFolder
+  , uRecycleBinFileSource, uWslFileSource, uDCReadHEIF, uDCReadJXL
+  , uDCReadWIC, uShellFileSource, uPixMapManager
     {$IF DEFINED(DARKWIN)}
     , uDarkStyle
     {$ELSEIF DEFINED(LCLQT5)}
@@ -145,16 +155,16 @@ uses
     {$ENDIF}
   {$ENDIF}
   {$IF DEFINED(DARWIN)}
-  , LCLStrConsts
+  , LCLStrConsts, CocoaConfig
   , BaseUnix, Errors, fFileProperties
-  , uQuickLook, uOpenDocThumb, uMyDarwin, uDefaultTerminal
+  , uQuickLook, uOpenDocThumb, uDarwinApplication, uDarwinFile, uDefaultTerminal
   {$ELSEIF DEFINED(UNIX)}
   , BaseUnix, Errors, fFileProperties, uJpegThumb, uOpenDocThumb
     {$IF NOT DEFINED(HAIKU)}
     , uDCReadRSVG, uMagickWand, uGio, uGioFileSource, uVfsModule, uVideoThumb
     , uDCReadWebP, uFolderThumb, uAudioThumb, uDefaultTerminal, uDCReadHEIF
     , uTrashFileSource, uFileManager, uFileSystemFileSource, fOpenWith
-    , uFileSourceUtil, uNetworkFileSource
+    , uDCReadJXL, uFileSourceUtil, uNetworkFileSource, uGoogleFileSource
     {$ENDIF}
     {$IF DEFINED(LINUX)}
     , uFlatpak
@@ -163,68 +173,24 @@ uses
     , qt4, qtwidgets
     {$ENDIF}
     {$IF DEFINED(LCLQT5)}
-    , qt5, qtwidgets
+    , qt5, qtwidgets, qtint, ComCtrls
     {$ENDIF}
     {$IF DEFINED(LCLQT6)}
-    , qt6, qtwidgets
+    , qt6, qtwidgets, qtint, ComCtrls
     {$ENDIF}
     {$IF DEFINED(LCLGTK2)}
     , Gtk2,  Glib2, Themes
+    {$ENDIF}
+    {$IF DEFINED(LCLGTK3)}
+    , Gtk3Int
     {$ENDIF}
   {$ENDIF}
   {$IF FPC_FULLVERSION < 30300}
   , uDCReadPNM
   {$ENDIF}
-  , uDCReadSVG, uTurboJPEG;
+  , LazLogger, uDCReadSVG, uTurboJPEG;
 
 { TAloneForm }
-
-{$IF DEFINED(DARWIN) AND DEFINED(LCLQT)}
-
-var
-  FMain, FBefore, FCurrent: TCustomForm;
-
-procedure TAloneForm.DoClose(var CloseAction: TCloseAction);
-
-  procedure TrySetFocus(Form: TCustomForm); inline;
-  begin
-    if Form.CanFocus then Form.SetFocus;
-  end;
-
-var
-  psnFront, psnCurrent: ProcessSerialNumber;
-begin
-  inherited DoClose(CloseAction);
-  if (GetCurrentProcess(psnCurrent) = noErr) and (GetFrontProcess(psnFront) = noErr) then
-  begin
-    // Check that our process is active
-    if (psnCurrent.lowLongOfPSN = psnFront.lowLongOfPSN) and
-       (psnCurrent.highLongOfPSN = psnFront.highLongOfPSN) then
-    begin
-      // Restore active form
-      if (Screen.CustomFormIndex(FBefore) < 0) then
-        TrySetFocus(FMain)
-      else if (FBefore <> Self) then
-        TrySetFocus(FBefore)
-      else
-        FBefore:= FMain;
-    end;
-  end;
-end;
-
-procedure ActiveFormChangedHandler(Self, Sender: TObject; Form: TCustomForm);
-begin
-  if (Form is TAloneForm) or (FMain = Form) then
-  begin
-    if FCurrent <> Form then
-    begin
-      FBefore:= FCurrent;
-      FCurrent:= Form;
-    end;
-  end;
-end;
-
-{$ENDIF}
 
 constructor TAloneForm.CreateNew(AOwner: TComponent; Num: Integer);
 begin
@@ -559,8 +525,13 @@ var
 begin
   if not (Form is THintWindow) then
   begin
-    ClassName:= Form.ClassName;
-    QWidget_setWindowRole(QWidget_window(TQtWidget(Form.Handle).GetContainerWidget), @ClassName);
+  {$IF DEFINED(LCLQT6)}
+    if not IsWaylandSession then
+  {$ENDIF}
+    begin
+      ClassName:= Form.ClassName;
+      QWidget_setWindowRole(QWidget_window(TQtWidget(Form.Handle).GetContainerWidget), @ClassName);
+    end;
   end;
 end;
 {$ENDIF}
@@ -605,20 +576,20 @@ begin
   // Register shell folder file source
   if (Win32MajorVersion > 5) then
   begin
-    RegisterVirtualFileSource(TShellFileSource.RootName, TShellFileSource);
+    RegisterVirtualFileSource(TShellFileSource.RootName, TShellFileSource.RootName, TShellFileSource);
   end;
   // Register recycle bin file source
   if CheckWin32Version(5, 1) then
   begin
-    RegisterVirtualFileSource(rsVfsRecycleBin, TRecycleBinFileSource);
+    RegisterVirtualFileSource(rsVfsRecycleBin, rsVfsRecycleBin, TRecycleBinFileSource);
   end;
   // Register Windows Subsystem for Linux (WSL) file source
   if CheckWin32Version(10) then
   begin
-    RegisterVirtualFileSource('Linux', TWslFileSource, TWslFileSource.Available);
+    RegisterVirtualFileSource('Linux', 'Linux', TWslFileSource, TWslFileSource.Available);
   end;
   // Register network file source
-  RegisterVirtualFileSource(rsVfsNetwork, TWinNetFileSource);
+  RegisterVirtualFileSource(rsVfsNetwork, rsVfsNetwork, TWinNetFileSource);
 
   // If run under administrator
   if (IsUserAdmin = dupAccept) then
@@ -691,19 +662,15 @@ begin
   if HasGio then
   begin
     if TGioFileSource.IsSupportedPath('trash://') then
-      RegisterVirtualFileSource(rsVfsRecycleBin, TTrashFileSource, True);
+      RegisterVirtualFileSource(rsVfsRecycleBin, rsVfsRecycleBin, TTrashFileSource, True);
     if TGioFileSource.IsSupportedPath('network://') then
-      RegisterVirtualFileSource(rsVfsNetwork, TNetworkFileSource, True);
-    RegisterVirtualFileSource('GVfs', TGioFileSource, False);
+      RegisterVirtualFileSource(rsVfsNetwork, rsVfsNetwork, TNetworkFileSource, True);
+    RegisterVirtualFileSource('Google', 'Google', TGoogleFileSource, False);
+    RegisterVirtualFileSource('GVfs', 'GVfs', TGioFileSource, False);
   end;
   {$ENDIF}
 
-  {$IF DEFINED(DARWIN) AND DEFINED(LCLQT)}
-  FMain:= MainForm;
-  Handler.Data:= MainForm;
-  Handler.Code:= @ActiveFormChangedHandler;
-  Screen.AddHandlerActiveFormChanged(TScreenFormEvent(Handler), True);
-  {$ELSEIF DEFINED(LCLGTK2) or DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
+  {$IF DEFINED(LCLGTK2) or DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
   Handler.Data:= MainForm;
   Handler.Code:= @ScreenFormEvent;
   ScreenFormEvent(MainForm, MainForm, MainForm);
@@ -720,7 +687,7 @@ begin
   {$ENDIF}
 
   {$IF DEFINED(DARWIN)}
-  if HasMountURL then
+  if TDarwinFileUtil.isMountSupported then
   begin
     with frmMain do
     begin
@@ -740,6 +707,8 @@ end;
 procedure ShowContextMenu(Parent: TWinControl; var Files : TFiles; X, Y : Integer;
                           Background: Boolean; CloseEvent: TNotifyEvent; UserWishForContextMenu:TUserWishForContextMenu = uwcmComplete);
 {$IF DEFINED(MSWINDOWS)}
+var
+  contextFiles: TFiles;
 begin
   if Assigned(Files) and (Files.Count = 0) then
   begin
@@ -748,8 +717,13 @@ begin
   end;
 
   try
+    contextFiles:= Files;
     // Create new context menu
     ShellContextMenu:= TShellContextMenu.Create(Parent, Files, Background, UserWishForContextMenu);
+    if (UserWishForContextMenu = uwcmComplete) and Assigned(contextFiles) then
+    begin
+      frmMain.ActiveFrame.FileSource.QueryContextMenu(contextFiles, ShellContextMenu.PopupMenu);
+    end;
     ShellContextMenu.OnClose := CloseEvent;
     // Show context menu
     ShellContextMenu.PopUp(X, Y);
@@ -759,8 +733,20 @@ begin
   end;
 end;
 {$ELSEIF DEFINED(DARWIN)}
+  function getFilePaths( contextFiles: TFiles ): TStringArray;
+  var
+    i: Integer;
+    count: Integer;
+  begin
+    count:= contextFiles.Count;
+    SetLength( Result, count );
+    for i:=0 to count-1 do begin
+      Result[i]:= contextFiles[i].FullPath;
+    end;
+  end;
+
 var
-  filepath: String;
+  contextFiles: TFiles;
 begin
   if Files.Count = 0 then
   begin
@@ -768,19 +754,22 @@ begin
     Exit;
   end;
 
-  filepath:= Files[0].FullPath;
   try
     // Create new context menu
-    ShellContextMenu:= TShellContextMenu.Create(nil, Files, Background, UserWishForContextMenu);
+    contextFiles:= Files;
+    ShellContextMenu:= TShellContextMenu.Create(Parent, Files, Background, UserWishForContextMenu);
     ShellContextMenu.OnClose := CloseEvent;
+    frmMain.ActiveFrame.FileSource.QueryContextMenu(contextFiles, TPopupMenu(ShellContextMenu));
     // Show context menu
-    MacosServiceMenuHelper.PopUp( ShellContextMenu, rsMacOSMenuServices, filepath );
+    TDarwinApplicationUtil.popUpMenuWithServiceSubmenu( ShellContextMenu, rsMacOSMenuServices, getFilepaths(contextFiles) );
   finally
     // Free created menu
     FreeAndNil(ShellContextMenu);
   end;
 end;
 {$ELSE}
+var
+  contextFiles: TFiles;
 begin
   if Files.Count = 0 then
   begin
@@ -791,7 +780,9 @@ begin
   // Free previous created menu
   FreeAndNil(ShellContextMenu);
   // Create new context menu
+  contextFiles:= Files;
   ShellContextMenu:= TShellContextMenu.Create(nil, Files, Background, UserWishForContextMenu);
+  frmMain.ActiveFrame.FileSource.QueryContextMenu(contextFiles, TPopupMenu(ShellContextMenu));
   ShellContextMenu.OnClose := CloseEvent;
   ShellContextMenu.PopUp(X, Y);
 end;
@@ -952,6 +943,9 @@ begin
     begin
       opdDialog := TOpenPictureDialog.Create(Owner);
       opdDialog.InitialDir:=ExtractFileDir(sFileName);
+{$if lcl_fullversion >= 4990000}
+      opdDialog.OptionsEx:= [ofShowsFilePackagesSwitch];
+{$endif}
 {$IFDEF MSWINDOWS}
       opdDialog.Filter:= sFilter;
 {$ENDIF}
@@ -962,6 +956,18 @@ begin
 
   if Assigned(opdDialog) then
     FreeAndNil(opdDialog);
+end;
+
+function SelectDirectoryEx(const Caption, InitialDirectory: string; out
+  Directory: string; ShowHidden: Boolean): Boolean;
+begin
+{$IF DEFINED(DARWIN) AND (LCL_FULLVERSION >= 4990000)}
+  CocoaConfigFileDialog.selectDirectory.allowsFilePackagesContents:= True;
+{$ENDIF}
+  Result:= SelectDirectory(Caption, InitialDirectory, Directory, ShowHidden);
+{$IF DEFINED(DARWIN) AND (LCL_FULLVERSION >= 4990000)}
+  CocoaConfigFileDialog.selectDirectory.allowsFilePackagesContents:= False;
+{$ENDIF}
 end;
 
 function GetControlHandle(AWindow: TWinControl): HWND;
@@ -1055,10 +1061,10 @@ end;
 var
   Address: String = '';
 begin
-  if ShowInputQuery(Application.Title, rsMsgURL, False, Address) then
+  if ShowInputQuery(rsMacOSConnectServerTitle, rsMacOSConnectServerPrompt, False, Address) then
   begin
   {$IF DEFINED(DARWIN)}
-    MountNetworkDrive(Address);
+    TDarwinFileUtil.mount(Address);
   {$ELSE}
     ChooseFileSource(frmMain.ActiveFrame, Address);
   {$ENDIF}
@@ -1081,7 +1087,79 @@ begin
 end;
 {$ENDIF}
 
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+procedure UpdateThemeColors(Form: TCustomForm);
+var
+  AColor: TQColor;
+
+  procedure UpdateTabs(Control: TWinControl);
+  var
+    Index: Integer;
+  begin
+    if (Control is TPageControl) and Control.HandleAllocated then
+    begin
+      with TPageControl(Control) do
+      for Index:= 0 to PageCount - 1 do
+      begin
+        // With an invalid color the tab uses the
+        // foreground role of the tab bar
+        if Pages[Index].Font.Color = clDefault then
+          TQtTabWidget(Handle).TabBar.SetTabFontColor(Pages[Index].PageIndex, AColor);
+      end;
+    end;
+    for Index:= 0 to Control.ControlCount - 1 do
+    begin
+      if Control.Controls[Index] is TWinControl then
+        UpdateTabs(TWinControl(Control.Controls[Index]));
+    end;
+  end;
+
+var
+  AMenuBar: TQtMenuBar;
+begin
+  if not Form.HandleAllocated then Exit;
+
+  AMenuBar:= TQtMainWindow(Form.Handle).MenuBar;
+  if Assigned(AMenuBar) then
+  begin
+    AMenuBar.Palette.ReloadPaletteBegin;
+    try
+      AMenuBar.setDefaultColor(dctFont);
+    finally
+      AMenuBar.Palette.ReloadPaletteEnd;
+    end;
+  end;
+
+  FillChar(AColor, SizeOf(AColor), 0);
+  UpdateTabs(Form);
+end;
+{$ENDIF}
+
 {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
+function IsWaylandSession: Boolean;
+{$IF DEFINED(LCLQT5) or DEFINED(LCLQT6) or DEFINED(LCLGTK3)}
+const
+  FIsWayland: TDuplicates = dupIgnore;
+begin
+  if FIsWayland = dupIgnore then
+  begin
+  {$IFDEF LCLGTK3}
+    with GTK3WidgetSet do
+  {$ENDIF}
+    if IsWayland then
+      FIsWayland:= dupAccept
+    else begin
+      FIsWayland:= dupError;
+    end;
+  end;
+  Result:= (FIsWayland = dupAccept);
+end;
+{$ELSE}
+begin
+  Result:= False;
+end;
+{$ENDIF}
+
 procedure ShowOpenWithDialog(TheOwner: TComponent; const FileList: TStringList);
 begin
   fOpenWith.ShowOpenWithDlg(TheOwner, FileList);

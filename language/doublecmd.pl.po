@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Double Commander 1.1.0 alpha\n"
+"Project-Id-Version: Double Commander 1.3.0 alpha\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-11-15 11:15+0300\n"
-"PO-Revision-Date: 2024-09-07 22:10+0000\n"
+"PO-Revision-Date: 2026-12-13 14:22+0000\n"
 "Last-Translator: Andrzej Kamiński <endriusk@interia.pl> and Maciej Bojakowski <maciejbojakowski@gmail.com>\n"
 "Language-Team: \n"
 "Language: pl\n"
@@ -12,6 +12,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: Polski (Polska)\n"
 "X-Generator: Poedit 3.0.1\n"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
+msgid "Active panel (source)"
+msgstr "Aktywny panel (źródło)"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromclipboard
+msgid "Clipboard"
+msgstr "Schowka"
+
+#: fsetfileproperties.rssetfilepropertiesloadfrominactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfrominactivepanel"
+msgid "Inactive panel (target)"
+msgstr "Nieaktywny panel (cel)"
 
 #: fsyncdirsdlg.rscomparingpercent
 #, object-pascal-format
@@ -67,6 +81,10 @@ msgstr "Kopiuj &uprawnienia"
 msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Kopiuj &datę/czas"
+
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -334,7 +352,7 @@ msgstr "Dla każdego pliku utwó&rz oddzielny plik sumy kontrolnej"
 
 #: tfrmchecksumcalc.cbseparatefolder.caption
 msgid "Create separate checksum file for each &directory"
-msgstr ""
+msgstr "Utwórz oddzielny plik sumy kontrolnej dla każdego &katalogu"
 
 #: tfrmchecksumcalc.lblfileformat.caption
 msgid "File &format"
@@ -351,6 +369,10 @@ msgstr "Unix"
 #: tfrmchecksumcalc.rbwindows.caption
 msgid "Windows"
 msgstr "Windows"
+
+#: tfrmchecksumcalc.rghashalgorithm.caption
+msgid "Algorithm"
+msgstr "Algorytm"
 
 #: tfrmchecksumverify.btnclose.caption
 msgctxt "tfrmchecksumverify.btnclose.caption"
@@ -506,23 +528,31 @@ msgid "Cancel"
 msgstr "Anuluj"
 
 #: tfrmdiffer.actcopylefttoright.caption
+#, fuzzy
+#| msgid "Copy Block Right"
 msgctxt "tfrmdiffer.actcopylefttoright.caption"
-msgid "Copy Block Right"
+msgid "Copy Block To Right"
 msgstr "Kopiuj blok na prawo"
 
 #: tfrmdiffer.actcopylefttoright.hint
+#, fuzzy
+#| msgid "Copy Block Right"
 msgctxt "tfrmdiffer.actcopylefttoright.hint"
-msgid "Copy Block Right"
+msgid "Copy Block From Left To Right"
 msgstr "Kopiuj blok na prawo"
 
 #: tfrmdiffer.actcopyrighttoleft.caption
+#, fuzzy
+#| msgid "Copy Block Left"
 msgctxt "tfrmdiffer.actcopyrighttoleft.caption"
-msgid "Copy Block Left"
+msgid "Copy Block To Left"
 msgstr "Kopiuj blok na lewo"
 
 #: tfrmdiffer.actcopyrighttoleft.hint
+#, fuzzy
+#| msgid "Copy Block Left"
 msgctxt "tfrmdiffer.actcopyrighttoleft.hint"
-msgid "Copy Block Left"
+msgid "Copy Block From Right To Left"
 msgstr "Kopiuj blok na lewo"
 
 #: tfrmdiffer.acteditcopy.caption
@@ -998,6 +1028,10 @@ msgctxt "tfrmeditor.acteditselectall.hint"
 msgid "Select All"
 msgstr "Zaznacz wszystko"
 
+#: tfrmeditor.actedittimedate.caption
+msgid "Time/Date"
+msgstr "Czas/Data"
+
 #: tfrmeditor.acteditundo.caption
 msgctxt "tfrmeditor.acteditundo.caption"
 msgid "Undo"
@@ -1069,6 +1103,20 @@ msgstr "Zapisz j&ako..."
 msgid "Save As"
 msgstr "Zapisz jako"
 
+#: tfrmeditor.actwordwrap.caption
+msgid "&Word wrap"
+msgstr "&Zawijanie wierszy"
+
+#: tfrmeditor.actzoomin.caption
+msgctxt "tfrmeditor.actzoomin.caption"
+msgid "Zoom In"
+msgstr "Powiększ"
+
+#: tfrmeditor.actzoomout.caption
+msgctxt "tfrmeditor.actzoomout.caption"
+msgid "Zoom Out"
+msgstr "Zmniejsz"
+
 #: tfrmeditor.caption
 msgctxt "tfrmeditor.caption"
 msgid "Editor"
@@ -1110,6 +1158,12 @@ msgstr "Podświetlanie &składni"
 #: tfrmeditor.milineendtype.caption
 msgid "End Of Line"
 msgstr "Koniec wiersza"
+
+#: tfrmeditor.miview.caption
+#, fuzzy
+msgctxt "tfrmeditor.miview.caption"
+msgid "&View"
+msgstr "&Widok"
 
 #: tfrmeditsearchreplace.buttonpanel.cancelbutton.caption
 msgctxt "tfrmeditsearchreplace.buttonpanel.cancelbutton.caption"
@@ -1469,6 +1523,11 @@ msgstr "Identyfikator procesu"
 msgid "Executable Path"
 msgstr "Ścieżka pliku wykonywalnego"
 
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "Dodaj do Schowka"
+
 #: tfrmfinddlg.actcancel.caption
 msgid "C&ancel"
 msgstr "&Anuluj"
@@ -1572,6 +1631,10 @@ msgstr "&Dodaj"
 msgctxt "tfrmfinddlg.btnattrshelp.caption"
 msgid "&Help"
 msgstr "&Pomoc"
+
+#: tfrmfinddlg.btndrives.caption
+msgid "Drives"
+msgstr "Dyski"
 
 #: tfrmfinddlg.btnsavetemplate.caption
 msgctxt "tfrmfinddlg.btnsavetemplate.caption"
@@ -2011,6 +2074,11 @@ msgstr "Kopiuj ścieżkę do wiersza poleceń"
 msgid "Add Plugin"
 msgstr "Dodaj wtyczkę"
 
+#: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "Dodaj do Schowka"
+
 #: tfrmmain.actbenchmark.caption
 msgid "&Benchmark"
 msgstr "&Test wydajności"
@@ -2026,6 +2094,14 @@ msgstr "Krótki widok"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "Oblicz zaj&mowane miejsce"
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr "Wywołaj funkcje platformy"
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr "Wywołaj funkcje platformy (funkcja do wywołania jest określona przez parametr 'func')"
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2268,6 +2344,10 @@ msgstr "Edytuj nowy plik"
 msgid "Edit path field above file list"
 msgstr "Edytuj pole ścieżki nad listą plików"
 
+#: tfrmmain.actemptystash.caption
+msgid "Empty Stash"
+msgstr "Pusty Schowek"
+
 #: tfrmmain.actexchange.caption
 msgid "Swap &Panels"
 msgstr "Zamień &panele"
@@ -2441,6 +2521,16 @@ msgstr "Wczytaj zaznaczenie z &pliku..."
 msgid "&Load Tabs from File"
 msgstr "Wczytaj zakładki z p&liku"
 
+#: tfrmmain.actmainfontzoomin.caption
+msgctxt "tfrmmain.actmainfontzoomin.caption"
+msgid "Zoom In"
+msgstr "Powiększ"
+
+#: tfrmmain.actmainfontzoomout.caption
+msgctxt "tfrmmain.actmainfontzoomout.caption"
+msgid "Zoom Out"
+msgstr "Zmniejsz"
+
 #: tfrmmain.actmakedir.caption
 msgid "Create &Directory"
 msgstr "Utwórz &katalog"
@@ -2598,6 +2688,10 @@ msgstr "&Odśwież"
 msgid "Reload the last Favorite Tabs loaded"
 msgstr "Załaduj ponownie ostatnio wczytane ulubione zakładki"
 
+#: tfrmmain.actremovefromstash.caption
+msgid "Remove Stash Items"
+msgstr "Usuń elementy ze Schowka"
+
 #: tfrmmain.actrename.caption
 msgctxt "tfrmmain.actrename.caption"
 msgid "Move"
@@ -2723,6 +2817,10 @@ msgstr "Wszystkie zakładki zablokowane z możliwością zmiany katalogu"
 #: tfrmmain.actsetfileproperties.caption
 msgid "Change &Attributes..."
 msgstr "Zmień &atrybuty..."
+
+#: tfrmmain.actsetsortmode.caption
+msgid "Set Sort Mode"
+msgstr "Ustaw tryb sortowania"
 
 #: tfrmmain.actsettaboptiondirsinnewtab.caption
 msgid "Locked with Directories Opened in New &Tabs"
@@ -2964,11 +3062,6 @@ msgstr "/"
 msgid "Go to root directory"
 msgstr "Przejdź do katalogu głównego"
 
-#: tfrmmain.btnleftup.caption
-msgctxt "tfrmmain.btnleftup.caption"
-msgid ".."
-msgstr ".."
-
 #: tfrmmain.btnleftup.hint
 msgid "Go to parent directory"
 msgstr "Przejdź do katalogu nadrzędnego"
@@ -3001,11 +3094,6 @@ msgstr "~"
 msgctxt "tfrmmain.btnrightroot.caption"
 msgid "/"
 msgstr "/"
-
-#: tfrmmain.btnrightup.caption
-msgctxt "tfrmmain.btnrightup.caption"
-msgid ".."
-msgstr ".."
 
 #: tfrmmain.caption
 msgctxt "tfrmmain.caption"
@@ -3142,7 +3230,13 @@ msgctxt "tfrmmain.mnunetwork.caption"
 msgid "&Network"
 msgstr "&Sieć"
 
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr "Otwórz Schowek"
+
 #: tfrmmain.mnushow.caption
+msgctxt "tfrmmain.mnushow.caption"
 msgid "&Show"
 msgstr "&Widok"
 
@@ -3213,6 +3307,7 @@ msgid "Select all categories by default"
 msgstr "Wybierz wszystkie kategorie z domyślnych"
 
 #: tfrmmaincommandsdlg.gbselection.caption
+msgctxt "tfrmmaincommandsdlg.gbselection.caption"
 msgid "Selection:"
 msgstr "Zaznaczenie:"
 
@@ -3303,6 +3398,66 @@ msgstr "Maska wprowadzania:"
 #: tfrmmaskinputdlg.lblsearchtemplate.caption
 msgid "O&r select predefined selection type:"
 msgstr "&Lub wybierz wstępnie zdefiniowany typ zaznaczenia:"
+
+#: tfrmmasterkey.btntest.caption
+msgid "Test"
+msgstr "Test"
+
+#: tfrmmasterkey.caption
+msgid "Create Key"
+msgstr "Utwórz klucz"
+
+#: tfrmmasterkey.gbkeytransform.caption
+msgid "Key transformation"
+msgstr "Przekształcenie klucza"
+
+#: tfrmmasterkey.gbmasterkey.caption
+#, fuzzy
+msgctxt "tfrmmasterkey.gbmasterkey.caption"
+msgid "Main Password"
+msgstr "Hasło główne"
+
+#: tfrmmasterkey.lblfooter.caption
+msgid "The more iterations, the harder are dictionary and guessing attacks, but also password store loading/saving takes more time."
+msgstr ""
+
+#: tfrmmasterkey.lblfunction.caption
+msgid "&Key derivation function:"
+msgstr "Funkcja wyprowadzania &klucza:"
+
+#: tfrmmasterkey.lblheader.caption
+msgid "The key is transformed using a key derivation function. This adds a work factor and makes dictionary and guessing attacks harder."
+msgstr "Klucz jest przekształcany za pomocą funkcji wyprowadzania klucza. Zwiększa to nakład pracy wymagany do jego uzyskania, co utrudnia przeprowadzanie ataków słownikowych oraz prób odgadnięcia klucza."
+
+#: tfrmmasterkey.lbliterations.caption
+msgid "&Iterations:"
+msgstr "&Iteracje:"
+
+#: tfrmmasterkey.lblmemory.caption
+msgid "&Memory:"
+msgstr "Pa&mięć:"
+
+#: tfrmmasterkey.lblparallelism.caption
+msgid "&Parallelism:"
+msgstr "&Równoległość:"
+
+#: tfrmmasterkey.lblpassword.caption
+msgid "Pass&word:"
+msgstr "&Hasło:"
+
+#: tfrmmasterkey.lblrepeat.caption
+msgid "&Repeat password:"
+msgstr "&Powtórz hasło:"
+
+#: tfrmmasterkey.lbltext.caption
+msgid "Specify a new key, which will be used to encrypt the password store."
+msgstr "Określ nowy klucz, który zostanie użyty do zaszyfrowania magazynu haseł."
+
+#: tfrmmasterkey.lblunit.caption
+#, fuzzy
+msgctxt "tfrmmasterkey.lblunit.caption"
+msgid "MB"
+msgstr "MB"
 
 #: tfrmmkdir.caption
 msgid "Create new directory"
@@ -3481,6 +3636,10 @@ msgstr "Wywołaj menu ścieżki względnej"
 msgid "Load Last Preset"
 msgstr "Załaduj ostatnie ustawienie wstępne"
 
+#: tfrmmultirename.actloadnamesfromclipboard.caption
+msgid "Load Names from Clipboard"
+msgstr "Wczytaj nazwy ze Schowka"
+
 #: tfrmmultirename.actloadnamesfromfile.caption
 msgid "Load Names from File..."
 msgstr "Wczytaj nazwy z pliku..."
@@ -3619,11 +3778,19 @@ msgstr "1x"
 
 #: tfrmmultirename.cbonlyfirst.hint
 msgid "Replace only once per file"
-msgstr "Zastąp tylko pierwsze wystąpienie w pliku"
+msgstr "Zastąp tylko raz dla danego pliku"
 
 #: tfrmmultirename.cbregexp.caption
 msgid "Regular e&xpressions"
 msgstr "Wyrażenia &regularne"
+
+#: tfrmmultirename.cbrepext.caption
+msgid "E"
+msgstr "E"
+
+#: tfrmmultirename.cbrepext.hint
+msgid "Replace also in file extensions"
+msgstr "Zastąp także w rozszerzeniach plików"
 
 #: tfrmmultirename.cbusesubs.caption
 msgid "&Use substitution"
@@ -3905,7 +4072,7 @@ msgstr "Użyj nazwy archiwum bez rozszerzenia jako listy"
 
 #: tfrmoptionsarchivers.chkhide.caption
 msgid "Show as normal files"
-msgstr ""
+msgstr "Pokaż jako normalne pliki"
 
 #: tfrmoptionsarchivers.ckbarchiverunixfileattributes.caption
 msgid "Uni&x file attributes"
@@ -4158,6 +4325,10 @@ msgstr "Kategoria:"
 msgid "Deleted:"
 msgstr "Usunięte:"
 
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
+msgstr "Wybór katalogu:"
+
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
 msgstr "Błąd:"
@@ -4204,6 +4375,12 @@ msgstr "Zmodyfikowane:"
 #: tfrmoptionscolors.lblright.caption
 msgid "Right:"
 msgstr "Z prawej:"
+
+#: tfrmoptionscolors.lblselection.caption
+#, fuzzy
+msgctxt "tfrmoptionscolors.lblselection.caption"
+msgid "Selection:"
+msgstr "Zaznaczenie:"
 
 #: tfrmoptionscolors.lblsuccess.caption
 msgctxt "tfrmoptionscolors.lblsuccess.caption"
@@ -4458,31 +4635,6 @@ msgctxt "tfrmoptionscustomcolumns.btnalluseinvertedselection.hint"
 msgid "Apply modification to all columns"
 msgstr "Zastosuj modyfikację do wszystkich kolumn"
 
-#: tfrmoptionscustomcolumns.btnbackcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btnbackcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnbackcolor2.caption
-msgctxt "tfrmoptionscustomcolumns.btnbackcolor2.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorbordercolor.caption
-msgctxt "tfrmoptionscustomcolumns.btncursorbordercolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btncursorcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursortext.caption
-msgctxt "tfrmoptionscustomcolumns.btncursortext.caption"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btndeleteconfigcolumns.caption
 msgctxt "tfrmoptionscustomcolumns.btndeleteconfigcolumns.caption"
 msgid "&Delete"
@@ -4493,29 +4645,9 @@ msgctxt "tfrmoptionscustomcolumns.btnfont.caption"
 msgid "..."
 msgstr "..."
 
-#: tfrmoptionscustomcolumns.btnforecolor.caption
-msgctxt "tfrmoptionscustomcolumns.btnforecolor.caption"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btngotosetdefault.caption
 msgid "Go to set default"
 msgstr "Przejdź do ustawień domyślnych"
-
-#: tfrmoptionscustomcolumns.btninactivecursorcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btninactivecursorcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btninactivemarkcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btninactivemarkcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnmarkcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btnmarkcolor.caption"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionscustomcolumns.btnnewconfig.caption
 msgctxt "tfrmoptionscustomcolumns.btnnewconfig.caption"
@@ -5337,11 +5469,6 @@ msgstr "&Tło"
 msgid "Reset"
 msgstr "Resetuj"
 
-#: tfrmoptionseditorcolors.btnsavemask.hint
-msgctxt "TFRMOPTIONSEDITORCOLORS.BTNSAVEMASK.HINT"
-msgid "Save"
-msgstr "Zapisz"
-
 #: tfrmoptionseditorcolors.bvlattributesection.caption
 msgid "Element Attributes"
 msgstr "Atrybuty elementu"
@@ -5979,6 +6106,14 @@ msgstr "Operacja &kopiowania"
 msgid "&Delete operation"
 msgstr "Operacja &usuwania"
 
+#: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
+msgid "Delete hidden/system files"
+msgstr "Usuń pliki ukryte/systemowe"
+
+#: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
+msgid "Delete read-only files"
+msgstr "Usuń pliki tylko do odczytu"
+
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgid "Dele&te to recycle bin (Shift key reverses this setting)"
 msgstr "U&suń do kosza (z klawiszem Shift usuwa bezpowrotnie)"
@@ -6191,6 +6326,10 @@ msgstr "Spersonalizowane skróty do użycia:"
 msgid "Sorting"
 msgstr "Sortowanie"
 
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr "1K ="
+
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
 msgstr "&Bajtów:"
@@ -6255,6 +6394,14 @@ msgstr "&Terabajtów:"
 msgid "&Move updated files:"
 msgstr "&Przenieś zaktualizowane pliki:"
 
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr "1000"
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr "1024"
+
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
 msgid "&Add"
@@ -6317,15 +6464,15 @@ msgstr "Zaznaczenie/Odznaczenie wpisów"
 msgid "Default attribute mask value to use:"
 msgstr "Domyślna wartość maski atrybutu do użycia:"
 
+#: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
+msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
+msgid "Extra line span:"
+msgstr "Dodatkowy odstęp między wierszami:"
+
 #: tfrmoptionsfiletypescolors.btnaddcategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNADDCATEGORY.CAPTION"
 msgid "A&dd"
 msgstr "&Dodaj"
-
-#: tfrmoptionsfiletypescolors.btnapplycategory.caption
-msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNAPPLYCATEGORY.CAPTION"
-msgid "A&pply"
-msgstr "&Zastosuj"
 
 #: tfrmoptionsfiletypescolors.btndeletecategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNDELETECATEGORY.CAPTION"
@@ -6488,6 +6635,16 @@ msgstr "Parametry"
 msgid "Controls"
 msgstr "Sterowanie"
 
+#: tfrmoptionsicloud.appslistview.columns[0].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[0].caption"
+msgid "Applications"
+msgstr ""
+
+#: tfrmoptionsicloud.appslistview.columns[1].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[1].caption"
+msgid "Count of Contents"
+msgstr ""
+
 #: tfrmoptionsicons.cbiconsexclude.caption
 msgctxt "tfrmoptionsicons.cbiconsexclude.caption"
 msgid "For the following &paths and their subdirectories:"
@@ -6579,6 +6736,23 @@ msgstr "&Ignoruj (nie pokazuj) następujące pliki i katalogi:"
 #: tfrmoptionsignorelist.lblsavein.caption
 msgid "&Save in:"
 msgstr "&Zapisz w:"
+
+#: tfrmoptionskeyboard.cbfnkey.caption
+msgid ""
+"Force F1, F2, etc. to be treated as function keys\n"
+"ignore the settings in System Settings > Keyboard"
+msgstr ""
+
+#: tfrmoptionskeyboard.cbfnkey.hint
+msgid ""
+"This feature requires additional system permission.\n"
+"\n"
+"Enabling it will automatically guide you to the\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
+"\n"
+"Each time a new version of DC is installed, you must first\n"
+"remove DC from the list and then add it back in."
+msgstr ""
 
 #: tfrmoptionskeyboard.cblynxlike.caption
 msgid "Le&ft, Right arrows change directory (Lynx-like movement)"
@@ -6764,11 +6938,6 @@ msgstr "Operacje dziennika"
 msgid "Operation status"
 msgstr "Stan operacji"
 
-#: tfrmoptionsmisc.btnoutputpathfortoolbar.caption
-msgctxt "TFRMOPTIONSMISC.BTNOUTPUTPATHFORTOOLBAR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionsmisc.btnrelativeoutputpathfortoolbar.hint
 msgctxt "TFRMOPTIONSMISC.BTNRELATIVEOUTPUTPATHFORTOOLBAR.HINT"
 msgid "Some functions to select appropriate path"
@@ -6877,6 +7046,11 @@ msgstr "Kursor tekstowy przestaje podążać za kursorem myszy"
 msgid "By clic&king on icon"
 msgstr "Przez &kliknięcie na ikonę"
 
+#: tfrmoptionsmouse.chkzoomwithctrlwheel.caption
+msgctxt "tfrmoptionsmouse.chkzoomwithctrlwheel.caption"
+msgid "Zoom with Ctrl + Scroll Wheel"
+msgstr ""
+
 #: tfrmoptionsmouse.gbopenwith.caption
 msgctxt "tfrmoptionsmouse.gbopenwith.caption"
 msgid "Open with"
@@ -6889,6 +7063,12 @@ msgstr "Przewijanie"
 #: tfrmoptionsmouse.gbselection.caption
 msgid "Selection"
 msgstr "Zaznaczenie"
+
+#: tfrmoptionsmouse.gbzoom.caption
+#, fuzzy
+msgctxt "tfrmoptionsmouse.gbzoom.caption"
+msgid "Zoom"
+msgstr "Powiększenia"
 
 #: tfrmoptionsmouse.lblmousemode.caption
 msgid "&Mode:"
@@ -7111,7 +7291,9 @@ msgid "File name"
 msgstr "Nazwa pliku"
 
 #: tfrmoptionspluginswfx.lblplugindescription.caption
-msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like Palm/PocketPC."
+#, fuzzy
+#| msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like Palm/PocketPC."
+msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like smartphones."
 msgstr "Wtyczki systemu pli&ków umożliwiają dostęp do dysków niedostępnych dla systemu operacyjnego lub urządzeń zewnętrznych, np. Palm/PocketPC."
 
 #: tfrmoptionspluginswfx.stgplugins.columns[0].title.caption
@@ -7238,6 +7420,10 @@ msgstr "Pokaż przycisk zamknięcia za&kładki"
 #: tfrmoptionstabs.cbtabsshowdriveletter.caption
 msgid "Always show drive letter in tab title"
 msgstr "Zawsze pokaż literę dysku w nazwie zakładki"
+
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr ""
 
 #: tfrmoptionstabs.gbtabs.caption
 msgid "Folder tabs headers"
@@ -7389,11 +7575,6 @@ msgstr "&Wstaw nowy przycisk"
 msgid "Select"
 msgstr "Wybierz"
 
-#: tfrmoptionstoolbarbase.btnopenfile.caption
-msgctxt "tfrmoptionstoolbarbase.BTNOPENFILE.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstoolbarbase.btnother.caption
 msgctxt "tfrmoptionstoolbarbase.btnother.caption"
 msgid "Other..."
@@ -7402,11 +7583,6 @@ msgstr "Inne..."
 #: tfrmoptionstoolbarbase.btnremovehotkey.caption
 msgid "Remove hotke&y"
 msgstr "Usuń klawisz &skrótu"
-
-#: tfrmoptionstoolbarbase.btnstartpath.caption
-msgctxt "tfrmoptionstoolbarbase.BTNSTARTPATH.CAPTION"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionstoolbarbase.btnsuggestiontooltip.caption
 msgid "Suggest"
@@ -7907,11 +8083,6 @@ msgctxt "tfrmoptionstooltips.btndeletetooltipsfiletype.caption"
 msgid "Delete"
 msgstr "Usuń"
 
-#: tfrmoptionstooltips.btnfieldslist.caption
-msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSLIST.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstooltips.btnfieldssearchtemplate.hint
 msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSSEARCHTEMPLATE.HINT"
 msgid "Template..."
@@ -8159,10 +8330,6 @@ msgstr "&Przenieś do archiwum"
 msgid "&Multiple disk archive"
 msgstr "Archiwum &wieloczęściowe"
 
-#: tfrmpackdlg.cbotherplugins.caption
-msgid "=>"
-msgstr "=>"
-
 #: tfrmpackdlg.cbputintarfirst.caption
 msgid "P&ut in the TAR archive first"
 msgstr "Najpierw &umieść w archiwum TAR"
@@ -8280,6 +8447,14 @@ msgstr "Aa"
 #: tfrmquicksearch.sbcasesensitive.hint
 msgid "Case Sensitive"
 msgstr "Uwzględniaj wielkość liter"
+
+#: tfrmquicksearch.sbdiacritics.caption
+msgid "Ďï"
+msgstr ""
+
+#: tfrmquicksearch.sbdiacritics.hint
+msgid "Diacritics and ligatures"
+msgstr ""
 
 #: tfrmquicksearch.sbdirectories.caption
 msgid "D"
@@ -8417,6 +8592,26 @@ msgstr "Wybierz według &nazwy/rozszerzenia:"
 msgid "&2."
 msgstr "&2."
 
+#: tfrmselectfileproperties.chkattributes.caption
+msgctxt "tfrmselectfileproperties.chkattributes.caption"
+msgid "File &attributes"
+msgstr ""
+
+#: tfrmselectfileproperties.chkpermissions.caption
+msgctxt "tfrmselectfileproperties.chkpermissions.caption"
+msgid "&Permissions /  Ownership"
+msgstr ""
+
+#: tfrmselectfileproperties.chktime.caption
+msgctxt "tfrmselectfileproperties.chktime.caption"
+msgid "&Timestamp (date+time)"
+msgstr ""
+
+#: tfrmselectfileproperties.chkxattributes.caption
+msgctxt "tfrmselectfileproperties.chkxattributes.caption"
+msgid "&Extended attributes"
+msgstr ""
+
 #: tfrmselectpathrange.buttonpanel.cancelbutton.caption
 msgctxt "tfrmselectpathrange.buttonpanel.cancelbutton.caption"
 msgid "&Cancel"
@@ -8516,6 +8711,26 @@ msgctxt "TFRMSETFILEPROPERTIES.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "&Anuluj"
 
+#: tfrmsetfileproperties.btnloadadv.caption
+msgctxt "tfrmsetfileproperties.btnloadadv.caption"
+msgid "Advanced(&0)..."
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromclipboard.caption
+msgctxt "tfrmsetfileproperties.btnloadfromclipboard.caption"
+msgid "First file in clipboard(&3)"
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromsource.caption
+msgctxt "tfrmsetfileproperties.btnloadfromsource.caption"
+msgid "File under cursor in active panel (source)(&1)"
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromtarget.caption
+msgctxt "tfrmsetfileproperties.btnloadfromtarget.caption"
+msgid "File in target(&2)"
+msgstr ""
+
 #: tfrmsetfileproperties.btnok.caption
 msgctxt "TFRMSETFILEPROPERTIES.BTNOK.CAPTION"
 msgid "&OK"
@@ -8575,6 +8790,11 @@ msgstr "Z podkatalogami"
 msgctxt "tfrmsetfileproperties.chksystem.caption"
 msgid "System"
 msgstr "Systemowy"
+
+#: tfrmsetfileproperties.gbloadattributes.caption
+msgctxt "tfrmsetfileproperties.gbloadattributes.caption"
+msgid "Load attributes from"
+msgstr ""
 
 #: tfrmsetfileproperties.gbtimesamp.caption
 msgid "Timestamp properties"
@@ -8664,6 +8884,15 @@ msgstr " "
 msgctxt "tfrmsetfileproperties.zvlastwritedatetime.textfornulldate"
 msgid " "
 msgstr " "
+
+#: tfrmsetfilepropertiesadvload.gbloadattributes.caption
+msgid "Load these attributes"
+msgstr ""
+
+#: tfrmsetfilepropertiesadvload.rgloadfrom.caption
+msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
+msgid "Load attributes from"
+msgstr ""
 
 #: tfrmsortanything.btnsort.caption
 msgid "&Sort"
@@ -8812,6 +9041,14 @@ msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "Nazwa &linku"
 
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr ""
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr ""
+
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
 msgstr "Usuń po obu stronach"
@@ -8893,6 +9130,10 @@ msgstr "Asymetrycznie"
 msgid "by content"
 msgstr "Wg zawartości"
 
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr ""
+
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
 msgstr "Ignoruj datę"
@@ -8902,8 +9143,8 @@ msgid "only selected"
 msgstr "Tylko zaznaczone"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
-msgstr "Podkatalogi"
+msgid "subdirs"
+msgstr "podkatalogi"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
 msgid "Show:"
@@ -8988,6 +9229,10 @@ msgstr "!="
 msgid "singles"
 msgstr "pojedyncze"
 
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
+msgstr ""
+
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
 msgstr "Naciśnij przycisk \"Porównaj\", aby rozpocząć"
@@ -9000,6 +9245,23 @@ msgstr "Synchronizuj"
 #: tfrmsyncdirsperformdlg.chkconfirmoverwrites.caption
 msgid "Confirm overwrites"
 msgstr "Potwierdź nadpisanie"
+
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr ""
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr ""
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr ""
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
@@ -9112,7 +9374,7 @@ msgstr "Wsparcie &szyfrowania"
 
 #: tfrmtweakplugin.cbpk_caps_hide.caption
 msgid "Sho&w as normal files (hide packer icon)"
-msgstr "Pokazuj jako zwykły plik (nie pokazuj ikony archiwum)"
+msgstr "&Pokazuj jako normalne pliki (ukryj ikonę archiwum)"
 
 #: tfrmtweakplugin.cbpk_caps_mempack.caption
 msgid "Supports pac&king in memory"
@@ -9446,6 +9708,7 @@ msgid "&Wrap text"
 msgstr "&Zawijaj tekst"
 
 #: tfrmviewer.actzoom.caption
+msgctxt "tfrmviewer.actzoom.caption"
 msgid "Zoom"
 msgstr "Powiększenia"
 
@@ -9740,14 +10003,6 @@ msgctxt "twfxplugincopymoveoperationoptionsui.lblfileexists.caption"
 msgid "When file exists"
 msgstr "Gdy plik istnieje"
 
-#: uaccentsutils.rsstraccents
-msgid "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;À;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-msgstr "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;#195€;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-
-#: uaccentsutils.rsstraccentsstripped
-msgid "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-msgstr "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-
 #: uadministrator.rselevationrequired
 msgid "You need to provide administrator permission"
 msgstr "Musisz podać uprawnienia administratora,"
@@ -9999,6 +10254,7 @@ msgid "KB"
 msgstr "KB"
 
 #: ulng.rsdefaultpersonalizedabbrevmega
+msgctxt "ulng.rsdefaultpersonalizedabbrevmega"
 msgid "MB"
 msgstr "MB"
 
@@ -10053,6 +10309,12 @@ msgstr "Pasujące:"
 #: ulng.rsdiffmodifies
 msgid " Modifies: "
 msgstr "Zmodyfikowane:"
+
+#: ulng.rsdiffshow
+#, fuzzy
+msgctxt "ulng.rsdiffshow"
+msgid "&Show"
+msgstr "&Widok"
 
 #: ulng.rsdifftextdifferenceencoding
 msgctxt "ulng.rsdifftextdifferenceencoding"
@@ -10261,6 +10523,22 @@ msgctxt "ulng.rseditgotolinetitle"
 msgid "Goto Line"
 msgstr "Przejdź do wiersza"
 
+#: ulng.rsedithintcursorpos
+msgid "Cursor Position"
+msgstr "Pozycja kursora"
+
+#: ulng.rsedithintinsertmode
+msgid "Insert Mode"
+msgstr "Tryb wstawiania"
+
+#: ulng.rsedithintmodified
+msgid "Modified"
+msgstr "Zmodyfikowany"
+
+#: ulng.rsedithintselectionmode
+msgid "Selection Mode"
+msgstr "Tryb zaznaczania"
+
 #: ulng.rseditnewfile
 msgid "new.txt"
 msgstr "nowy.txt"
@@ -10290,6 +10568,26 @@ msgstr "Do &przodu"
 msgctxt "ulng.rseditsearchreplace"
 msgid "Replace"
 msgstr "Zamień"
+
+#: ulng.rseditstatinsertmodeins
+msgid "INS"
+msgstr ""
+
+#: ulng.rseditstatinsertmodeovr
+msgid "OVR"
+msgstr ""
+
+#: ulng.rseditstatselmodecol
+msgid "COL"
+msgstr ""
+
+#: ulng.rseditstatselmodeline
+msgid "LINE"
+msgstr ""
+
+#: ulng.rseditstatselmodenorm
+msgid "NORM"
+msgstr ""
 
 #: ulng.rseditwithexternaleditor
 msgid "with external editor"
@@ -10408,6 +10706,11 @@ msgstr "Pliki paska narzędzi DC"
 msgid ".xml Config files"
 msgstr "Pliki konfiguracyjne .xml"
 
+#: ulng.rsfindconfirmafteraddtostash
+#, object-pascal-format
+msgid "%d files/directories have been added. Close the search window and open %s now?"
+msgstr ""
+
 #: ulng.rsfinddefinetemplate
 msgid "Define template"
 msgstr "Zdefiniuj szablon"
@@ -10456,6 +10759,10 @@ msgstr "Skanowanie"
 msgctxt "ulng.rsfindsearchfiles"
 msgid "Find files"
 msgstr "Znajdź pliki"
+
+#: ulng.rsfindselectdrives
+msgid "Select drives"
+msgstr ""
 
 #: ulng.rsfindtimeofscan
 msgid "Time of scan: "
@@ -10705,6 +11012,16 @@ msgstr "Brak skrótu z \"ENTER\""
 msgid "By command name;By shortcut key (grouped);By shortcut key (one per row)"
 msgstr "Wg nazwy polecenia;Wg klawisza skrótu (pogrupowane);Wg klawisza skrótu (po jednym w wierszu)"
 
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgmessage
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgmessage"
+msgid "It is recommended to download the files first. Otherwise, what is copied is not the content of the files, but the corresponding placeholder files, which will result in hidden files with the .iCloud extension."
+msgstr ""
+
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgtitle
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgtitle"
+msgid "The operation may contain files that were not downloaded, continue anyway?"
+msgstr ""
+
 #: ulng.rsimporttoolbarproblem
 msgid "Cannot find reference to default bar file"
 msgstr "Nie można znaleźć odniesienia do domyślnego pliku bar"
@@ -10733,6 +11050,22 @@ msgstr "B"
 #: ulng.rslistoffindfileswindows
 msgid "List of \"Find files\" windows"
 msgstr "Lista okien \"Znajdź pliki\""
+
+#: ulng.rsmacosassignfindertagstomultiitems
+#, object-pascal-format
+msgid "Assign tags to %d items"
+msgstr ""
+
+#: ulng.rsmacosconnectserverprompt
+msgid ""
+"URL:\n"
+"(eg. smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+msgstr ""
+
+#: ulng.rsmacosconnectservertitle
+msgid "SMB / Samba / WebDAV / NFS ..."
+msgstr ""
 
 #: ulng.rsmarkminus
 msgid "Unselect mask"
@@ -10854,6 +11187,26 @@ msgstr ""
 msgid "Finder"
 msgstr ""
 
+#: ulng.rsmfstbigobackwardtips
+msgctxt "ulng.rsmfstbigobackwardtips"
+msgid "Backward"
+msgstr ""
+
+#: ulng.rsmfstbigobackwardtitle
+msgctxt "ulng.rsmfstbigobackwardtitle"
+msgid "Backward"
+msgstr ""
+
+#: ulng.rsmfstbigoforwardtips
+msgctxt "ulng.rsmfstbigoforwardtips"
+msgid "Forward"
+msgstr ""
+
+#: ulng.rsmfstbigoforwardtitle
+msgctxt "ulng.rsmfstbigoforwardtitle"
+msgid "Forward"
+msgstr ""
+
 #: ulng.rsmfstbigotips
 msgctxt "ulng.rsmfstbigotips"
 msgid "Go"
@@ -10872,8 +11225,36 @@ msgstr ""
 msgid "HorzSplit"
 msgstr ""
 
+#: ulng.rsmfstbiiclouddrivetips
+msgctxt "ulng.rsmfstbiiclouddrivetips"
+msgid "iCloud Drive"
+msgstr ""
+
+#: ulng.rsmfstbiiclouddrivetitle
+msgctxt "ulng.rsmfstbiiclouddrivetitle"
+msgid "iCloud Drive"
+msgstr ""
+
+#: ulng.rsmfstbinetworktips
+msgctxt "ulng.rsmfstbinetworktips"
+msgid "network"
+msgstr ""
+
+#: ulng.rsmfstbinetworktitle
+msgctxt "ulng.rsmfstbinetworktitle"
+msgid "network"
+msgstr ""
+
 #: ulng.rsmfstbiprivilegetips
 msgid "As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add \"Double Commander.app\" to the \"Full Disk Access\" list to complete the authorization."
+msgstr ""
+
+#: ulng.rsmfstbiprivilegetips2
+msgid "If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete."
+msgstr ""
+
+#: ulng.rsmfstbiprivilegetips3
+msgid "You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work."
 msgstr ""
 
 #: ulng.rsmfstbiprivilegetitle
@@ -11010,6 +11391,16 @@ msgstr "Wysuń"
 msgid "Extract here..."
 msgstr "Wypakuj tutaj..."
 
+#: ulng.rsmnuiclouddrivedownloadnow
+msgctxt "ulng.rsmnuiclouddrivedownloadnow"
+msgid "Download Now"
+msgstr ""
+
+#: ulng.rsmnuiclouddriveremovedownload
+msgctxt "ulng.rsmnuiclouddriveremovedownload"
+msgid "Remove Download"
+msgstr ""
+
 #: ulng.rsmnumount
 msgid "Mount"
 msgstr "Zamontuj"
@@ -11064,6 +11455,19 @@ msgctxt "ulng.rsmnuview"
 msgid "View"
 msgstr "Podgląd"
 
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgmessage
+msgid ""
+"Some virtual filesystem contain specific directory structures. When copying from it to a compressed archive, only one directory can be selected at a time, unless the actual locations of the selected directories are all located under the same parent directory.\n"
+"\n"
+"For example, for iCloud Drive, when copying directory from the root to a compressed archive, maybe only one directory should be selected.\n"
+"\n"
+"It is recommended that you follow your usual practice and try to select only one directory when you receive this prompt."
+msgstr ""
+
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgtitle
+msgid "The operation is not supported"
+msgstr ""
+
 #: ulng.rsmsgaccount
 msgid "Account:"
 msgstr "Konto:"
@@ -11101,6 +11505,10 @@ msgstr ""
 #: ulng.rsmsgcanceloperation
 msgid "Are you sure that you want to cancel this operation?"
 msgstr "Czy na pewno chcesz anulować tę operację?"
+
+#: ulng.rsmsgcannotchangetarget
+msgid "You cannot change a target location!"
+msgstr ""
 
 #: ulng.rsmsgcannotcopymoveitself
 #, object-pascal-format
@@ -11787,6 +12195,16 @@ msgstr "Nieprawidłowe cytowanie"
 msgid "Invalid selection."
 msgstr "Nieprawidłowy wybór."
 
+#: ulng.rsmsgkeytransformerror
+#, object-pascal-format
+msgid "The key transformation failed (error code %d)!"
+msgstr ""
+
+#: ulng.rsmsgkeytransformtime
+#, object-pascal-format
+msgid "The key transformation took %f seconds."
+msgstr ""
+
 #: ulng.rsmsgloadingfilelist
 msgid "Loading file list..."
 msgstr "Wczytywanie listy plików..."
@@ -11888,11 +12306,12 @@ msgid "Wipe directory %s"
 msgstr "Wyczyść katalog %s"
 
 #: ulng.rsmsgmasterpassword
-msgid "Master Password"
+msgctxt "ulng.rsmsgmasterpassword"
+msgid "Main Password"
 msgstr "Hasło główne"
 
 #: ulng.rsmsgmasterpasswordenter
-msgid "Please enter the master password:"
+msgid "Please enter the main password:"
 msgstr "Wprowadź hasło główne:"
 
 #: ulng.rsmsgnewfile
@@ -13294,6 +13713,26 @@ msgctxt "ulng.rsoptionseditorplugins"
 msgid "Plugins"
 msgstr "Wtyczki"
 
+#: ulng.rsoptionseditorpluginsdsx
+msgid "Search plugins"
+msgstr ""
+
+#: ulng.rsoptionseditorpluginswcx
+msgid "Packer plugins"
+msgstr ""
+
+#: ulng.rsoptionseditorpluginswdx
+msgid "Content plugins"
+msgstr ""
+
+#: ulng.rsoptionseditorpluginswfx
+msgid "File system plugins"
+msgstr ""
+
+#: ulng.rsoptionseditorpluginswlx
+msgid "Viewer plugins"
+msgstr ""
+
 #: ulng.rsoptionseditorquicksearch
 msgid "Quick search/filter"
 msgstr "Szybkie wyszukiwanie/filtrowanie"
@@ -13416,7 +13855,9 @@ msgid "&Files;Di&rectories;Files a&nd Directories"
 msgstr "&Pliki;&Katalogi;Pliki &i katalogi"
 
 #: ulng.rsoptsearchopt
-msgid "&Hide filter panel when not focused;Keep saving setting modifications for next session"
+#, fuzzy
+#| msgid "&Hide filter panel when not focused;Keep saving setting modifications for next session"
+msgid "Ignore &diacritics and ligatures;&Hide filter panel when not focused;Keep saving setting modifications for next session"
 msgstr "Ukryj panel filtru gdy brak pasujących;Zachowaj zapisane ustawienia zmian dla następnej sesji"
 
 #: ulng.rsoptsortcasesens
@@ -13788,6 +14229,10 @@ msgstr "Automatycznie;1457664B - 3.5\" Wysoka gęstość 1.44M;1213952B - 5.25\"
 msgid "Select directory:"
 msgstr "Wybierz katalog:"
 
+#: ulng.rsstashname
+msgid "Stash"
+msgstr ""
+
 #: ulng.rsstrpreviewjustpreview
 msgid "Just preview"
 msgstr "Tylko podgląd"
@@ -14094,10 +14539,12 @@ msgid "Will show a simple message"
 msgstr "Spowoduje wyświetlenie prostego komunikatu"
 
 #: ulng.rsvarsourcepanel
+msgctxt "ulng.rsvarsourcepanel"
 msgid "Active panel (source)"
 msgstr "Aktywny panel (źródło)"
 
 #: ulng.rsvartargetpanel
+msgctxt "ulng.rsvartargetpanel"
 msgid "Inactive panel (target)"
 msgstr "Nieaktywny panel (cel)"
 

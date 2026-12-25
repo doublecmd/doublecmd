@@ -3,15 +3,29 @@ msgstr ""
 "Project-Id-Version: Double Commander 1.1.0 alpha\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-11-15 11:15+0300\n"
-"PO-Revision-Date: 2024-11-12 03:42+0900\n"
-"Last-Translator: VenusGirl: venusgirl@outlook.com/\n"
+"PO-Revision-Date: 2026-11-03 06:08+0900\n"
+"Last-Translator: VenusGirl <venusgirl@outlook.com>\n"
 "Language-Team: 비너스걸: https://venusgirls.tistory.com/\n"
 "Language: ko\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: 한국어\n"
-"X-Generator: Poedit 3.5\n"
+"X-Generator: Poedit 3.10\n"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
+msgid "Active panel (source)"
+msgstr "활성 패널 (원본)"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromclipboard
+msgid "Clipboard"
+msgstr "클립보드"
+
+#: fsetfileproperties.rssetfilepropertiesloadfrominactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfrominactivepanel"
+msgid "Inactive panel (target)"
+msgstr "비활성 패널 (대상)"
 
 #: fsyncdirsdlg.rscomparingpercent
 #, object-pascal-format
@@ -68,6 +82,10 @@ msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "날짜/시간 복사(&A)"
 
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
+
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
 msgstr "올바른 링크(&K)"
@@ -99,7 +117,7 @@ msgstr "검증(&V)"
 
 #: tfilesystemcopymoveoperationoptionsui.cmbsetpropertyerror.hint
 msgid "What to do when cannot set file time, attributes, etc."
-msgstr "파일 시간, 속성 등을 설정할 수 없는 경우 수행할 작업"
+msgstr "파일 시간이나 속성 등을 설정할 수 없는 경우에 대한 처리 방법입니다."
 
 #: tfilesystemcopymoveoperationoptionsui.gbfiletemplate.caption
 msgid "Use file template"
@@ -353,6 +371,10 @@ msgstr "Unix"
 msgid "Windows"
 msgstr "Windows"
 
+#: tfrmchecksumcalc.rghashalgorithm.caption
+msgid "Algorithm"
+msgstr "알고리즘"
+
 #: tfrmchecksumverify.btnclose.caption
 msgctxt "TFRMCHECKSUMVERIFY.BTNCLOSE.CAPTION"
 msgid "&Close"
@@ -509,23 +531,23 @@ msgstr "취소"
 
 #: tfrmdiffer.actcopylefttoright.caption
 msgctxt "tfrmdiffer.actcopylefttoright.caption"
-msgid "Copy Block Right"
-msgstr "블럭 오른쪽 복사"
+msgid "Copy Block To Right"
+msgstr "오른쪽으로 블록 복사"
 
 #: tfrmdiffer.actcopylefttoright.hint
 msgctxt "TFRMDIFFER.ACTCOPYLEFTTORIGHT.HINT"
-msgid "Copy Block Right"
-msgstr "블럭 오른쪽 복사"
+msgid "Copy Block From Left To Right"
+msgstr "왼쪽에서 오른쪽으로 블록 복사"
 
 #: tfrmdiffer.actcopyrighttoleft.caption
 msgctxt "tfrmdiffer.actcopyrighttoleft.caption"
-msgid "Copy Block Left"
-msgstr "블럭 왼쪽 복사"
+msgid "Copy Block To Left"
+msgstr "왼쪽으로 복사 블록"
 
 #: tfrmdiffer.actcopyrighttoleft.hint
 msgctxt "TFRMDIFFER.ACTCOPYRIGHTTOLEFT.HINT"
-msgid "Copy Block Left"
-msgstr "블럭 왼쪽 복사"
+msgid "Copy Block From Right To Left"
+msgstr "오른쪽에서 왼쪽으로 블록 복사"
 
 #: tfrmdiffer.acteditcopy.caption
 msgctxt "tfrmdiffer.acteditcopy.caption"
@@ -820,7 +842,7 @@ msgstr "옵션(&O)"
 
 #: tfrmedithotkey.btnaddshortcut.hint
 msgid "Add new shortcut to sequence"
-msgstr "시퀀스에 새 바로 가기 추가"
+msgstr "시퀀스에 새 단축키 추가"
 
 #: tfrmedithotkey.btncancel.caption
 msgctxt "TFRMEDITHOTKEY.BTNCANCEL.CAPTION"
@@ -834,11 +856,11 @@ msgstr "확인(&O)"
 
 #: tfrmedithotkey.btnremoveshortcut.hint
 msgid "Remove last shortcut from sequence"
-msgstr "시퀀스에서 마지막 바로 가기 제거"
+msgstr "시퀀스에서 마지막 단축키 제거"
 
 #: tfrmedithotkey.btnselectfromlist.hint
 msgid "Select shortcut from list of remaining free available keys"
-msgstr "사용 가능한 나머지 키 목록에서 바로 가기 선택"
+msgstr "사용 가능한 나머지 키 목록에서 단축키 선택"
 
 #: tfrmedithotkey.cghkcontrols.caption
 msgid "Only for these controls"
@@ -850,7 +872,7 @@ msgstr "매개변수 (각각 별도의 행에 있음)(&P):"
 
 #: tfrmedithotkey.lblshortcuts.caption
 msgid "Shortcuts:"
-msgstr "바로 가기:"
+msgstr "단축키:"
 
 #: tfrmeditor.actabout.caption
 msgctxt "TFRMEDITOR.ACTABOUT.CAPTION"
@@ -1000,6 +1022,10 @@ msgctxt "tfrmeditor.acteditselectall.hint"
 msgid "Select All"
 msgstr "모두 선택"
 
+#: tfrmeditor.actedittimedate.caption
+msgid "Time/Date"
+msgstr "시간/날짜"
+
 #: tfrmeditor.acteditundo.caption
 msgctxt "TFRMEDITOR.ACTEDITUNDO.CAPTION"
 msgid "Undo"
@@ -1071,6 +1097,20 @@ msgstr "다른 이름으로 저장(&A)..."
 msgid "Save As"
 msgstr "다음으로 저장"
 
+#: tfrmeditor.actwordwrap.caption
+msgid "&Word wrap"
+msgstr "자동 줄 바꿈(&W)"
+
+#: tfrmeditor.actzoomin.caption
+msgctxt "tfrmeditor.actzoomin.caption"
+msgid "Zoom In"
+msgstr "확대"
+
+#: tfrmeditor.actzoomout.caption
+msgctxt "tfrmeditor.actzoomout.caption"
+msgid "Zoom Out"
+msgstr "축소"
+
 #: tfrmeditor.caption
 msgctxt "tfrmeditor.caption"
 msgid "Editor"
@@ -1112,6 +1152,11 @@ msgstr "구문 강조"
 #: tfrmeditor.milineendtype.caption
 msgid "End Of Line"
 msgstr "줄의 끝"
+
+#: tfrmeditor.miview.caption
+msgctxt "tfrmeditor.miview.caption"
+msgid "&View"
+msgstr "보기(&V)"
 
 #: tfrmeditsearchreplace.buttonpanel.cancelbutton.caption
 msgctxt "TFRMEDITSEARCHREPLACE.BUTTONPANEL.CANCELBUTTON.CAPTION"
@@ -1199,7 +1244,7 @@ msgstr "파일 마스크와 일치하는 파일 추출(&E):"
 
 #: tfrmextractdlg.lblpassword.caption
 msgid "&Password for encrypted files:"
-msgstr "암호화된 파일의 암호:(&P):"
+msgstr "암호화된 파일의 비밀번호:(&P):"
 
 #: tfrmfileexecuteyourself.btnclose.caption
 msgctxt "TFRMFILEEXECUTEYOURSELF.BTNCLOSE.CAPTION"
@@ -1472,6 +1517,11 @@ msgstr "프로세스 ID"
 msgid "Executable Path"
 msgstr "실행 파일 경로"
 
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "보관함에 추가"
+
 #: tfrmfinddlg.actcancel.caption
 msgctxt "TFRMFINDDLG.ACTCANCEL.CAPTION"
 msgid "C&ancel"
@@ -1577,6 +1627,10 @@ msgctxt "TFRMFINDDLG.BTNATTRSHELP.CAPTION"
 msgid "&Help"
 msgstr "도움말(&H)"
 
+#: tfrmfinddlg.btndrives.caption
+msgid "Drives"
+msgstr "드라이브"
+
 #: tfrmfinddlg.btnsavetemplate.caption
 msgctxt "TFRMFINDDLG.BTNSAVETEMPLATE.CAPTION"
 msgid "&Save"
@@ -1601,7 +1655,7 @@ msgstr "\"디렉터리에서 시작\"으로 저장(&V)"
 
 #: tfrmfinddlg.btnsearchsavewithstartingpath.hint
 msgid "If saved then \"Start in directory\" will be restored when loading template. Use it if you want to fix searching to a certain directory"
-msgstr "저장하면 템플릿을 불러올 때 \"디렉터리에서 시작\"이 복원됩니다. 특정 디렉터리에 대한 검색을 수정하려면 이를 사용하십시오"
+msgstr "저장하면 템플릿을 불러올 때 \"디렉터리에서 시작\"이 복원됩니다. 특정 디렉터리에 대한 검색을 수정하려면 이를 사용하세요"
 
 #: tfrmfinddlg.btnusetemplate.caption
 msgid "Use template"
@@ -1879,7 +1933,7 @@ msgstr "도메인:"
 #: tfrmgioauthdialog.lblpassword.caption
 msgctxt "tfrmgioauthdialog.lblpassword.caption"
 msgid "Password:"
-msgstr "암호:"
+msgstr "비밀번호:"
 
 #: tfrmgioauthdialog.lblusername.caption
 msgctxt "tfrmgioauthdialog.lblusername.caption"
@@ -1911,7 +1965,7 @@ msgstr "하드 링크 만들기"
 #: tfrmhardlink.lblexistingfile.caption
 msgctxt "tfrmhardlink.lblexistingfile.caption"
 msgid "&Destination that the link will point to"
-msgstr "링크가 가리키는 대상(&D)"
+msgstr "링크가 가리킬 대상(&D)"
 
 #: tfrmhardlink.lbllinktocreate.caption
 msgctxt "tfrmhardlink.lbllinktocreate.caption"
@@ -1921,7 +1975,7 @@ msgstr "링크 이름(&L)"
 #: tfrmhotdirexportimport.btnselectall.caption
 msgctxt "tfrmhotdirexportimport.btnselectall.caption"
 msgid "Import all!"
-msgstr "모두 가져옵니다!"
+msgstr "모두 가져오기!"
 
 #: tfrmhotdirexportimport.btnselectiondone.caption
 msgctxt "tfrmhotdirexportimport.btnselectiondone.caption"
@@ -2017,6 +2071,11 @@ msgstr "명령줄에 경로 복사"
 msgid "Add Plugin"
 msgstr "플러그인 추가"
 
+#: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "보관함에 추가"
+
 #: tfrmmain.actbenchmark.caption
 msgid "&Benchmark"
 msgstr "벤치마크(&B)"
@@ -2032,6 +2091,14 @@ msgstr "간단히 보기"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "점유된 공간 계산(&O)"
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr "플랫폼 함수 호출"
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr "플랫폼 함수 호출 (호출할 함수는 'func' 매개변수로 지정됨)"
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2083,7 +2150,7 @@ msgstr "다음 명령줄"
 
 #: tfrmmain.actcmdlinenext.hint
 msgid "Set command line to next command in history"
-msgstr "내역에서 명령줄을 다음 명령으로 설정"
+msgstr "기록에서 명령줄을 다음 명령으로 설정"
 
 #: tfrmmain.actcmdlineprev.caption
 msgid "Previous Command Line"
@@ -2091,7 +2158,7 @@ msgstr "이전 명령줄"
 
 #: tfrmmain.actcmdlineprev.hint
 msgid "Set command line to previous command in history"
-msgstr "내역에서 명령줄을 이전 명령으로 설정"
+msgstr "기록에서 명령줄을 이전 명령으로 설정"
 
 #: tfrmmain.actcolumnsview.caption
 msgid "Full"
@@ -2122,7 +2189,7 @@ msgstr "압축기 구성"
 #: tfrmmain.actconfigdirhotlist.caption
 msgctxt "tfrmmain.actconfigdirhotlist.caption"
 msgid "Configuration of Directory Hotlist"
-msgstr "디렉터리 주요 목록 구성"
+msgstr "자주 찾는 디렉터리 목록 구성"
 
 #: tfrmmain.actconfigfavoritetabs.caption
 msgid "Configuration of Favorite Tabs"
@@ -2247,7 +2314,7 @@ msgstr "디렉터리 이력"
 
 #: tfrmmain.actdirhotlist.caption
 msgid "Directory &Hotlist"
-msgstr "디렉터리 주요 목록(&H)"
+msgstr "자주 찾는 디렉터리 목록(&H)"
 
 #: tfrmmain.actdoanycmcommand.caption
 msgid "Execute &internal command..."
@@ -2273,6 +2340,10 @@ msgstr "새 파일 편집"
 #: tfrmmain.acteditpath.caption
 msgid "Edit path field above file list"
 msgstr "파일 목록 위의 경로 필드 편집"
+
+#: tfrmmain.actemptystash.caption
+msgid "Empty Stash"
+msgstr "보관함 비우기"
 
 #: tfrmmain.actexchange.caption
 msgid "Swap &Panels"
@@ -2447,6 +2518,16 @@ msgstr "파일에서 선택 항목 불러오기(&L)..."
 msgid "&Load Tabs from File"
 msgstr "파일에서 탭 불러오기(&L)"
 
+#: tfrmmain.actmainfontzoomin.caption
+msgctxt "tfrmmain.actmainfontzoomin.caption"
+msgid "Zoom In"
+msgstr "확대"
+
+#: tfrmmain.actmainfontzoomout.caption
+msgctxt "tfrmmain.actmainfontzoomout.caption"
+msgid "Zoom Out"
+msgstr "축소"
+
 #: tfrmmain.actmakedir.caption
 msgid "Create &Directory"
 msgstr "디렉터리 만들기(&D)"
@@ -2604,6 +2685,10 @@ msgstr "새로 고침(&R)"
 msgid "Reload the last Favorite Tabs loaded"
 msgstr "마지막으로 불러온 즐겨찾기 탭 다시 불러오기"
 
+#: tfrmmain.actremovefromstash.caption
+msgid "Remove Stash Items"
+msgstr "보관함 항목 제거"
+
 #: tfrmmain.actrename.caption
 msgctxt "tfrmmain.actrename.caption"
 msgid "Move"
@@ -2730,6 +2815,10 @@ msgstr "디렉터리 변경 허용으로 모든 탭이 잠김"
 msgid "Change &Attributes..."
 msgstr "속성 변경(&A)..."
 
+#: tfrmmain.actsetsortmode.caption
+msgid "Set Sort Mode"
+msgstr "정렬 모드 설정"
+
 #: tfrmmain.actsettaboptiondirsinnewtab.caption
 msgid "Locked with Directories Opened in New &Tabs"
 msgstr "새 탭에서 디렉터리를 열면 잠김(&T)"
@@ -2761,7 +2850,7 @@ msgstr "버튼 메뉴 표시"
 
 #: tfrmmain.actshowcmdlinehistory.caption
 msgid "Show command line history"
-msgstr "명령줄 내역 표시"
+msgstr "명령줄 기록 표시"
 
 #: tfrmmain.actshowmainmenu.caption
 msgid "Menu"
@@ -2883,15 +2972,15 @@ msgstr "보기"
 
 #: tfrmmain.actviewhistory.caption
 msgid "Show history of visited paths for active view"
-msgstr "활성 보기를 위해 방문한 경로 내역 표시"
+msgstr "활성 보기를 위해 방문한 경로 기록 표시"
 
 #: tfrmmain.actviewhistorynext.caption
 msgid "Go to next entry in history"
-msgstr "내역의 다음 항목으로 가기"
+msgstr "기록의 다음 항목으로 가기"
 
 #: tfrmmain.actviewhistoryprev.caption
 msgid "Go to previous entry in history"
-msgstr "내역의 이전 항목으로 가기"
+msgstr "기록의 이전 항목으로 가기"
 
 #: tfrmmain.actviewlogfile.caption
 msgid "View log file"
@@ -2911,7 +3000,7 @@ msgstr "영구 삭제"
 
 #: tfrmmain.actworkwithdirectoryhotlist.caption
 msgid "Work with Directory Hotlist and parameters"
-msgstr "디렉터리 주요 목록 및 매개변수로 작업"
+msgstr "자주 찾는 디렉터리 목록 및 매개변수로 작업"
 
 #: tfrmmain.btnf10.caption
 msgctxt "TFRMMAIN.BTNF10.CAPTION"
@@ -2941,7 +3030,7 @@ msgstr "*"
 #: tfrmmain.btnleftdirectoryhotlist.hint
 msgctxt "tfrmmain.btnleftdirectoryhotlist.hint"
 msgid "Directory Hotlist"
-msgstr "디렉터리 주요 목록"
+msgstr "자주 찾는 디렉터리 목록"
 
 #: tfrmmain.btnleftequalright.caption
 msgctxt "tfrmmain.btnleftequalright.caption"
@@ -2970,11 +3059,6 @@ msgstr "/"
 msgid "Go to root directory"
 msgstr "루트 디렉터리로 가기"
 
-#: tfrmmain.btnleftup.caption
-msgctxt "tfrmmain.btnleftup.caption"
-msgid ".."
-msgstr ".."
-
 #: tfrmmain.btnleftup.hint
 msgid "Go to parent directory"
 msgstr "상위 디렉터리로 가기"
@@ -2987,7 +3071,7 @@ msgstr "*"
 #: tfrmmain.btnrightdirectoryhotlist.hint
 msgctxt "TFRMMAIN.BTNRIGHTDIRECTORYHOTLIST.HINT"
 msgid "Directory Hotlist"
-msgstr "디렉터리 주요 목록"
+msgstr "자주 찾는 디렉터리 목록"
 
 #: tfrmmain.btnrightequalleft.caption
 msgctxt "tfrmmain.btnrightequalleft.caption"
@@ -3007,11 +3091,6 @@ msgstr "~"
 msgctxt "TFRMMAIN.BTNRIGHTROOT.CAPTION"
 msgid "/"
 msgstr "/"
-
-#: tfrmmain.btnrightup.caption
-msgctxt "TFRMMAIN.BTNRIGHTUP.CAPTION"
-msgid ".."
-msgstr ".."
 
 #: tfrmmain.caption
 msgctxt "TFRMMAIN.CAPTION"
@@ -3150,7 +3229,13 @@ msgctxt "tfrmmain.mnunetwork.caption"
 msgid "&Network"
 msgstr "네트워크(&N)"
 
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr "보관함 열기"
+
 #: tfrmmain.mnushow.caption
+msgctxt "tfrmmain.mnushow.caption"
 msgid "&Show"
 msgstr "표시(&S)"
 
@@ -3221,6 +3306,7 @@ msgid "Select all categories by default"
 msgstr "기본적으로 모든 범주 선택"
 
 #: tfrmmaincommandsdlg.gbselection.caption
+msgctxt "tfrmmaincommandsdlg.gbselection.caption"
 msgid "Selection:"
 msgstr "선택:"
 
@@ -3311,6 +3397,64 @@ msgstr "입력 마스크:"
 #: tfrmmaskinputdlg.lblsearchtemplate.caption
 msgid "O&r select predefined selection type:"
 msgstr "또는 미리 정의된 선택 유형을 선택(&R):"
+
+#: tfrmmasterkey.btntest.caption
+msgid "Test"
+msgstr "테스트"
+
+#: tfrmmasterkey.caption
+msgid "Create Key"
+msgstr "키 만들기"
+
+#: tfrmmasterkey.gbkeytransform.caption
+msgid "Key transformation"
+msgstr "키 변환"
+
+#: tfrmmasterkey.gbmasterkey.caption
+msgctxt "tfrmmasterkey.gbmasterkey.caption"
+msgid "Main Password"
+msgstr "기본 비밀번호"
+
+#: tfrmmasterkey.lblfooter.caption
+msgid "The more iterations, the harder are dictionary and guessing attacks, but also password store loading/saving takes more time."
+msgstr "반복 횟수가 많을수록 사전 및 추측 공격이 더 어려워지지만, 비밀번호 저장소 로딩/저장에도 더 많은 시간이 소요됩니다."
+
+#: tfrmmasterkey.lblfunction.caption
+msgid "&Key derivation function:"
+msgstr "키 유도 함수(&K):"
+
+#: tfrmmasterkey.lblheader.caption
+msgid "The key is transformed using a key derivation function. This adds a work factor and makes dictionary and guessing attacks harder."
+msgstr "키는 키 유도 함수를 사용하여 변환됩니다. 이는 작업량을 증가시키고 사전 공격 및 추측 공격을 더욱 어렵게 만듭니다."
+
+#: tfrmmasterkey.lbliterations.caption
+msgid "&Iterations:"
+msgstr "반복 횟수(&I):"
+
+#: tfrmmasterkey.lblmemory.caption
+msgid "&Memory:"
+msgstr "메모리(&M):"
+
+#: tfrmmasterkey.lblparallelism.caption
+msgid "&Parallelism:"
+msgstr "병행(&P):"
+
+#: tfrmmasterkey.lblpassword.caption
+msgid "Pass&word:"
+msgstr "비밀번호(&W):"
+
+#: tfrmmasterkey.lblrepeat.caption
+msgid "&Repeat password:"
+msgstr "비밀번호 반복(&R):"
+
+#: tfrmmasterkey.lbltext.caption
+msgid "Specify a new key, which will be used to encrypt the password store."
+msgstr "비밀번호 저장소를 암호화하는 데 사용할 새 키를 지정합니다."
+
+#: tfrmmasterkey.lblunit.caption
+msgctxt "tfrmmasterkey.lblunit.caption"
+msgid "MB"
+msgstr "MB"
 
 #: tfrmmkdir.caption
 msgid "Create new directory"
@@ -3490,6 +3634,10 @@ msgstr "상대 경로 호출 메뉴"
 msgid "Load Last Preset"
 msgstr "마지막 사전 설정 불러오기"
 
+#: tfrmmultirename.actloadnamesfromclipboard.caption
+msgid "Load Names from Clipboard"
+msgstr "클립보드에서 이름 가져오기"
+
 #: tfrmmultirename.actloadnamesfromfile.caption
 msgid "Load Names from File..."
 msgstr "파일에서 이름 불러오기..."
@@ -3634,6 +3782,14 @@ msgstr "파일당 한 번만 바꾸기"
 #: tfrmmultirename.cbregexp.caption
 msgid "Regular e&xpressions"
 msgstr "정규식(&X)"
+
+#: tfrmmultirename.cbrepext.caption
+msgid "E"
+msgstr "E"
+
+#: tfrmmultirename.cbrepext.hint
+msgid "Replace also in file extensions"
+msgstr "파일 확장자에서도 대체"
 
 #: tfrmmultirename.cbusesubs.caption
 msgid "&Use substitution"
@@ -3813,7 +3969,7 @@ msgstr "옵션"
 
 #: tfrmoptions.lblemptyeditor.caption
 msgid "Please select one of the subpages, this page does not contain any settings."
-msgstr "하위 페이지 중 하나를 선택하십시오. 이 페이지에는 설정이 없습니다."
+msgstr "하위 페이지 중 하나를 선택하세요. 이 페이지에는 설정이 없습니다."
 
 #: tfrmoptionsarchivers.btnarchiveradd.caption
 msgctxt "tfrmoptionsarchivers.btnarchiveradd.caption"
@@ -4009,7 +4165,7 @@ msgstr "목록화 시작 (선택사항)(&G):"
 
 #: tfrmoptionsarchivers.lblarchiverpasswordquery.caption
 msgid "Password &query string:"
-msgstr "암호 쿼리 문자열(&Q):"
+msgstr "비밀번호 쿼리 문자열(&Q):"
 
 #: tfrmoptionsarchivers.lblarchiverselfextract.caption
 msgid "Create self extractin&g archive:"
@@ -4065,7 +4221,7 @@ msgstr "크기, 날짜 또는 속성이 변경될 때(&S)"
 #: tfrmoptionsautorefresh.cbwatchexcludedirs.caption
 msgctxt "tfrmoptionsautorefresh.cbwatchexcludedirs.caption"
 msgid "For the following &paths and their subdirectories:"
-msgstr "다음 경로 및 해당 하위 디렉터리에 대해:(&P):"
+msgstr "다음 경로와 그 하위 디렉터리에 대해:(&P):"
 
 #: tfrmoptionsautorefresh.cbwatchfilenamechange.caption
 msgid "When &files are created, deleted or renamed"
@@ -4096,9 +4252,8 @@ msgid "Mo&ve icon to system tray when minimized"
 msgstr "최소화 시 아이콘을 시스템 트레이로 이동(&V)"
 
 #: tfrmoptionsbehavior.cbonlyonce.caption
-msgctxt "tfrmoptionsbehavior.cbonlyonce.caption"
 msgid "A&llow only one copy of DC at a time"
-msgstr "한 번에 하나의 DC 사본만 허용(&L)"
+msgstr "한 번에 DC 사본 하나만 허용(&L)"
 
 #: tfrmoptionsbehavior.cbsetnewestfiletime.caption
 msgid "Always set archive time to newest file time"
@@ -4183,6 +4338,10 @@ msgstr "범주:"
 msgid "Deleted:"
 msgstr "삭제됨:"
 
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
+msgstr "디렉터리 선택:"
+
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
 msgstr "오류:"
@@ -4229,6 +4388,11 @@ msgstr "수정 날짜:"
 #: tfrmoptionscolors.lblright.caption
 msgid "Right:"
 msgstr "오른쪽:"
+
+#: tfrmoptionscolors.lblselection.caption
+msgctxt "tfrmoptionscolors.lblselection.caption"
+msgid "Selection:"
+msgstr "선택:"
 
 #: tfrmoptionscolors.lblsuccess.caption
 msgctxt "tfrmoptionscolors.lblsuccess.caption"
@@ -4291,15 +4455,15 @@ msgstr "편집(&E)"
 
 #: tfrmoptionsconfiguration.cbcmdlinehistory.caption
 msgid "Co&mmand line history"
-msgstr "명령줄 내역(&M)"
+msgstr "명령줄 기록(&M)"
 
 #: tfrmoptionsconfiguration.cbdirhistory.caption
 msgid "&Directory history"
-msgstr "디렉터리 내역(&D)"
+msgstr "디렉터리 기록(&D)"
 
 #: tfrmoptionsconfiguration.cbfilemaskhistory.caption
 msgid "&File mask history"
-msgstr "파일 마스크 내역(&F)"
+msgstr "파일 마스크 기록(&F)"
 
 #: tfrmoptionsconfiguration.chkfoldertabs.caption
 msgctxt "tfrmoptionsconfiguration.chkfoldertabs.caption"
@@ -4312,7 +4476,7 @@ msgstr "구성 저장(&V)"
 
 #: tfrmoptionsconfiguration.chksearchreplacehistory.caption
 msgid "Searc&h/Replace history"
-msgstr "검색/바꾸기 내역(&H)"
+msgstr "검색/바꾸기 기록(&H)"
 
 #: tfrmoptionsconfiguration.chkwindowstate.caption
 msgid "Main window state"
@@ -4483,31 +4647,6 @@ msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNALLUSEINVERTEDSELECTION.HINT"
 msgid "Apply modification to all columns"
 msgstr "모든 열에 수정 적용"
 
-#: tfrmoptionscustomcolumns.btnbackcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNBACKCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnbackcolor2.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNBACKCOLOR2.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorbordercolor.caption
-msgctxt "tfrmoptionscustomcolumns.btncursorbordercolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNCURSORCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursortext.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNCURSORTEXT.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btndeleteconfigcolumns.caption
 msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNDELETECONFIGCOLUMNS.CAPTION"
 msgid "&Delete"
@@ -4518,29 +4657,9 @@ msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNFONT.CAPTION"
 msgid "..."
 msgstr "..."
 
-#: tfrmoptionscustomcolumns.btnforecolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNFORECOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btngotosetdefault.caption
 msgid "Go to set default"
 msgstr "기본값 설정으로 가기"
-
-#: tfrmoptionscustomcolumns.btninactivecursorcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNINACTIVECURSORCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btninactivemarkcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNINACTIVEMARKCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnmarkcolor.caption
-msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNMARKCOLOR.CAPTION"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionscustomcolumns.btnnewconfig.caption
 msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.BTNNEWCONFIG.CAPTION"
@@ -4829,7 +4948,7 @@ msgstr "활성 및 비활성 프레임의 디렉터리 추가(&D)"
 
 #: tfrmoptionsdirectoryhotlist.actaddbrowseddir.caption
 msgid "Add directory I will bro&wse to"
-msgstr "찾아볼 디렉터리 추가(&W)"
+msgstr "찾아서 디렉터리 추가(&W)"
 
 #: tfrmoptionsdirectoryhotlist.actaddcopyofentry.caption
 msgctxt "tfrmoptionsdirectoryhotlist.actaddcopyofentry.caption"
@@ -4852,7 +4971,7 @@ msgstr "하위 메뉴 추가"
 #: tfrmoptionsdirectoryhotlist.actaddtypeddir.caption
 msgctxt "tfrmoptionsdirectoryhotlist.actaddtypeddir.caption"
 msgid "Add directory I will type"
-msgstr "입력할 디렉터리 추가"
+msgstr "입력해서 디렉터리 추가"
 
 #: tfrmoptionsdirectoryhotlist.actcollapseall.caption
 msgctxt "tfrmoptionsdirectoryhotlist.actcollapseall.caption"
@@ -5041,7 +5160,7 @@ msgstr "유효한 환경 변수만 표시(&V)"
 
 #: tfrmoptionsdirectoryhotlist.cbshowpathinpopup.caption
 msgid "In pop&up, show [path also]"
-msgstr "팝업에서 [경로] 보이기(&U)"
+msgstr "팝업에서 [경로] 표시(&U)"
 
 #: tfrmoptionsdirectoryhotlist.cbsorthotdirpath.text
 msgctxt "tfrmoptionsdirectoryhotlist.cbsorthotdirpath.text"
@@ -5055,7 +5174,7 @@ msgstr "이름, a-z"
 
 #: tfrmoptionsdirectoryhotlist.gbdirectoryhotlist.caption
 msgid "Directory Hotlist (reorder by drag && drop)"
-msgstr "디렉터리 주요 목록 (끌어서 놓기로 재정렬)"
+msgstr "자주 찾는 디렉터리 목록 (끌어서 놓기로 재정렬)"
 
 #: tfrmoptionsdirectoryhotlist.gbhotlistotheroptions.caption
 msgctxt "tfrmoptionsdirectoryhotlist.gbhotlistotheroptions.caption"
@@ -5083,15 +5202,15 @@ msgstr ".....선택된 항목의 현재 수준만(&V)"
 
 #: tfrmoptionsdirectoryhotlist.midetectifpathexist.caption
 msgid "Scan all &hotdir's path to validate the ones that actually exist"
-msgstr "모든 주요 디렉터리 경로를 검색하여 실제로 존재하는 경로 검증(&H)"
+msgstr "모든 자주 찾는 디렉터리 경로를 검색하여 실제로 존재하는 경로 검증(&H)"
 
 #: tfrmoptionsdirectoryhotlist.midetectifpathtargetexist.caption
 msgid "&Scan all hotdir's path && target to validate the ones that actually exist"
-msgstr "모든 주요 디렉터리 경로 및 대상을 검색하여 실제로 존재하는 경로 검증(&S)"
+msgstr "모든 자주 찾는 디렉터리 경로 및 대상을 검색하여 실제로 존재하는 경로 검증(&S)"
 
 #: tfrmoptionsdirectoryhotlist.miexporttohotlistfile.caption
 msgid "to a Directory &Hotlist file (.hotlist)"
-msgstr "디렉터리 주요 목록 파일 (.hotlist)로(&H)"
+msgstr "자주 찾는 디렉터리 목록 파일 (.hotlist)로(&H)"
 
 #: tfrmoptionsdirectoryhotlist.miexporttototalcommanderk.caption
 msgctxt "tfrmoptionsdirectoryhotlist.miexporttototalcommanderk.caption"
@@ -5119,7 +5238,7 @@ msgstr "HotDirTestMenu"
 
 #: tfrmoptionsdirectoryhotlist.miimportfromhotlistfile.caption
 msgid "from a Directory &Hotlist file (.hotlist)"
-msgstr "디렉터리 주요 목록 파일 (.hotlist)에서(&H)"
+msgstr "자주 찾는 디렉터리 목록 파일 (.hotlist)에서(&H)"
 
 #: tfrmoptionsdirectoryhotlist.miimporttotalcommander.caption
 msgid "from \"&wincmd.ini\" of TC"
@@ -5131,11 +5250,11 @@ msgstr "탐색(&N)..."
 
 #: tfrmoptionsdirectoryhotlist.mirestorebackuphotlist.caption
 msgid "&Restore a backup of Directory Hotlist"
-msgstr "디렉터리 주요 목록 백업 복원(&R)"
+msgstr "자주 찾는 디렉터리 목록 백업 복원(&R)"
 
 #: tfrmoptionsdirectoryhotlist.misavebackuphotlist.caption
 msgid "&Save a backup of current Directory Hotlist"
-msgstr "현재 디렉터리 주요 목록 백업 저장(&S)"
+msgstr "현재 자주 찾는 디렉터리 목록 백업 저장(&S)"
 
 #: tfrmoptionsdirectoryhotlist.misearchandreplace.caption
 msgctxt "tfrmoptionsdirectoryhotlist.misearchandreplace.caption"
@@ -5181,7 +5300,7 @@ msgstr "기본 패널에서 추가"
 
 #: tfrmoptionsdirectoryhotlistextra.btnpathtoberelativetoall.caption
 msgid "Apply current settings to directory hotlist"
-msgstr "디렉터리 주요 목록에 현재 설정 적용"
+msgstr "자주 찾는 디렉터리 목록에 현재 설정 적용"
 
 #: tfrmoptionsdirectoryhotlistextra.ckbdirectoryhotlistsource.caption
 msgid "Source"
@@ -5362,11 +5481,6 @@ msgstr "배경(&K)"
 msgid "Reset"
 msgstr "재설정"
 
-#: tfrmoptionseditorcolors.btnsavemask.hint
-msgctxt "TFRMOPTIONSEDITORCOLORS.BTNSAVEMASK.HINT"
-msgid "Save"
-msgstr "저장"
-
 #: tfrmoptionseditorcolors.bvlattributesection.caption
 msgid "Element Attributes"
 msgstr "요소 속성"
@@ -5511,7 +5625,7 @@ msgstr "항상 트리 확장"
 #: tfrmoptionsfavoritetabs.cbsavedirhistory.text
 msgctxt "tfrmoptionsfavoritetabs.cbsavedirhistory.text"
 msgid "No"
-msgstr "아니오"
+msgstr "아니요"
 
 #: tfrmoptionsfavoritetabs.cbtargetpanelleftsavedtabs.text
 msgctxt "tfrmoptionsfavoritetabs.cbtargetpanelleftsavedtabs.text"
@@ -5542,7 +5656,7 @@ msgstr "유지하려는 기존 탭:"
 
 #: tfrmoptionsfavoritetabs.lblsavedirhistory.caption
 msgid "Save dir history:"
-msgstr "디렉터리 내역 저장:"
+msgstr "디렉터리 기록 저장:"
 
 #: tfrmoptionsfavoritetabs.lbltargetpanelleftsavedtabs.caption
 msgid "Tabs saved on left to be restored to:"
@@ -5779,7 +5893,7 @@ msgstr "위로(&U)"
 
 #: tfrmoptionsfileassoc.destartpath.hint
 msgid "Starting path of the command. Never quote this string."
-msgstr "명령의 시작 경로입니다. 이 문자열을 인용하지 마십시오."
+msgstr "명령의 시작 경로입니다. 이 문자열을 인용하지 마세요."
 
 #: tfrmoptionsfileassoc.edbactionname.hint
 msgid "Name of the action. It is never passed to the system, it's just a mnemonic name chosen by you, for you"
@@ -5787,11 +5901,11 @@ msgstr "작업의 이름입니다. 이 이름은 시스템으로 전달되지 �
 
 #: tfrmoptionsfileassoc.edtparams.hint
 msgid "Parameter to pass to the command. Long filename with spaces should be quoted (manually entering)."
-msgstr "명령에 전달할 매개 변수입니다. 공백이 있는 긴 파일 이름을 따옴표로 나타내야 합니다 (수동으로 입력)."
+msgstr "명령에 전달할 매개변수입니다. 공백이 있는 긴 파일 이름을 따옴표로 나타내야 합니다 (수동으로 입력)."
 
 #: tfrmoptionsfileassoc.fnecommand.hint
 msgid "Command to execute. Never quote this string."
-msgstr "실행할 명령입니다. 이 문자열을 인용하지 마십시오."
+msgstr "실행할 명령입니다. 이 문자열을 인용하지 마세요."
 
 #: tfrmoptionsfileassoc.gbactiondescription.caption
 msgid "Action description"
@@ -6003,6 +6117,14 @@ msgstr "복사 작업(&Y)"
 #: tfrmoptionsfileoperations.cbdeleteconfirmation.caption
 msgid "&Delete operation"
 msgstr "삭제 작업(&D)"
+
+#: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
+msgid "Delete hidden/system files"
+msgstr ""
+
+#: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
+msgid "Delete read-only files"
+msgstr ""
 
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgid "Dele&te to recycle bin (Shift key reverses this setting)"
@@ -6216,6 +6338,10 @@ msgstr "사용할 개인화된 약어:"
 msgid "Sorting"
 msgstr "정렬"
 
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr "1K ="
+
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
 msgstr "바이트(&B):"
@@ -6280,6 +6406,14 @@ msgstr "테라바이트(&T)"
 msgid "&Move updated files:"
 msgstr "업데이트된 파일 이동(&M)"
 
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr "1000"
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr "1024"
+
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
 msgid "&Add"
@@ -6342,15 +6476,15 @@ msgstr "항목 표시/표시 안 함"
 msgid "Default attribute mask value to use:"
 msgstr "사용할 기본 특성 마스크 값:"
 
+#: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
+msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
+msgid "Extra line span:"
+msgstr "추가 줄 간격:"
+
 #: tfrmoptionsfiletypescolors.btnaddcategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNADDCATEGORY.CAPTION"
 msgid "A&dd"
 msgstr "추가(&D)"
-
-#: tfrmoptionsfiletypescolors.btnapplycategory.caption
-msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNAPPLYCATEGORY.CAPTION"
-msgid "A&pply"
-msgstr "적용(&P)"
 
 #: tfrmoptionsfiletypescolors.btndeletecategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNDELETECATEGORY.CAPTION"
@@ -6465,7 +6599,7 @@ msgstr "명령(&M):"
 
 #: tfrmoptionshotkeys.lblscfiles.caption
 msgid "&Shortcut files:"
-msgstr "바로 가기 파일(&S):"
+msgstr "단축키 파일(&S):"
 
 #: tfrmoptionshotkeys.lblsortorder.caption
 msgid "So&rt order:"
@@ -6512,6 +6646,16 @@ msgstr "매개변수"
 #: tfrmoptionshotkeys.stghotkeys.columns[2].title.caption
 msgid "Controls"
 msgstr "제어"
+
+#: tfrmoptionsicloud.appslistview.columns[0].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[0].caption"
+msgid "Applications"
+msgstr "응용 프로그램"
+
+#: tfrmoptionsicloud.appslistview.columns[1].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[1].caption"
+msgid "Count of Contents"
+msgstr "콘텐츠 수"
 
 #: tfrmoptionsicons.cbiconsexclude.caption
 msgctxt "TFRMOPTIONSICONS.CBICONSEXCLUDE.CAPTION"
@@ -6604,6 +6748,32 @@ msgstr "다음 파일 및 폴더는 무시 (표시하지 않음)(&I):"
 #: tfrmoptionsignorelist.lblsavein.caption
 msgid "&Save in:"
 msgstr "저장 위치(&S):"
+
+#: tfrmoptionskeyboard.cbfnkey.caption
+msgid ""
+"Force F1, F2, etc. to be treated as function keys\n"
+"ignore the settings in System Settings > Keyboard"
+msgstr ""
+"F1, F2 등을 기능 키로 취급하도록 강제하는 것은\n"
+"시스템 설정 > 키보드의 설정을 무시합니다"
+
+#: tfrmoptionskeyboard.cbfnkey.hint
+msgid ""
+"This feature requires additional system permission.\n"
+"\n"
+"Enabling it will automatically guide you to the\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
+"\n"
+"Each time a new version of DC is installed, you must first\n"
+"remove DC from the list and then add it back in."
+msgstr ""
+"이 기능은 추가 시스템 권한이 필요합니다.\n"
+"\n"
+"이 기능을 활성화하면 자동으로\n"
+"시스템 설정 > 개인정보 보호 및 보안 > 접근성 패널로 이동합니다.\n"
+"\n"
+"DC의 새 버전을 설치할 때마다, 먼저 목록에서\n"
+"DC를 제거한 다음 다시 추가해야 합니다."
 
 #: tfrmoptionskeyboard.cblynxlike.caption
 msgid "Le&ft, Right arrows change directory (Lynx-like movement)"
@@ -6789,11 +6959,6 @@ msgstr "로그 작업"
 msgid "Operation status"
 msgstr "작업 상태"
 
-#: tfrmoptionsmisc.btnoutputpathfortoolbar.caption
-msgctxt "TFRMOPTIONSMISC.BTNOUTPUTPATHFORTOOLBAR.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionsmisc.btnrelativeoutputpathfortoolbar.hint
 msgctxt "TFRMOPTIONSMISC.BTNRELATIVEOUTPUTPATHFORTOOLBAR.HINT"
 msgid "Some functions to select appropriate path"
@@ -6821,7 +6986,7 @@ msgstr "구성 파일 내용 보기"
 #: tfrmoptionsmisc.chkdesccreateunicode.caption
 msgctxt "TFRMOPTIONSMISC.CHKDESCCREATEUNICODE.CAPTION"
 msgid "Create new with the encoding:"
-msgstr "인코딩을 사용하여 새로 만들기:"
+msgstr "다음 인코딩으로 새로 만들기:"
 
 #: tfrmoptionsmisc.chkgotoroot.caption
 msgid "Always &go to the root of a drive when changing drives"
@@ -6902,6 +7067,11 @@ msgstr "텍스트 커서가 더 이상 마우스 커서를 따르지 않음"
 msgid "By clic&king on icon"
 msgstr "아이콘을 클릭하여 선택(&K)"
 
+#: tfrmoptionsmouse.chkzoomwithctrlwheel.caption
+msgctxt "tfrmoptionsmouse.chkzoomwithctrlwheel.caption"
+msgid "Zoom with Ctrl + Scroll Wheel"
+msgstr "Ctrl + 스크롤 휠로 확대/축소"
+
 #: tfrmoptionsmouse.gbopenwith.caption
 msgctxt "tfrmoptionsmouse.gbopenwith.caption"
 msgid "Open with"
@@ -6914,6 +7084,11 @@ msgstr "스크롤"
 #: tfrmoptionsmouse.gbselection.caption
 msgid "Selection"
 msgstr "선택"
+
+#: tfrmoptionsmouse.gbzoom.caption
+msgctxt "tfrmoptionsmouse.gbzoom.caption"
+msgid "Zoom"
+msgstr "확대/축소"
 
 #: tfrmoptionsmouse.lblmousemode.caption
 msgid "&Mode:"
@@ -7141,8 +7316,8 @@ msgstr "파일 이름"
 
 #: tfrmoptionspluginswfx.lblplugindescription.caption
 msgctxt "tfrmoptionspluginswfx.lblplugindescription.caption"
-msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like Palm/PocketPC."
-msgstr "파일 시스템 플러그인을 사용하면 운영 체제에서 액세스할 수 없는 디스크나 Palm/PocketPC와 같은 외부 장치에 액세스할 수 있습니다(&L)."
+msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like smartphones."
+msgstr "파일 시스템 플러그인을 사용하면 운영 체제에서 액세스할 수 없는 디스크나 스마트폰과 같은 외부 장치에 액세스할 수 있습니다(&L)."
 
 #: tfrmoptionspluginswfx.stgplugins.columns[0].title.caption
 msgctxt "tfrmoptionspluginswfx.stgplugins.columns[0].title.caption"
@@ -7270,6 +7445,10 @@ msgstr "탭 닫기 버튼 표시(&B)"
 msgid "Always show drive letter in tab title"
 msgstr "항상 탭 제목에 드라이브 문자 표시"
 
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr "탭 제목의 사용 불가 경로를 물음표로 표시하시겠습니까?(&A)"
+
 #: tfrmoptionstabs.gbtabs.caption
 msgid "Folder tabs headers"
 msgstr "폴더 탭 머리글"
@@ -7294,7 +7473,7 @@ msgstr "없음"
 #: tfrmoptionstabsextra.cbdefaultsavedirhistory.text
 msgctxt "TFRMOPTIONSTABSEXTRA.CBDEFAULTSAVEDIRHISTORY.TEXT"
 msgid "No"
-msgstr "아니오"
+msgstr "아니요"
 
 #: tfrmoptionstabsextra.cbdefaulttargetpanelleftsaved.text
 msgctxt "TFRMOPTIONSTABSEXTRA.CBDEFAULTTARGETPANELLEFTSAVED.TEXT"
@@ -7341,7 +7520,7 @@ msgstr "오른쪽에 저장된 탭은 다음과 같이 복원:"
 #: tfrmoptionstabsextra.lblfavoritetabssavedirhistory.caption
 msgctxt "tfrmoptionstabsextra.lblfavoritetabssavedirhistory.caption"
 msgid "Keep saving dir history with Favorite Tabs:"
-msgstr "즐겨찾기 탭을 사용하여 디렉터리 내역 저장:"
+msgstr "즐겨찾기 탭을 사용하여 디렉터리 기록 저장:"
 
 #: tfrmoptionstabsextra.rgwheretoadd.caption
 msgid "Default position in menu when saving a new Favorite Tabs:"
@@ -7385,7 +7564,7 @@ msgid "Command:"
 msgstr "명령:"
 
 #: tfrmoptionsterminal.lbrunintermstayopenparams.caption
-msgctxt "TFRMOPTIONSTERMINAL.LBRUNINTERMSTAYOPENCMD.CAPTION"
+msgctxt "TFRMOPTIONSTERMINAL.LBRUNINTERMSTAYOPENPARAMS.CAPTION"
 msgid "Parameters:"
 msgstr "매개변수:"
 
@@ -7420,11 +7599,6 @@ msgstr "새 버튼 삽입(&I)"
 msgid "Select"
 msgstr "선택"
 
-#: tfrmoptionstoolbarbase.btnopenfile.caption
-msgctxt "tfrmoptionstoolbarbase.BTNOPENFILE.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstoolbarbase.btnother.caption
 msgctxt "tfrmoptionstoolbarbase.btnother.caption"
 msgid "Other..."
@@ -7434,18 +7608,13 @@ msgstr "기타..."
 msgid "Remove hotke&y"
 msgstr "단축키 제거(&Y)"
 
-#: tfrmoptionstoolbarbase.btnstartpath.caption
-msgctxt "tfrmoptionstoolbarbase.BTNSTARTPATH.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstoolbarbase.btnsuggestiontooltip.caption
 msgid "Suggest"
 msgstr "제안"
 
 #: tfrmoptionstoolbarbase.btnsuggestiontooltip.hint
 msgid "Have DC suggest the tooltip based on button type, command and parameters"
-msgstr "버튼 유형, 명령 및 매개 변수에 따라 DC에서 도구 설명을 제안하도록 합니다"
+msgstr "버튼 유형, 명령 및 매개변수에 따라 DC에서 도구 설명을 제안하도록 합니다"
 
 #: tfrmoptionstoolbarbase.cbflatbuttons.caption
 msgctxt "tfrmoptionstoolbarbase.CBFLATBUTTONS.CAPTION"
@@ -7650,12 +7819,12 @@ msgstr "현재 도구 모음에 추가"
 #: tfrmoptionstoolbarbase.miimportbackupaddmenucurrent.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTBACKUPADDMENUCURRENT.CAPTION"
 msgid "to add to a new toolbar to current toolbar"
-msgstr "새 도구 모음을 현재 도구 모음에 추가"
+msgstr "현재 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimportbackupaddmenutop.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTBACKUPADDMENUTOP.CAPTION"
 msgid "to add to a new toolbar to top toolbar"
-msgstr "상단 도구 모음에 새 도구 모음을 추가"
+msgstr "상단 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimportbackupaddtop.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTBACKUPADDTOP.CAPTION"
@@ -7679,12 +7848,12 @@ msgstr "현재 도구 모음에 추가"
 #: tfrmoptionstoolbarbase.miimportdcbaraddmenucurrent.caption
 msgctxt "tfrmoptionstoolbarbase.miimportdcbaraddmenucurrent.caption"
 msgid "to add to a new toolbar to current toolbar"
-msgstr "새 도구 모음을 현재 도구 모음에 추가"
+msgstr "현재 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimportdcbaraddmenutop.caption
 msgctxt "tfrmoptionstoolbarbase.miimportdcbaraddmenutop.caption"
 msgid "to add to a new toolbar to top toolbar"
-msgstr "상단 도구 모음에 새 도구 모음을 추가"
+msgstr "상단 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimportdcbaraddtop.caption
 msgctxt "tfrmoptionstoolbarbase.miimportdcbaraddtop.caption"
@@ -7708,12 +7877,12 @@ msgstr "현재 도구 모음에 추가"
 #: tfrmoptionstoolbarbase.miimporttcbaraddmenucurrent.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTTCBARADDMENUCURRENT.CAPTION"
 msgid "to add to a new toolbar to current toolbar"
-msgstr "새 도구 모음을 현재 도구 모음에 추가"
+msgstr "현재 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimporttcbaraddmenutop.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTTCBARADDMENUTOP.CAPTION"
 msgid "to add to a new toolbar to top toolbar"
-msgstr "상단 도구 모음에 새 도구 모음을 추가"
+msgstr "상단 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimporttcbaraddtop.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTTCBARADDTOP.CAPTION"
@@ -7737,12 +7906,12 @@ msgstr "현재 도구 모음에 추가"
 #: tfrmoptionstoolbarbase.miimporttciniaddmenucurrent.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTTCINIADDMENUCURRENT.CAPTION"
 msgid "to add to a new toolbar to current toolbar"
-msgstr "새 도구 모음을 현재 도구 모음에 추가"
+msgstr "현재 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimporttciniaddmenutop.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTTCINIADDMENUTOP.CAPTION"
 msgid "to add to a new toolbar to top toolbar"
-msgstr "상단 도구 모음에 새 도구 모음을 추가"
+msgstr "상단 도구 모음에 새 도구 모음 추가"
 
 #: tfrmoptionstoolbarbase.miimporttciniaddtop.caption
 msgctxt "tfrmoptionstoolbarbase.MIIMPORTTCINIADDTOP.CAPTION"
@@ -7841,7 +8010,7 @@ msgstr "현재 선택 바로 뒤"
 
 #: tfrmoptionstoolbarbase.rblinebreak.caption
 msgid "Line break"
-msgstr ""
+msgstr "줄 바꿈"
 
 #: tfrmoptionstoolbarbase.rbseparator.caption
 msgid "Separator"
@@ -7912,7 +8081,7 @@ msgstr "외부 프로그램 사용(&U)"
 
 #: tfrmoptionstoolbase.lbltoolsparameters.caption
 msgid "A&dditional parameters"
-msgstr "추가 매개 변수(&D)"
+msgstr "추가 매개변수(&D)"
 
 #: tfrmoptionstoolbase.lbltoolspath.caption
 msgid "&Path to program to execute"
@@ -7937,11 +8106,6 @@ msgstr "복사(&Y)"
 msgctxt "tfrmoptionstooltips.btndeletetooltipsfiletype.caption"
 msgid "Delete"
 msgstr "삭제"
-
-#: tfrmoptionstooltips.btnfieldslist.caption
-msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSLIST.CAPTION"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionstooltips.btnfieldssearchtemplate.hint
 msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSSEARCHTEMPLATE.HINT"
@@ -8041,15 +8205,15 @@ msgstr "마우스 클릭 한 번으로 트리 선택 후 종료"
 
 #: tfrmoptionstreeviewmenu.ckbuseforcommandlinehistory.caption
 msgid "Use it for Command Line History"
-msgstr "명령줄 내역에 사용"
+msgstr "명령줄 기록에 사용"
 
 #: tfrmoptionstreeviewmenu.ckbusefordirhistory.caption
 msgid "Use it for the Dir History"
-msgstr "디렉터리 내역에 사용"
+msgstr "디렉터리 기록에 사용"
 
 #: tfrmoptionstreeviewmenu.ckbuseforviewhistory.caption
 msgid "Use it for the View History (Visited paths for active view)"
-msgstr "보기 내역 (활성 보기의 방문 경로)에 사용"
+msgstr "보기 기록 (활성 보기의 방문 경로)에 사용"
 
 #: tfrmoptionstreeviewmenu.gbbehavior.caption
 msgid "Behavior regarding selection:"
@@ -8069,7 +8233,7 @@ msgstr "*참고: 대소문자 구분, 억양 무시 또는 무시와 같은 옵�
 
 #: tfrmoptionstreeviewmenu.lbluseindirectoryhotlist.caption
 msgid "With Directory Hotlist:"
-msgstr "디렉터리 주요 목록 사용:"
+msgstr "자주 찾는 디렉터리 목록 사용:"
 
 #: tfrmoptionstreeviewmenu.lblusewithfavoritetabs.caption
 msgid "With Favorite Tabs:"
@@ -8077,7 +8241,7 @@ msgstr "즐겨찾기 탭 포함:"
 
 #: tfrmoptionstreeviewmenu.lblusewithhistory.caption
 msgid "With History:"
-msgstr "내역:"
+msgstr "기록:"
 
 #: tfrmoptionstreeviewmenucolor.btfont.caption
 msgctxt "tfrmoptionstreeviewmenucolor.btfont.caption"
@@ -8086,7 +8250,7 @@ msgstr "..."
 
 #: tfrmoptionstreeviewmenucolor.cbkusagekeyboardshortcut.caption
 msgid "Use and display keyboard shortcut for choosing items"
-msgstr "항목 선택을 위한 키보드 바로 가기 사용 및 표시"
+msgstr "항목 선택을 위한 키보드 단축키 사용 및 표시"
 
 #: tfrmoptionstreeviewmenucolor.gbfont.caption
 msgid "Font"
@@ -8134,11 +8298,11 @@ msgstr "커서 아래 보조 텍스트:"
 
 #: tfrmoptionstreeviewmenucolor.lblshortcutcolor.caption
 msgid "Shortcut color:"
-msgstr "바로 가기 색상:"
+msgstr "단축키 색상:"
 
 #: tfrmoptionstreeviewmenucolor.lblshortcutundercursor.caption
 msgid "Shortcut under cursor:"
-msgstr "커서 아래 바로 가기:"
+msgstr "커서 아래 단축키:"
 
 #: tfrmoptionstreeviewmenucolor.lblunselectabletextcolor.caption
 msgid "Unselectable text color:"
@@ -8189,10 +8353,6 @@ msgstr "압축파일로 이동(&V)"
 #: tfrmpackdlg.cbmultivolume.caption
 msgid "&Multiple disk archive"
 msgstr "다중 디스크 압축파일(&M)"
-
-#: tfrmpackdlg.cbotherplugins.caption
-msgid "=>"
-msgstr "=>"
 
 #: tfrmpackdlg.cbputintarfirst.caption
 msgid "P&ut in the TAR archive first"
@@ -8311,6 +8471,14 @@ msgstr "Aa"
 #: tfrmquicksearch.sbcasesensitive.hint
 msgid "Case Sensitive"
 msgstr "대소문자 구분"
+
+#: tfrmquicksearch.sbdiacritics.caption
+msgid "Ďï"
+msgstr "Ďï"
+
+#: tfrmquicksearch.sbdiacritics.hint
+msgid "Diacritics and ligatures"
+msgstr "음운 기호 및 결합 문자"
 
 #: tfrmquicksearch.sbdirectories.caption
 msgid "D"
@@ -8448,6 +8616,26 @@ msgstr "이름/확장자로로 선택(&N):"
 msgid "&2."
 msgstr "&2."
 
+#: tfrmselectfileproperties.chkattributes.caption
+msgctxt "tfrmselectfileproperties.chkattributes.caption"
+msgid "File &attributes"
+msgstr "파일 속성(&A)"
+
+#: tfrmselectfileproperties.chkpermissions.caption
+msgctxt "tfrmselectfileproperties.chkpermissions.caption"
+msgid "&Permissions /  Ownership"
+msgstr "권한 /  소유권(&P)"
+
+#: tfrmselectfileproperties.chktime.caption
+msgctxt "tfrmselectfileproperties.chktime.caption"
+msgid "&Timestamp (date+time)"
+msgstr "타임스탬프 (날짜+시간)(&T)"
+
+#: tfrmselectfileproperties.chkxattributes.caption
+msgctxt "tfrmselectfileproperties.chkxattributes.caption"
+msgid "&Extended attributes"
+msgstr "확장 속성(&E)"
+
 #: tfrmselectpathrange.buttonpanel.cancelbutton.caption
 msgctxt "tfrmselectpathrange.buttonpanel.cancelbutton.caption"
 msgid "&Cancel"
@@ -8547,6 +8735,26 @@ msgctxt "TFRMSETFILEPROPERTIES.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "취소(&C)"
 
+#: tfrmsetfileproperties.btnloadadv.caption
+msgctxt "tfrmsetfileproperties.btnloadadv.caption"
+msgid "Advanced(&0)..."
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromclipboard.caption
+msgctxt "tfrmsetfileproperties.btnloadfromclipboard.caption"
+msgid "First file in clipboard(&3)"
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromsource.caption
+msgctxt "tfrmsetfileproperties.btnloadfromsource.caption"
+msgid "File under cursor in active panel (source)(&1)"
+msgstr ""
+
+#: tfrmsetfileproperties.btnloadfromtarget.caption
+msgctxt "tfrmsetfileproperties.btnloadfromtarget.caption"
+msgid "File in target(&2)"
+msgstr ""
+
 #: tfrmsetfileproperties.btnok.caption
 msgctxt "TFRMSETFILEPROPERTIES.BTNOK.CAPTION"
 msgid "&OK"
@@ -8606,6 +8814,11 @@ msgstr "하위 폴더 포함"
 msgctxt "tfrmsetfileproperties.chksystem.caption"
 msgid "System"
 msgstr "시스템"
+
+#: tfrmsetfileproperties.gbloadattributes.caption
+msgctxt "tfrmsetfileproperties.gbloadattributes.caption"
+msgid "Load attributes from"
+msgstr ""
 
 #: tfrmsetfileproperties.gbtimesamp.caption
 msgid "Timestamp properties"
@@ -8694,6 +8907,15 @@ msgstr ""
 #: tfrmsetfileproperties.zvlastwritedatetime.textfornulldate
 msgctxt "tfrmsetfileproperties.zvlastwritedatetime.textfornulldate"
 msgid " "
+msgstr ""
+
+#: tfrmsetfilepropertiesadvload.gbloadattributes.caption
+msgid "Load these attributes"
+msgstr ""
+
+#: tfrmsetfilepropertiesadvload.rgloadfrom.caption
+msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
+msgid "Load attributes from"
 msgstr ""
 
 #: tfrmsortanything.btnsort.caption
@@ -8843,6 +9065,14 @@ msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "링크 이름(&L)"
 
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr "파일 속성 복사 -> (왼쪽에서 오른쪽으로)..."
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr "파일 속성 복사 <- (오른쪽에서 왼쪽으로)..."
+
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
 msgstr "양쪽 모두 삭제"
@@ -8924,6 +9154,10 @@ msgstr "비대칭"
 msgid "by content"
 msgstr "내용별"
 
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr "빈 디렉터리"
+
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
 msgstr "날짜 무시"
@@ -8933,7 +9167,7 @@ msgid "only selected"
 msgstr "선택된 것만"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
+msgid "subdirs"
 msgstr "하위 디렉터리"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
@@ -9019,6 +9253,10 @@ msgstr "!="
 msgid "singles"
 msgstr "단일"
 
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
+msgstr "?"
+
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
 msgstr "시작하려면 \"비교\"를 누르세요"
@@ -9032,6 +9270,23 @@ msgstr "동기화"
 msgid "Confirm overwrites"
 msgstr "덮어쓰기 확인"
 
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr "왼쪽: 빈 디렉터리 모두 삭제"
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr "오른쪽: 빈 디렉터리 모두 삭제"
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr "검증"
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr "다음 파일 속성 복사:"
+
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
 msgid "Tree View Menu"
@@ -9039,7 +9294,7 @@ msgstr "트리 보기 메뉴"
 
 #: tfrmtreeviewmenu.lblsearchingentry.caption
 msgid "Select your hot directory:"
-msgstr "주요 디렉터리 선택:"
+msgstr "자주 찾는 디렉터리 선택:"
 
 #: tfrmtreeviewmenu.pmicasesensitive.caption
 msgid "Search is case sensitive"
@@ -9477,6 +9732,7 @@ msgid "&Wrap text"
 msgstr "텍스트 줄 바꿈(&W)"
 
 #: tfrmviewer.actzoom.caption
+msgctxt "tfrmviewer.actzoom.caption"
 msgid "Zoom"
 msgstr "확대/축소"
 
@@ -9775,14 +10031,6 @@ msgctxt "TWFXPLUGINCOPYMOVEOPERATIONOPTIONSUI.LBLFILEEXISTS.CAPTION"
 msgid "When file exists"
 msgstr "파일이 존재하는 경우"
 
-#: uaccentsutils.rsstraccents
-msgid "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;À;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-msgstr "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;À;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-
-#: uaccentsutils.rsstraccentsstripped
-msgid "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-msgstr "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-
 #: uadministrator.rselevationrequired
 msgid "You need to provide administrator permission"
 msgstr "관리자 권한을 제공해야 합니다"
@@ -10034,6 +10282,7 @@ msgid "KB"
 msgstr "KB"
 
 #: ulng.rsdefaultpersonalizedabbrevmega
+msgctxt "ulng.rsdefaultpersonalizedabbrevmega"
 msgid "MB"
 msgstr "MB"
 
@@ -10088,6 +10337,11 @@ msgstr " 일치: "
 #: ulng.rsdiffmodifies
 msgid " Modifies: "
 msgstr " 수정: "
+
+#: ulng.rsdiffshow
+msgctxt "ulng.rsdiffshow"
+msgid "&Show"
+msgstr "표시(&S)"
 
 #: ulng.rsdifftextdifferenceencoding
 msgctxt "ulng.rsdifftextdifferenceencoding"
@@ -10166,7 +10420,7 @@ msgstr "모두 무시(&G)"
 
 #: ulng.rsdlgbuttonno
 msgid "&No"
-msgstr "아니오(&N)"
+msgstr "아니요(&N)"
 
 #: ulng.rsdlgbuttonnone
 msgid "Non&e"
@@ -10296,6 +10550,22 @@ msgctxt "ulng.rseditgotolinetitle"
 msgid "Goto Line"
 msgstr "줄로 가기"
 
+#: ulng.rsedithintcursorpos
+msgid "Cursor Position"
+msgstr "커서 위치"
+
+#: ulng.rsedithintinsertmode
+msgid "Insert Mode"
+msgstr "삽입 모드"
+
+#: ulng.rsedithintmodified
+msgid "Modified"
+msgstr "수정한 날짜"
+
+#: ulng.rsedithintselectionmode
+msgid "Selection Mode"
+msgstr "선택 모드"
+
 #: ulng.rseditnewfile
 msgid "new.txt"
 msgstr "새로 만들기.txt"
@@ -10325,6 +10595,26 @@ msgstr "앞으로(&F)"
 msgctxt "ulng.rseditsearchreplace"
 msgid "Replace"
 msgstr "바꾸기"
+
+#: ulng.rseditstatinsertmodeins
+msgid "INS"
+msgstr "INS"
+
+#: ulng.rseditstatinsertmodeovr
+msgid "OVR"
+msgstr "OVR"
+
+#: ulng.rseditstatselmodecol
+msgid "COL"
+msgstr "COL"
+
+#: ulng.rseditstatselmodeline
+msgid "LINE"
+msgstr "LINE"
+
+#: ulng.rseditstatselmodenorm
+msgid "NORM"
+msgstr "NORM"
 
 #: ulng.rseditwithexternaleditor
 msgid "with external editor"
@@ -10365,7 +10655,7 @@ msgstr "왼쪽;오른쪽;활성;비활성;양쪽;없음"
 
 #: ulng.rsfavtabssavedirhistory
 msgid "No;Yes"
-msgstr "아니오;예"
+msgstr "아니요;예"
 
 #: ulng.rsfilenameexportedtcbarprefix
 msgid "Exported_from_DC"
@@ -10401,7 +10691,7 @@ msgstr "DC 도구 설명 파일"
 
 #: ulng.rsfilterdirectoryhotlistfiles
 msgid "Directory Hotlist files"
-msgstr "디렉터리 주요 목록 파일"
+msgstr "자주 찾는 디렉터리 목록 파일"
 
 #: ulng.rsfilterexecutablefiles
 msgid "Executables files"
@@ -10442,6 +10732,11 @@ msgstr "DC 도구 모음 파일"
 #: ulng.rsfilterxmlconfigfiles
 msgid ".xml Config files"
 msgstr ".xml 구성 파일"
+
+#: ulng.rsfindconfirmafteraddtostash
+#, object-pascal-format
+msgid "%d files/directories have been added. Close the search window and open %s now?"
+msgstr ""
 
 #: ulng.rsfinddefinetemplate
 msgid "Define template"
@@ -10491,6 +10786,10 @@ msgstr "검색"
 msgctxt "ulng.rsfindsearchfiles"
 msgid "Find files"
 msgstr "파일 찾기"
+
+#: ulng.rsfindselectdrives
+msgid "Select drives"
+msgstr "드라이브 선택"
 
 #: ulng.rsfindtimeofscan
 msgid "Time of scan: "
@@ -10717,7 +11016,7 @@ msgstr "새 이름 입력"
 
 #: ulng.rshotkeyfilemustkeepone
 msgid "You must keep at least one shortcut file."
-msgstr "하나 이상의 바로 가기 파일을 유지해야 합니다."
+msgstr "하나 이상의 단축키 파일을 유지해야 합니다."
 
 #: ulng.rshotkeyfilenewname
 msgid "New name"
@@ -10734,11 +11033,21 @@ msgstr ""
 
 #: ulng.rshotkeynoscenter
 msgid "No shortcut with \"ENTER\""
-msgstr "\"ENTER\"로 바로 가기 없음"
+msgstr "\"ENTER\"로 단축키 없음"
 
 #: ulng.rshotkeysortorder
 msgid "By command name;By shortcut key (grouped);By shortcut key (one per row)"
-msgstr "명령 이름별;바로 가기 키별 (그룹화);바로 가기 키별 (행당 1개)"
+msgstr "명령 이름별;단축키 키별 (그룹화);단축키 키별 (행당 1개)"
+
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgmessage
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgmessage"
+msgid "It is recommended to download the files first. Otherwise, what is copied is not the content of the files, but the corresponding placeholder files, which will result in hidden files with the .iCloud extension."
+msgstr "먼저 파일을 다운로드하는 것이 좋습니다. 그렇지 않으면 복사되는 것은 파일의 콘텐츠가 아니라 해당 자리 표시자 파일로, 확장자가 .iCloud인 숨겨진 파일이 됩니다."
+
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgtitle
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgtitle"
+msgid "The operation may contain files that were not downloaded, continue anyway?"
+msgstr "다운로드하지 않은 파일이 포함되어 있을 수 있는데 계속 진행하시겠습니까?"
 
 #: ulng.rsimporttoolbarproblem
 msgid "Cannot find reference to default bar file"
@@ -10768,6 +11077,25 @@ msgstr "B"
 #: ulng.rslistoffindfileswindows
 msgid "List of \"Find files\" windows"
 msgstr "\"파일 찾기\" 창 목록"
+
+#: ulng.rsmacosassignfindertagstomultiitems
+#, object-pascal-format
+msgid "Assign tags to %d items"
+msgstr "%d 항목에 태그 할당"
+
+#: ulng.rsmacosconnectserverprompt
+msgid ""
+"URL:\n"
+"(eg. smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+msgstr ""
+"URL:\n"
+"(예: smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+
+#: ulng.rsmacosconnectservertitle
+msgid "SMB / Samba / WebDAV / NFS ..."
+msgstr "SMB / Samba / WebDAV / NFS ..."
 
 #: ulng.rsmarkminus
 msgid "Unselect mask"
@@ -10831,13 +11159,11 @@ msgid "AirDrop"
 msgstr "AirDrop"
 
 #: ulng.rsmfstbicommandmenudirectoryhotlist
-#, fuzzy
 msgctxt "ulng.rsmfstbicommandmenudirectoryhotlist"
 msgid "Directory Hotlist"
-msgstr "디렉터리 주요 목록"
+msgstr "자주 찾는 디렉터리 목록"
 
 #: ulng.rsmfstbicommandmenufavoritetabs
-#, fuzzy
 msgctxt "ulng.rsmfstbicommandmenufavoritetabs"
 msgid "Favorite Tabs"
 msgstr "즐겨찾기 탭"
@@ -10847,7 +11173,6 @@ msgid "macOS QuickLook"
 msgstr "macOS QuickLook"
 
 #: ulng.rsmfstbicommandtitle
-#, fuzzy
 msgctxt "ulng.rsmfstbicommandtitle"
 msgid "Command"
 msgstr "명령"
@@ -10857,7 +11182,6 @@ msgid "Compare by Contents..."
 msgstr "내용별 비교..."
 
 #: ulng.rsmfstbicomparetitle
-#, fuzzy
 msgctxt "ulng.rsmfstbicomparetitle"
 msgid "Compare"
 msgstr "비교"
@@ -10876,7 +11200,6 @@ msgid "Edit..."
 msgstr "편집..."
 
 #: ulng.rsmfstbiedittitle
-#, fuzzy
 msgctxt "ulng.rsmfstbiedittitle"
 msgid "Edit"
 msgstr "편집"
@@ -10888,6 +11211,26 @@ msgstr "파인더에서 공개"
 #: ulng.rsmfstbifinderrevealtitle
 msgid "Finder"
 msgstr "파인더"
+
+#: ulng.rsmfstbigobackwardtips
+msgctxt "ulng.rsmfstbigobackwardtips"
+msgid "Backward"
+msgstr "뒤로"
+
+#: ulng.rsmfstbigobackwardtitle
+msgctxt "ulng.rsmfstbigobackwardtitle"
+msgid "Backward"
+msgstr "뒤로"
+
+#: ulng.rsmfstbigoforwardtips
+msgctxt "ulng.rsmfstbigoforwardtips"
+msgid "Forward"
+msgstr "앞으로"
+
+#: ulng.rsmfstbigoforwardtitle
+msgctxt "ulng.rsmfstbigoforwardtitle"
+msgid "Forward"
+msgstr "앞으로"
 
 #: ulng.rsmfstbigotips
 msgctxt "ulng.rsmfstbigotips"
@@ -10907,9 +11250,37 @@ msgstr "수평 분할 모드 전환"
 msgid "HorzSplit"
 msgstr "수평 분할"
 
+#: ulng.rsmfstbiiclouddrivetips
+msgctxt "ulng.rsmfstbiiclouddrivetips"
+msgid "iCloud Drive"
+msgstr "iCloud 드라이버"
+
+#: ulng.rsmfstbiiclouddrivetitle
+msgctxt "ulng.rsmfstbiiclouddrivetitle"
+msgid "iCloud Drive"
+msgstr "iCloud 드라이버"
+
+#: ulng.rsmfstbinetworktips
+msgctxt "ulng.rsmfstbinetworktips"
+msgid "network"
+msgstr "네트워크"
+
+#: ulng.rsmfstbinetworktitle
+msgctxt "ulng.rsmfstbinetworktitle"
+msgid "network"
+msgstr "네트워크"
+
 #: ulng.rsmfstbiprivilegetips
 msgid "As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add \"Double Commander.app\" to the \"Full Disk Access\" list to complete the authorization."
 msgstr "파일 관리자인 Double Command에는 전체 디스크 액세스 권한이 필요합니다. 이 버튼을 클릭하면 macOS 시스템 설정 페이지가 나타납니다. “전체 디스크 액세스” 목록에 ‘Double Commander.app’을 추가하여 권한 부여를 완료하세요."
+
+#: ulng.rsmfstbiprivilegetips2
+msgid "If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete."
+msgstr "제가 보이면 DC가 아직 인증되지 않았다는 뜻입니다. 인증이 완료되면 DC가 저를 숨깁니다."
+
+#: ulng.rsmfstbiprivilegetips3
+msgid "You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work."
+msgstr "새 버전을 설치할 때마다 다시 인증해야 합니다. 이 경우 먼저 목록에서 DC를 제거한 다음 다시 추가해야 합니다. 새 버전은 지문이 다르기 때문에 체크박스를 활성화하는 것만으로는 작동하지 않습니다."
 
 #: ulng.rsmfstbiprivilegetitle
 msgid "Privilege"
@@ -10940,7 +11311,6 @@ msgid "Search Files..."
 msgstr "파일 검색..."
 
 #: ulng.rsmfstbisearchtitle
-#, fuzzy
 msgctxt "ulng.rsmfstbisearchtitle"
 msgid "Search"
 msgstr "검색"
@@ -10998,7 +11368,6 @@ msgid "Open in Terminal"
 msgstr "터미널에서 열기"
 
 #: ulng.rsmfstbiterminaltitle
-#, fuzzy
 msgctxt "ulng.rsmfstbiterminaltitle"
 msgid "Terminal"
 msgstr "터미널"
@@ -11026,7 +11395,7 @@ msgstr "8진수"
 
 #: ulng.rsmnucreateshortcut
 msgid "Create Shortcut..."
-msgstr "바로 가기 만들기..."
+msgstr "단축키 만들기..."
 
 #: ulng.rsmnudisconnectnetworkdrive
 msgid "Disconnect Network Drive..."
@@ -11044,6 +11413,16 @@ msgstr "꺼내기"
 #: ulng.rsmnuextracthere
 msgid "Extract here..."
 msgstr "여기에 추출..."
+
+#: ulng.rsmnuiclouddrivedownloadnow
+msgctxt "ulng.rsmnuiclouddrivedownloadnow"
+msgid "Download Now"
+msgstr "지금 다운로드"
+
+#: ulng.rsmnuiclouddriveremovedownload
+msgctxt "ulng.rsmnuiclouddriveremovedownload"
+msgid "Remove Download"
+msgstr "다운로드 제거"
 
 #: ulng.rsmnumount
 msgid "Mount"
@@ -11099,6 +11478,25 @@ msgctxt "ulng.rsmnuview"
 msgid "View"
 msgstr "보기"
 
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgmessage
+msgid ""
+"Some virtual filesystem contain specific directory structures. When copying from it to a compressed archive, only one directory can be selected at a time, unless the actual locations of the selected directories are all located under the same parent directory.\n"
+"\n"
+"For example, for iCloud Drive, when copying directory from the root to a compressed archive, maybe only one directory should be selected.\n"
+"\n"
+"It is recommended that you follow your usual practice and try to select only one directory when you receive this prompt."
+msgstr ""
+"일부 가상 파일시스템에는 특정 디렉터리 구조가 포함되어 있습니다. 이 시스템에서 압축 파일로 복사할 때는 선택한 디렉터리의 실제 위치가 모두 동일한 상위 디렉터리 아래에 있지 않는 한 한 번에 하나의 디렉터리만 선택할 수 있습니다.\n"
+"\n"
+"\n"
+"예를 들어, iCloud 드라이브의 경우 루트에서 압축 보관함으로 디렉터리를 복사할 때 하나의 디렉터리만 선택해야 할 수 있습니다.\n"
+"\n"
+"이 메시지가 표시되면 평소 관행에 따라 하나의 디렉터리만 선택하는 것이 좋습니다."
+
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgtitle
+msgid "The operation is not supported"
+msgstr "이 작업은 지원되지 않습니다"
+
 #: ulng.rsmsgaccount
 msgid "Account:"
 msgstr "계정:"
@@ -11136,6 +11534,10 @@ msgstr ""
 #: ulng.rsmsgcanceloperation
 msgid "Are you sure that you want to cancel this operation?"
 msgstr "이 작업을 취소하시겠습니까?"
+
+#: ulng.rsmsgcannotchangetarget
+msgid "You cannot change a target location!"
+msgstr "대상 위치를 변경할 수 없습니다!"
 
 #: ulng.rsmsgcannotcopymoveitself
 #, object-pascal-format
@@ -11452,7 +11854,7 @@ msgstr "성공적으로 내보낸 즐겨찾기 탭 수: %d / %d"
 
 #: ulng.rsmsgfavoritetabsextramode
 msgid "Default extra setting for save dir history for new Favorite Tabs:"
-msgstr "새 즐겨찾기 탭에 대한 디렉터리 내역 저장에 대한 기본 추가 설정:"
+msgstr "새 즐겨찾기 탭에 대한 디렉터리 기록 저장에 대한 기본 추가 설정:"
 
 #: ulng.rsmsgfavoritetabsimportedsuccessfully
 #, object-pascal-format
@@ -11474,7 +11876,7 @@ msgstr "마지막 즐겨찾기 탭 수정이 저장되었습니다. 계속하기
 #: ulng.rsmsgfavoritetabssimplemode
 msgctxt "ulng.rsmsgfavoritetabssimplemode"
 msgid "Keep saving dir history with Favorite Tabs:"
-msgstr "즐겨찾기 탭을 사용하여 디렉터리 내역 저장:"
+msgstr "즐겨찾기 탭을 사용하여 디렉터리 기록 저장:"
 
 #: ulng.rsmsgfavoritetabssubmenuname
 msgctxt "ulng.rsmsgfavoritetabssubmenuname"
@@ -11589,11 +11991,11 @@ msgstr "cm_somthing"
 #: ulng.rsmsghotdirconfighotlist
 msgctxt "ulng.rsmsghotdirconfighotlist"
 msgid "Configuration of Directory Hotlist"
-msgstr "디렉터리 주요 목록 구성"
+msgstr "자주 찾는 디렉터리 목록 구성"
 
 #: ulng.rsmsghotdirdeleteallentries
 msgid "Are you sure you want to remove all entries of your Directory Hotlist? (There is no \"undo\" to this action!)"
-msgstr "디렉터리 주요 목록의 모든 항목을 제거하시겠습니까? (이 작업에는 \"실행 취소\"가 없습니다!)"
+msgstr "자주 찾는 디렉터리 목록의 모든 항목을 제거하시겠습니까? (이 작업에는 \"실행 취소\"가 없습니다!)"
 
 #: ulng.rsmsghotdirdemocommand
 msgid "This will execute the following command:"
@@ -11601,7 +12003,7 @@ msgstr "그러면 다음 명령이 실행됩니다:"
 
 #: ulng.rsmsghotdirdemoname
 msgid "This is hot dir named "
-msgstr "이것은 주요 디렉터리 이름입니다 "
+msgstr "이것은 자주 찾는 디렉터리 이름입니다 "
 
 #: ulng.rsmsghotdirdemopath
 msgid "This will change active frame to the following path:"
@@ -11625,7 +12027,7 @@ msgstr "모두 내보내기!"
 
 #: ulng.rsmsghotdirexporthotlist
 msgid "Export Directory Hotlist - Select the entries you want to export"
-msgstr "디렉터리 주요 목록 내보내기 - 내보낼 항목 선택"
+msgstr "자주 찾는 디렉터리 목록 내보내기 - 내보낼 항목 선택"
 
 #: ulng.rsmsghotdirexportsel
 msgid "Export selected"
@@ -11638,7 +12040,7 @@ msgstr "모두 가져오기!"
 
 #: ulng.rsmsghotdirimporthotlist
 msgid "Import Directory Hotlist - Select the entries you want to import"
-msgstr "디렉터리 주요 목록 가져오기 - 가져올 항목 선택"
+msgstr "자주 찾는 디렉터리 목록 가져오기 - 가져올 항목 선택"
 
 #: ulng.rsmsghotdirimportsel
 msgctxt "ulng.rsmsghotdirimportsel"
@@ -11652,11 +12054,11 @@ msgstr "경로(&P):"
 
 #: ulng.rsmsghotdirlocatehotlistfile
 msgid "Locate \".hotlist\" file to import"
-msgstr "가져올 Locate \".hotlist\" 파일"
+msgstr "가져올 \".hotlist\" 파일 찾기"
 
 #: ulng.rsmsghotdirname
 msgid "Hotdir name"
-msgstr "주요 디렉터리 이름"
+msgstr "자주 찾는 디렉터리 이름"
 
 #: ulng.rsmsghotdirnbnewentries
 #, object-pascal-format
@@ -11669,7 +12071,7 @@ msgstr "내보낼 항목이 선택되지 않았습니다!"
 
 #: ulng.rsmsghotdirpath
 msgid "Hotdir path"
-msgstr "주요 디렉터리 경로"
+msgstr "자주 찾는 디렉터리 경로"
 
 #: ulng.rsmsghotdirreaddselecteddirectory
 msgid "Re-Add selected dir: "
@@ -11681,7 +12083,7 @@ msgstr "현재 디렉터리 다시 추가: "
 
 #: ulng.rsmsghotdirrestorewhat
 msgid "Enter location and filename of Directory Hotlist to restore"
-msgstr "복원할 디렉터리 주요 목록의 위치 및 파일 이름 입력"
+msgstr "복원할 자주 찾는 디렉터리 목록의 위치 및 파일 이름 입력"
 
 #: ulng.rsmsghotdirsimplecommand
 msgctxt "ulng.rsmsghotdirsimplecommand"
@@ -11715,7 +12117,7 @@ msgstr "하위 메뉴 이름"
 
 #: ulng.rsmsghotdirtarget
 msgid "Hotdir target"
-msgstr "주요 디렉터리 대상"
+msgstr "자주 찾는 디렉터리 대상"
 
 #: ulng.rsmsghotdirtiporderpath
 msgid "Determine if you want the active frame to be sorted in a specified order after changing directory"
@@ -11727,7 +12129,7 @@ msgstr "디렉터리 변경 후 활성화되지 않은 프레임을 지정된 �
 
 #: ulng.rsmsghotdirtipspecialdirbut
 msgid "Some functions to select appropriate path relative, absolute, windows special folders, etc."
-msgstr "상대 경로, 절대 경로, Windows 특수 폴더 등 적절한 경로를 선택하는 일부 기능"
+msgstr "상대 경로, 절대 경로, Windows 특수 폴더 등 적절한 경로를 선택하기 위한 기능들입니다."
 
 #: ulng.rsmsghotdirtotalbackuped
 #, object-pascal-format
@@ -11751,11 +12153,11 @@ msgid ""
 "Answering NO will delete only menu delimiters but will keep element inside sub-menu."
 msgstr ""
 "하위 메뉴 [%s]의 모든 요소를 삭제하시겠습니까?\n"
-"아니오로 응답하면 메뉴 구분 기호만 삭제되지만 요소는 하위 메뉴 내에 유지됩니다."
+"아니요로 응답하면 메뉴 구분 기호만 삭제되지만 요소는 하위 메뉴 내에 유지됩니다."
 
 #: ulng.rsmsghotdirwheretosave
 msgid "Enter location and filename where to save a Directory Hotlist file"
-msgstr "디렉터리 주요 목록 파일을 저장할 위치 및 파일 이름 입력"
+msgstr "자주 찾는 디렉터리 목록 파일을 저장할 위치 및 파일 이름 입력"
 
 #: ulng.rsmsgincorrectfilelength
 #, object-pascal-format
@@ -11821,6 +12223,16 @@ msgstr "잘못된 인용"
 #: ulng.rsmsginvalidselection
 msgid "Invalid selection."
 msgstr "잘못된 선택입니다."
+
+#: ulng.rsmsgkeytransformerror
+#, object-pascal-format
+msgid "The key transformation failed (error code %d)!"
+msgstr "키 변환에 실패했습니다 (오류 코드 %d)!"
+
+#: ulng.rsmsgkeytransformtime
+#, object-pascal-format
+msgid "The key transformation took %f seconds."
+msgstr "키 변환에 %f초가 걸렸습니다."
 
 #: ulng.rsmsgloadingfilelist
 msgid "Loading file list..."
@@ -11923,12 +12335,13 @@ msgid "Wipe directory %s"
 msgstr "%s 폴더 영구 삭제"
 
 #: ulng.rsmsgmasterpassword
-msgid "Master Password"
-msgstr "마스터 암호"
+msgctxt "ulng.rsmsgmasterpassword"
+msgid "Main Password"
+msgstr "주 비밀번호"
 
 #: ulng.rsmsgmasterpasswordenter
-msgid "Please enter the master password:"
-msgstr "마스터 암호를 입력하세요:"
+msgid "Please enter the main password:"
+msgstr "주 비밀번호를 입력하세요:"
 
 #: ulng.rsmsgnewfile
 msgid "New file"
@@ -11979,23 +12392,23 @@ msgstr "아래는 미리보기입니다. 커서를 이동하고 파일을 선택
 #: ulng.rsmsgpassword
 msgctxt "ulng.rsmsgpassword"
 msgid "Password:"
-msgstr "암호:"
+msgstr "비밀번호:"
 
 #: ulng.rsmsgpassworddiff
 msgid "Passwords are different!"
-msgstr "암호가 다릅니다!"
+msgstr "비밀번호가 다릅니다!"
 
 #: ulng.rsmsgpasswordenter
 msgid "Please enter the password:"
-msgstr "암호를 입력하세요:"
+msgstr "비밀번호를 입력하세요:"
 
 #: ulng.rsmsgpasswordfirewall
 msgid "Password (Firewall):"
-msgstr "암호 (방화벽):"
+msgstr "비밀번호 (방화벽):"
 
 #: ulng.rsmsgpasswordverify
 msgid "Please re-enter the password for verification:"
-msgstr "검증을 위해 암호를 다시 입력하십시오:"
+msgstr "검증을 위해 비밀번호를 다시 입력하세요:"
 
 #: ulng.rsmsgpopuphotdelete
 #, object-pascal-format
@@ -12028,7 +12441,7 @@ msgstr "삭제된 텍스트의 파일 이름:"
 
 #: ulng.rsmsgprovidethisfile
 msgid "Please, make this file available. Retry?"
-msgstr "이 파일을 사용할 수 있도록 설정하십시오. 다시 시도하시겠습니까?"
+msgstr "이 파일을 사용할 수 있도록 설정하세요. 다시 시도하시겠습니까?"
 
 #: ulng.rsmsgrenamefavtabs
 msgid "Enter new friendly name for this Favorite Tabs"
@@ -12054,7 +12467,7 @@ msgstr "이 텍스트를 바꾸시겠습니까?"
 
 #: ulng.rsmsgrestartforapplychanges
 msgid "Please, restart Double Commander in order to apply changes"
-msgstr "변경 사항을 적용하려면 Double Commander를 다시 시작하십시오"
+msgstr "변경 사항을 적용하려면 Double Commander를 다시 시작하세요"
 
 #: ulng.rsmsgscriptcantfindlibrary
 #, object-pascal-format
@@ -12077,11 +12490,11 @@ msgstr "실행할 파일 선택"
 
 #: ulng.rsmsgselectonlychecksumfiles
 msgid "Please select only checksum files!"
-msgstr "체크섬 파일만 선택하십시오!"
+msgstr "체크섬 파일만 선택하세요!"
 
 #: ulng.rsmsgsellocnextvol
 msgid "Please select location of next volume"
-msgstr "다음 볼륨의 위치를 선택하십시오"
+msgstr "다음 볼륨의 위치를 선택하세요"
 
 #: ulng.rsmsgsetvolumelabel
 msgid "Set volume label"
@@ -12125,7 +12538,7 @@ msgstr "Windows 특수 폴더 (TC)로 가기..."
 
 #: ulng.rsmsgspecialdirmakereltohotdir
 msgid "Make relative to hotdir path"
-msgstr "주요 디렉터리 경로를 상대 경로로 만들기"
+msgstr "자주 찾는 디렉터리 경로를 상대 경로로 만들기"
 
 #: ulng.rsmsgspecialdirmkabso
 msgid "Make path absolute"
@@ -12145,15 +12558,15 @@ msgstr "Windows 특수 폴더 (TC)를 기준으로 만들기..."
 
 #: ulng.rsmsgspecialdirmkwnrel
 msgid "Make relative to other Windows special folder..."
-msgstr "다른 윈도 특별 폴더 기준으로 상대 경로 만들기..."
+msgstr "다른 Windows 특수 폴더와 비교하여 만들기..."
 
 #: ulng.rsmsgspecialdirusedc
 msgid "Use Double Commander special path..."
-msgstr "다른 Windows 특수 폴더를 기준으로 만들기..."
+msgstr "Double Commander 특수 경로 사용..."
 
 #: ulng.rsmsgspecialdirusehotdir
 msgid "Use hotdir path"
-msgstr "주요 디렉터리 경로 사용"
+msgstr "자주 찾는 디렉터리 경로 사용"
 
 #: ulng.rsmsgspecialdiruseother
 msgid "Use other Windows special folder..."
@@ -12242,11 +12655,11 @@ msgstr "선택한 파일의 확장자가 인식된 파일 유형에 없습니다
 
 #: ulng.rsmsgtoolbarlocatedctoolbarfile
 msgid "Locate \".toolbar\" file to import"
-msgstr "가져올 Locate \".toolbar\" 파일"
+msgstr "가져올 \".toolbar\" 파일 찾기"
 
 #: ulng.rsmsgtoolbarlocatetctoolbarfile
 msgid "Locate \".BAR\" file to import"
-msgstr "가져올 Locate \".BAR\" 파일"
+msgstr "가져올 \".BAR\" 파일 찾기"
 
 #: ulng.rsmsgtoolbarrestorewhat
 msgid "Enter location and filename of Toolbar to restore"
@@ -12312,7 +12725,7 @@ msgstr "볼률 레이블:"
 
 #: ulng.rsmsgvolumesizeenter
 msgid "Please enter the volume size:"
-msgstr "볼륨 크기를 입력하십시오:"
+msgstr "볼륨 크기를 입력하세요:"
 
 #: ulng.rsmsgwanttoconfigurelibrarylocation
 msgid "Do you want to configure Lua library location?"
@@ -12337,7 +12750,7 @@ msgid ""
 "Wrong password!\n"
 "Please try again!"
 msgstr ""
-"암호가 잘못되었습니다!\n"
+"비밀번호가 잘못되었습니다!\n"
 "다시 시도해 주세요!"
 
 #: ulng.rsmulrenautorename
@@ -12697,7 +13110,6 @@ msgid "Creating directory \"%s\""
 msgstr "\"%s\" 디렉터리를 만드는 중"
 
 #: ulng.rsoperdeleting
-msgctxt "ulng.rsoperdeleting"
 msgid "Deleting"
 msgstr "삭제 중"
 
@@ -12885,7 +13297,7 @@ msgstr "새 도구 설명 파일 유형 추가"
 
 #: ulng.rsoptarchiveconfiguresavetochange
 msgid "To change current editing archive configuration, either APPLY or DELETE current editing one"
-msgstr "현재 편집 압축파일 구성을 변경하려면 현재 편집을 적용하거나 삭제하십시오"
+msgstr "현재 편집 압축파일 구성을 변경하려면 현재 편집을 적용하거나 삭제하세요"
 
 #: ulng.rsoptarchiveradditonalcmd
 msgid "Mode dependent, additional command"
@@ -12965,7 +13377,7 @@ msgstr "압축기 구성을 가져올 파일 선택"
 #: ulng.rsoptarchiverimportprompt
 msgctxt "ulng.rsoptarchiverimportprompt"
 msgid "Select the one(s) you want to import"
-msgstr "가져올 항목을 선택하십시오"
+msgstr "가져올 항목을 선택하세요"
 
 #: ulng.rsoptarchiverjustname
 msgid "Use name only, without path"
@@ -13050,12 +13462,12 @@ msgstr "별도 창, 최소화된 별도 창, 작업 패널"
 
 #: ulng.rsoptfilesizefloat
 msgid "float"
-msgstr "float"
+msgstr "부동"
 
 #: ulng.rsopthotkeysadddeleteshortcutlong
 #, object-pascal-format
 msgid "Shortcut %s for cm_Delete will be registered, so it can be used to reverse this setting."
-msgstr "cm_Delete의 바로 가기 %s이(가) 등록되므로 이 설정을 되돌리는 데 사용할 수 있습니다."
+msgstr "cm_Delete에 대한 단축키 %s가 등록될 예정이므로, 이 설정을 반전하는 데 사용할 수 있습니다."
 
 #: ulng.rsopthotkeysaddhotkey
 #, object-pascal-format
@@ -13064,15 +13476,15 @@ msgstr "%s에 대한 단축키 추가"
 
 #: ulng.rsopthotkeysaddshortcutbutton
 msgid "Add shortcut"
-msgstr "바로 가기 추가"
+msgstr "단축키 추가"
 
 #: ulng.rsopthotkeyscannotsetshortcut
 msgid "Cannot set shortcut"
-msgstr "바로 가기를 설정할 수 없음"
+msgstr "단축키를 설정할 수 없음"
 
 #: ulng.rsopthotkeyschangeshortcut
 msgid "Change shortcut"
-msgstr "바로 가기 변경"
+msgstr "단축키 변경"
 
 #: ulng.rsopthotkeyscommand
 msgctxt "ulng.rsopthotkeyscommand"
@@ -13081,15 +13493,13 @@ msgstr "명령"
 
 #: ulng.rsopthotkeysdeletetrashcanoverrides
 #, object-pascal-format
-msgctxt "ulng.rsopthotkeysdeletetrashcanoverrides"
 msgid "Shortcut %s for cm_Delete has a parameter that overrides this setting. Do you want to change this parameter to use the global setting?"
-msgstr "cm_Delete의 바로 가기 %s에 이 설정을 재정의하는 매개 변수가 있습니다. 전역 설정을 사용하려면 이 매개 변수를 변경하시겠습니까?"
+msgstr "cm_Delete에 대한 단축키 %s에는 이 설정을 무시하는 매개변수가 있습니다. 전역 설정을 사용하도록 이 매개변수를 변경하시겠습니까?"
 
 #: ulng.rsopthotkeysdeletetrashcanparameterexists
 #, object-pascal-format
-msgctxt "ulng.rsopthotkeysdeletetrashcanparameterexists"
 msgid "Shortcut %s for cm_Delete needs to have a parameter changed to match shortcut %s. Do you want to change it?"
-msgstr "cm_Delete의 바로 가기 %s에 대해 바로 가기 %s와 일치하도록 매개 변수를 변경해야 합니다. 변경하시겠습니까?"
+msgstr "cm_Delete에 대한 단축키 %s는 단축키 %s와 일치하도록 매개변수를 변경해야 합니다. 변경하시겠습니까?"
 
 #: ulng.rsopthotkeysdescription
 msgctxt "ulng.rsopthotkeysdescription"
@@ -13126,7 +13536,7 @@ msgstr "매개변수"
 
 #: ulng.rsopthotkeyssetdeleteshortcut
 msgid "Set shortcut to delete file"
-msgstr "파일 삭제 바로 가기 설정"
+msgstr "파일 삭제 단축키 설정"
 
 #: ulng.rsopthotkeysshortcutfordeletealreadyassigned
 #, object-pascal-format
@@ -13136,16 +13546,16 @@ msgstr "이 설정이 %s 단축키로 작동하려면 단축키 %s을(를) cm_De
 #: ulng.rsopthotkeysshortcutfordeleteissequence
 #, object-pascal-format
 msgid "Shortcut %s for cm_Delete is a sequence shortcut for which a hotkey with reversed Shift cannot be assigned. This setting might not work."
-msgstr "cm_Delete의 바로 가기 %s은 Shift가 반대인 단축키를 할당할 수 없는 시퀀스 단축키입니다. 이 설정이 작동하지 않을 수 있습니다."
+msgstr "cm_Delete에 대한 단축키 %s는 Shift 키가 반전된 단축키를 할당할 수 없는 시퀀스 단축키입니다. 이 설정은 작동하지 않을 수 있습니다."
 
 #: ulng.rsopthotkeysshortcutused
 msgid "Shortcut in use"
-msgstr "사용 중인 바로 가기"
+msgstr "사용 중인 단축키"
 
 #: ulng.rsopthotkeysshortcutusedtext1
 #, object-pascal-format
 msgid "Shortcut %s is already used."
-msgstr "바로 가기 %s이(가) 이미 사용되고 있습니다."
+msgstr "단축키 %s이(가) 이미 사용되고 있습니다."
 
 #: ulng.rsopthotkeysshortcutusedtext2
 #, object-pascal-format
@@ -13159,30 +13569,25 @@ msgstr "%s가 %s에 사용됨"
 
 #: ulng.rsopthotkeysusedwithdifferentparams
 msgid "used for this command but with different parameters"
-msgstr "이 명령에 사용되지만 매개 변수가 다른 경우"
+msgstr "이 명령에 사용되지만 매개변수가 다른 경우"
 
 #: ulng.rsoptionseditorarchivers
-msgctxt "ulng.rsoptionseditorarchivers"
 msgid "Archivers"
 msgstr "압축기"
 
 #: ulng.rsoptionseditorautorefresh
-msgctxt "ulng.rsoptionseditorautorefresh"
 msgid "Auto refresh"
 msgstr "자동 새로 고침"
 
 #: ulng.rsoptionseditorbehavior
-msgctxt "ulng.rsoptionseditorbehavior"
 msgid "Behaviors"
 msgstr "동작"
 
 #: ulng.rsoptionseditorbriefview
-msgctxt "ulng.rsoptionseditorbriefview"
 msgid "Brief"
 msgstr "간단히"
 
 #: ulng.rsoptionseditorcolors
-msgctxt "ulng.rsoptionseditorcolors"
 msgid "Colors"
 msgstr "색상"
 
@@ -13202,11 +13607,11 @@ msgstr "사용자 지정 열"
 #: ulng.rsoptionseditordirectoryhotlist
 msgctxt "ulng.rsoptionseditordirectoryhotlist"
 msgid "Directory Hotlist"
-msgstr "디렉터리 주요 목록"
+msgstr "자주 찾는 디렉터리 목록"
 
 #: ulng.rsoptionseditordirectoryhotlistextra
 msgid "Directory Hotlist Extra"
-msgstr "디렉터리 주요 목록 추가 기능"
+msgstr "자주 찾는 디렉터리 목록 추가 기능"
 
 #: ulng.rsoptionseditordraganddrop
 msgid "Drag & drop"
@@ -13226,7 +13631,6 @@ msgid "File associations extra"
 msgstr "파일 연결 추가 기능"
 
 #: ulng.rsoptionseditorfileassoc
-msgctxt "ulng.rsoptionseditorfileassoc"
 msgid "File associations"
 msgstr "파일 연결"
 
@@ -13241,7 +13645,6 @@ msgid "File operations"
 msgstr "파일 작업"
 
 #: ulng.rsoptionseditorfilepanels
-msgctxt "ulng.rsoptionseditorfilepanels"
 msgid "File panels"
 msgstr "파일 패널"
 
@@ -13282,7 +13685,6 @@ msgid "Highlighters"
 msgstr "강조"
 
 #: ulng.rsoptionseditorhotkeys
-msgctxt "ulng.rsoptionseditorhotkeys"
 msgid "Hot keys"
 msgstr "단축키"
 
@@ -13292,7 +13694,6 @@ msgid "Icons"
 msgstr "아이콘"
 
 #: ulng.rsoptionseditorignorelist
-msgctxt "ulng.rsoptionseditorignorelist"
 msgid "Ignore list"
 msgstr "무시 목록"
 
@@ -13301,22 +13702,18 @@ msgid "Keys"
 msgstr "키"
 
 #: ulng.rsoptionseditorlanguage
-msgctxt "ulng.rsoptionseditorlanguage"
 msgid "Language"
 msgstr "언어"
 
 #: ulng.rsoptionseditorlayout
-msgctxt "ulng.rsoptionseditorlayout"
 msgid "Layout"
 msgstr "배치"
 
 #: ulng.rsoptionseditorlog
-msgctxt "ulng.rsoptionseditorlog"
 msgid "Log"
 msgstr "로그"
 
 #: ulng.rsoptionseditormiscellaneous
-msgctxt "ulng.rsoptionseditormiscellaneous"
 msgid "Miscellaneous"
 msgstr "기타 설정"
 
@@ -13345,8 +13742,27 @@ msgctxt "ulng.rsoptionseditorplugins"
 msgid "Plugins"
 msgstr "플러그인"
 
+#: ulng.rsoptionseditorpluginsdsx
+msgid "Search plugins"
+msgstr "검색 플러그인"
+
+#: ulng.rsoptionseditorpluginswcx
+msgid "Packer plugins"
+msgstr "압축기 플러그인"
+
+#: ulng.rsoptionseditorpluginswdx
+msgid "Content plugins"
+msgstr "콘텐츠 플러그인"
+
+#: ulng.rsoptionseditorpluginswfx
+msgid "File system plugins"
+msgstr "파일 시스템 플러그인"
+
+#: ulng.rsoptionseditorpluginswlx
+msgid "Viewer plugins"
+msgstr "뷰어 플러그인"
+
 #: ulng.rsoptionseditorquicksearch
-msgctxt "ulng.rsoptionseditorquicksearch"
 msgid "Quick search/filter"
 msgstr "빠른 검색/필터"
 
@@ -13368,12 +13784,10 @@ msgid "Toolbar Middle"
 msgstr "가운데 도구 모음"
 
 #: ulng.rsoptionseditortools
-msgctxt "ulng.rsoptionseditortools"
 msgid "Tools"
 msgstr "도구"
 
 #: ulng.rsoptionseditortooltips
-msgctxt "ulng.rsoptionseditortooltips"
 msgid "Tooltips"
 msgstr "도구 설명"
 
@@ -13470,8 +13884,8 @@ msgid "&Files;Di&rectories;Files a&nd Directories"
 msgstr "파일(&F);디렉터리(&R);파일 및 디렉터리(&N)"
 
 #: ulng.rsoptsearchopt
-msgid "&Hide filter panel when not focused;Keep saving setting modifications for next session"
-msgstr "초점이 맞지 않을 때는 필터 패널 숨기기(&H);다음 세션의 설정 수정사항 저장"
+msgid "Ignore &diacritics and ligatures;&Hide filter panel when not focused;Keep saving setting modifications for next session"
+msgstr "음운 기호 및 결합 문자 무시(&D);초점이 맞지 않을 때는 필터 패널 숨기기(&H);다음 세션의 설정 수정사항 저장"
 
 #: ulng.rsoptsortcasesens
 msgid "not case sensitive;according to locale settings (aAbBcC);first upper then lower case (ABCabc)"
@@ -13548,7 +13962,7 @@ msgstr "도구 설명 파일 형식 구성을 가져올 파일을 선택합니�
 #: ulng.rsopttooltipfiletypeimportprompt
 msgctxt "ulng.rsopttooltipfiletypeimportprompt"
 msgid "Select the one(s) you want to import"
-msgstr "가져올 항목을 선택하십시오"
+msgstr "가져올 항목을 선택하세요"
 
 #: ulng.rsopttooltipfiletypewheretosave
 msgid "Enter location and filename where to save tooltip file type configuration"
@@ -13644,7 +14058,6 @@ msgid "Can not change owner for \"%s\""
 msgstr "\"%s\"에 대한 소유자를 변경할 수 없음"
 
 #: ulng.rspropsfile
-msgctxt "ulng.rspropsfile"
 msgid "File"
 msgstr "파일"
 
@@ -13799,17 +14212,14 @@ msgid "Bytes"
 msgstr "바이트"
 
 #: ulng.rssizeunitgbytes
-msgctxt "ulng.rssizeunitgbytes"
 msgid "Gigabytes"
 msgstr "기가바이트"
 
 #: ulng.rssizeunitkbytes
-msgctxt "ulng.rssizeunitkbytes"
 msgid "Kilobytes"
 msgstr "킬로바이트"
 
 #: ulng.rssizeunitmbytes
-msgctxt "ulng.rssizeunitmbytes"
 msgid "Megabytes"
 msgstr "메가바이트"
 
@@ -13845,6 +14255,10 @@ msgstr "자동;1457664B - 3.5\" 고밀도 1.44M;1213952B - 5.25\" 고밀도 1.2M
 #: ulng.rssplitseldir
 msgid "Select directory:"
 msgstr "디렉터리 선택:"
+
+#: ulng.rsstashname
+msgid "Stash"
+msgstr "보관함"
 
 #: ulng.rsstrpreviewjustpreview
 msgid "Just preview"
@@ -13888,7 +14302,7 @@ msgstr "Tremendous-엄청난 VenusGirl"
 
 #: ulng.rsstrtvmchoosedirhistory
 msgid "Choose your directory from Dir History"
-msgstr "디렉터리 내역에서 디렉터리 선택"
+msgstr "디렉터리 기록에서 디렉터리 선택"
 
 #: ulng.rsstrtvmchoosefavoritetabs
 msgid "Choose you Favorite Tabs:"
@@ -13896,7 +14310,7 @@ msgstr "즐겨찾기 탭 선택:"
 
 #: ulng.rsstrtvmchoosefromcmdlinehistory
 msgid "Choose your command from Command Line History"
-msgstr "명령줄 내역에서 명령 선택"
+msgstr "명령줄 기록에서 명령 선택"
 
 #: ulng.rsstrtvmchoosefrommainmenu
 msgid "Choose your action from Main Menu"
@@ -13908,11 +14322,11 @@ msgstr "기본 도구 모음에서 작업 선택"
 
 #: ulng.rsstrtvmchoosehotdirectory
 msgid "Choose your directory from Hot Directory:"
-msgstr "주요 디렉터리에서 디렉터리 선택:"
+msgstr "자주 찾는 디렉터리에서 디렉터리 선택:"
 
 #: ulng.rsstrtvmchooseviewhistory
 msgid "Choose your directory from File View History"
-msgstr "파일 보기 내역에서 디렉터리 선택"
+msgstr "파일 보기 기록에서 디렉터리 선택"
 
 #: ulng.rsstrtvmchooseyourfileordir
 msgid "Choose your file or your directory"
@@ -13923,12 +14337,10 @@ msgid "Error creating symlink."
 msgstr "심볼 링크를 만드는 동안 오류가 발생했습니다."
 
 #: ulng.rssyndefaulttext
-msgctxt "ulng.rssyndefaulttext"
 msgid "Default text"
 msgstr "기본 텍스트"
 
 #: ulng.rssynlangplaintext
-msgctxt "ulng.rssynlangplaintext"
 msgid "Plain text"
 msgstr "일반 텍스트"
 
@@ -13937,7 +14349,6 @@ msgid "Do nothing;Close tab;Access Favorite Tabs;Tabs popup menu"
 msgstr "아무것도 하지 않음;탭 닫기;즐겨찾기 탭 액세스;탭 팝업 메뉴"
 
 #: ulng.rstimeunitday
-msgctxt "ulng.rstimeunitday"
 msgid "Day(s)"
 msgstr "일"
 
@@ -14052,7 +14463,7 @@ msgstr "\"%\" 변수에 대한 도움말"
 
 #: ulng.rsvarinputparam
 msgid "Will request request user to enter a parameter with a default suggested value"
-msgstr "사용자에게 기본 제안 값으로 매개 변수 입력을 요청합니다"
+msgstr "사용자에게 기본 제안 값으로 매개변수 입력을 요청합니다"
 
 #: ulng.rsvarlastdircurrentpath
 msgid "Last directory of panel's path"
@@ -14128,7 +14539,7 @@ msgstr "각 이름 앞에 \"-a\" 또는 원하는 이름을 붙입니다"
 
 #: ulng.rsvarpromptuserforparam
 msgid "%[Prompt user for param;Default value proposed]"
-msgstr "%[매개 변수에 대한 사용자 알림 표시, 기본값 제안]"
+msgstr "%[매개변수에 대한 사용자 알림 표시, 기본값 제안]"
 
 #: ulng.rsvarrelativepathandfilename
 msgid "Filename with relative path"
@@ -14155,10 +14566,12 @@ msgid "Will show a simple message"
 msgstr "간단한 메시지를 표시합니다"
 
 #: ulng.rsvarsourcepanel
+msgctxt "ulng.rsvarsourcepanel"
 msgid "Active panel (source)"
 msgstr "활성 패널 (원본)"
 
 #: ulng.rsvartargetpanel
+msgctxt "ulng.rsvartargetpanel"
 msgid "Inactive panel (target)"
 msgstr "비활성 패널 (대상)"
 

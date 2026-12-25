@@ -271,7 +271,7 @@ begin
 
             UpdateProgress(aFile.FullPath, TargetFileName, aFile.Size);
             // Check for errors.
-            CheckForErrors(aFile.FullPath, TargetFileName, FExProcess.ExitStatus);
+            CheckForErrors(aFile.FullPath, TargetFileName, FExProcess.ExitCode);
           end;
     end // for
   end
@@ -328,7 +328,7 @@ begin
       FExProcess.Execute;
 
       // Check for errors.
-      CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, EmptyStr, FExProcess.ExitStatus);
+      CheckForErrors(EmptyStr, EmptyStr, FExProcess.ExitCode);
 
       // if extract from not root directory and with path
       if (SourceFiles.Path <> PathDelim) and (FExtractWithoutPath = False) then
@@ -666,19 +666,29 @@ end;
 procedure TMultiArchiveCopyOutOperation.CheckForErrors(const SourceName,
                                                        TargetName: String;
                                                        ExitStatus: LongInt);
+var
+  AMessage: String;
 begin
   if ExitStatus > FErrorLevel then
     begin
+      if (Length(SourceName) = 0) then
+        AMessage:= EmptyStr
+      else begin
+        AMessage:= PathDelim + WrapTextSimple(SourceName) + ' -> ' + WrapTextSimple(TargetName);
+      end;
       ShowError(Format(rsMsgLogError + rsMsgLogExtract,
-                       [FMultiArchiveFileSource.ArchiveFileName + PathDelim +
-                        SourceName + ' -> ' + TargetName +
+                       [FMultiArchiveFileSource.ArchiveFileName + AMessage +
                         ' - ' + rsMsgExitStatusCode + ' ' + IntToStr(ExitStatus)]), [log_arc_op]);
     end // Error
   else
     begin
+      if (Length(SourceName) = 0) then
+        AMessage:= EmptyStr
+      else begin
+        AMessage:= PathDelim + SourceName + ' -> ' + TargetName;
+      end;
       LogMessage(Format(rsMsgLogSuccess + rsMsgLogExtract,
-                        [FMultiArchiveFileSource.ArchiveFileName + PathDelim +
-                         SourceName +' -> ' + TargetName]), [log_arc_op], lmtSuccess);
+                        [FMultiArchiveFileSource.ArchiveFileName + AMessage]), [log_arc_op], lmtSuccess);
     end; // Success
 end;
 

@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Scalable Vector Graphics reader implementation (via Image32 library)
 
-   Copyright (C) 2022 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2022-2025 Alexander Koblov (alexx2000@mail.ru)
 
    This library is free software; you can redistribute it and/or
    modify it under the terms of the GNU Lesser General Public
@@ -51,7 +51,8 @@ type
     constructor Create; override;
     destructor Destroy; override;
   public
-    class function CreateBitmap(const FileName: String; AWidth, AHeight: Integer): TBitmap; override;
+    class function CreateBitmap(AStream: TStream; AWidth, AHeight: Integer): TBitmap; override; overload;
+    class function CreateBitmap(const FileName: String; AWidth, AHeight: Integer): TBitmap; override; overload;
   end;
 
 implementation
@@ -115,12 +116,56 @@ begin
   end;
 end;
 
-function BitmapLoadFromScalable(const FileName: String; AWidth, AHeight: Integer): TBitmap;
+function Rasterize(SvgReader: TSvgReaderEx; AWidth, AHeight: Integer): TBitmap;
 var
   Image32: TImage32;
   Image: TLazIntfImage;
-  SvgReader: TSvgReaderEx;
   Description: TRawImageDescription;
+begin
+  Image32:= TImage32.Create(AWidth, AHeight);
+  try
+    SvgReader.DrawImage(Image32, True);
+
+    AWidth:= Image32.Width;
+    AHeight:= Image32.Height;
+
+    Image:= TLazIntfImage.Create(AWidth, AHeight);
+    try
+      Description.Init_BPP32_B8G8R8A8_BIO_TTB(AWidth, AHeight);
+      Image.DataDescription:= Description;
+
+      Move(Image32.PixelBase^, Image.PixelData^, AWidth * AHeight * SizeOf(TColor32));
+
+      Result:= TBitmap.Create;
+      BitmapAssign(Result, Image);
+    finally
+      Image.Free;
+    end;
+  finally
+    Image32.Free;
+  end;
+end;
+
+function BitmapLoadFromScalable(AStream: TStream; AWidth, AHeight: Integer): TBitmap; overload;
+var
+  SvgReader: TSvgReaderEx;
+begin
+  Result:= nil;
+
+  SvgReader:= TSvgReaderEx.Create;
+  try
+    if SvgReader.LoadFromStream(AStream) then
+    begin
+      Result:= Rasterize(SvgReader, AWidth, AHeight);
+    end;
+  finally
+    SvgReader.Free;
+  end;
+end;
+
+function BitmapLoadFromScalable(const FileName: String; AWidth, AHeight: Integer): TBitmap; overload;
+var
+  SvgReader: TSvgReaderEx;
 begin
   Result:= nil;
 
@@ -128,25 +173,7 @@ begin
   try
     if SvgReader.LoadFromFile(FileName) then
     begin
-      Image32:= TImage32.Create(AWidth, AHeight);
-      try
-        SvgReader.DrawImage(Image32, True);
-
-        Image:= TLazIntfImage.Create(AWidth, AHeight);
-        try
-          Description.Init_BPP32_B8G8R8A8_BIO_TTB(AWidth, AHeight);
-          Image.DataDescription:= Description;
-
-          Move(Image32.PixelBase^, Image.PixelData^, AWidth * AHeight * SizeOf(TColor32));
-
-          Result:= TBitmap.Create;
-          BitmapAssign(Result, Image);
-        finally
-          Image.Free;
-        end;
-      finally
-        Image32.Free;
-      end;
+      Result:= Rasterize(SvgReader, AWidth, AHeight);
     end;
   finally
     SvgReader.Free;
@@ -213,16 +240,13 @@ end;
 
 procedure TDCReaderSVG.InternalRead(Stream: TStream; Img: TFPCustomImage);
 var
-  ARect: TRect;
   Image32: TImage32;
   Description: TRawImageDescription;
 begin
-  ARect:= FSvgReader.GetViewbox(128, 128).Rect;
-
-  Image32:= TImage32.Create(ARect.Width, ARect.Height);
+  Image32:= TImage32.Create(0, 0);
   try
-    FSvgReader.DrawImage(Image32, True);
-    Description.Init_BPP32_B8G8R8A8_BIO_TTB(ARect.Width, ARect.Height);
+    FSvgReader.DrawImage(Image32, False);
+    Description.Init_BPP32_B8G8R8A8_BIO_TTB(Image32.Width, Image32.Height);
     TLazIntfImage(Img).DataDescription:= Description;
     Move(Image32.PixelBase^, TLazIntfImage(Img).PixelData^, Img.Width * Img.Height * SizeOf(TColor32));
   finally
@@ -242,6 +266,12 @@ begin
   FSvgReader.Free;
 end;
 
+class function TDCReaderSVG.CreateBitmap(AStream: TStream; AWidth,
+  AHeight: Integer): TBitmap;
+begin
+  Result:= BitmapLoadFromScalable(AStream, AWidth, AHeight);
+end;
+
 class function TDCReaderSVG.CreateBitmap(const FileName: String; AWidth,
   AHeight: Integer): TBitmap;
 begin
@@ -253,10 +283,8 @@ begin
   if (TScalableVectorGraphics.GetReaderClass = nil) then
   begin
 {$IF DEFINED(MSWINDOWS)}
-    FontManager.Load('Times New Roman');
-    FontManager.Load('Times New Roman Bold');
-    FontManager.Load('Times New Roman Italic');
-    FontManager.Load('Times New Roman Bold Italic');
+    FontManager.LoadFontReaderFamily('Arial');
+    FontManager.LoadFontReaderFamily('Times New Roman');
 {$ENDIF}
 
     // Register image handler and format

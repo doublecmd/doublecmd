@@ -3,7 +3,7 @@ unit WfxPlugin;    { Plugin definitions version 2.0 }
 interface
 
 uses
-  SysUtils {$IFDEF MSWINDOWS}, Windows{$ENDIF};
+  SysUtils {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF};
 
 { ids for FsGetFile }
 
@@ -30,6 +30,8 @@ const FS_FILE_OK=0;
       FS_EXEC_YOURSELF=-1;
 
       FS_EXEC_SYMLINK=-2;
+
+      FS_EXEC_UI=-1000;
 
       FS_COPYFLAGS_OVERWRITE=1;
 
@@ -179,12 +181,21 @@ const FS_BITMAP_NONE=0;
 
       BG_ASK_USER=4;  { Plugin requires separate connection for background transfers -> ask user first }
 
+      BG_LIST=$10000000; { Plugin supports listing in background (DC-specific) }
+
+      BG_EXECUTE=$20000000; { Plugin supports executing in backgounrd (DC-specific) }
+
 type
   { Unsigned integer with pointer size }
   THandle = {$IFDEF CPU64}QWord{$ELSE}LongWord{$ENDIF};
 
 const
   wfxInvalidHandle: THandle = THandle(-1);
+
+{ Error code for FsFindFirst: the directory exists, but it is empty.
+  Return wfxInvalidHandle and set this code right before the exit:
+  Windows - SetLastError, Unix - errno of the C library (fpsetCerrno from the InitC unit) }
+  ERROR_NO_MORE_FILES = {$IFDEF MSWINDOWS}Windows.ERROR_NO_MORE_FILES{$ELSE}ESysEISDIR{$ENDIF};
 
 { Some Windows specific stuff }
 
@@ -206,6 +217,20 @@ type
   HBITMAP = THandle;
   HICON = THandle;
   HWND = THandle;
+
+const
+  FS_ICON_FORMAT_HICON  = 0; // Load icon from HICON (Windows only)
+  FS_ICON_FORMAT_FILE   = 1; // Load icon from file name returned by plugin in the RemoteName
+  FS_ICON_FORMAT_BINARY = 2; // Load icon from Data byte array (PNG or ICO), destroy data using Free if FS_ICON_EXTRACTED_DESTROY returned
+
+type
+  PWfxIcon = ^TWfxIcon;
+  TWfxIcon = packed record
+    Data: Pointer;   // Icon data
+    Size: UIntPtr;   // Input: suggested icon size (width/height), output: size of Data byte array
+    Format: UIntPtr; // See FS_ICON_FORMAT_*
+    Free: procedure(Data: Pointer); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF}; // Procedure used to destroy Data byte array
+  end;
 
 type
 {$IFDEF MSWINDOWS}
@@ -407,21 +432,21 @@ procedure FsGetDefRootName(DefRootName:pchar;maxlen:integer); {$IFDEF MSWINDOWS}
 
 function FsExtractCustomIcon(RemoteName:pchar;ExtractFlags:integer;
 
-  var TheIcon:hicon):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  TheIcon: PWfxIcon):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 function FsExtractCustomIconW(RemoteName:pwidechar;ExtractFlags:integer;
 
-  var TheIcon:hicon):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  TheIcon: PWfxIcon):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 procedure FsSetDefaultParams(dps:pFsDefaultParamStruct); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 function FsGetPreviewBitmap(RemoteName:pchar;width,height:integer,
 
-  var ReturnedBitmap:hbitmap):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  ReturnedBitmap: PWfxIcon):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 function FsGetPreviewBitmapW(RemoteName:pwidechar;width,height:integer,
 
-  var ReturnedBitmap:hbitmap):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  ReturnedBitmap: PWfxIcon):integer; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 function FsLinksToLocalFiles:bool; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 

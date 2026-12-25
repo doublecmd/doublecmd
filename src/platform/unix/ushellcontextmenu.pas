@@ -78,7 +78,7 @@ uses
   uOSUtils, uFileProcs, uShellExecute, uLng, uPixMapManager, uMyUnix, uOSForms,
   fMain, fFileProperties, DCOSUtils, DCStrUtils, uExts, uArchiveFileSourceUtil, uSysFolders
   {$IF DEFINED(DARWIN)}
-  , LCLStrConsts, MacOSAll, CocoaAll, uMyDarwin
+  , LCLStrConsts, MacOSAll, CocoaAll, uDarwinApplication, uDarwinPanel, uDarwinUtil
   {$ELSEIF NOT DEFINED(HAIKU)}
   , uKeyFile, uMimeActions
     {$IF DEFINED(LINUX)}
@@ -319,7 +319,7 @@ begin
         if CopyFile(SelectedItem.Hint, AbsoluteTargetFileName) then
         begin
           frmMain.ActiveFrame.Reload;
-          frmMain.ActiveFrame.SetActiveFile(FileName);
+          frmMain.ActiveFrame.SetActiveFilename(FileName);
         end;
       end;
     end;
@@ -449,6 +449,7 @@ begin
   appDialog.DefaultExt:= 'app';
   appDialog.InitialDir:= '/Applications';
   appDialog.Filter:= rsOpenWithMacOSFilter;
+  appDialog.OptionsEx:= [ofShowsFilePackagesSwitch];
   if appDialog.Execute and (NOT appDialog.FileName.IsEmpty) then begin
     Result:= appDialog.FileName;
   end;
@@ -503,6 +504,7 @@ var
   ImageIndex: PtrInt;
   bmpTemp: TBitmap = nil;
   mi, miOpenWith: TMenuItem;
+  imageSize: Integer;
 
   appArray: NSArray;
   appUrl: NSURL;
@@ -517,15 +519,18 @@ begin
   miOpenWith.Caption:= rsMnuOpenWith;
 
   if Assigned(appArray) and (appArray.count>0) then begin
-    FMenuImageList := TImageList.Create(nil);
+    imageSize:= Round(gIconsInMenusSize * TWinControl(Owner).GetCanvasScaleFactor);
+    FMenuImageList := TImageList.CreateSize(imageSize, imageSize);
     miOpenWith.SubMenuImages := FMenuImageList;
+    miOpenWith.SubMenuImagesWidth := gIconsInMenusSize;
 
     for I:= 0 to appArray.count-1 do begin
       appUrl:= NSURL( appArray.objectAtIndex(I) );
       mi:= TMenuItem.Create( miOpenWith );
+      mi.GlyphShowMode:= gsmAlways;
       mi.Caption:= NSFileManager.defaultManager.displayNameAtPath(appUrl.path).UTF8String;
       mi.Hint := appUrl.path.UTF8String;
-      ImageIndex:= PixMapManager.GetApplicationBundleIcon(appUrl.path.UTF8String, -1);
+      ImageIndex:= PixMapManager.CheckAddFileUniqueIcon(appUrl.path.UTF8String,gIconsInMenusSize);
       if ImageIndex >= 0 then begin
         bmpTemp:= PixMapManager.GetBitmap(ImageIndex);
         if Assigned(bmpTemp) then begin
@@ -583,6 +588,7 @@ begin
       begin
         Entry := PDesktopFileEntry(DesktopEntries[I]);
         mi := TMenuItem.Create(miOpenWith);
+        mi.GlyphShowMode:= gsmAlways;
         mi.Caption := Entry^.DisplayName;
         mi.Hint := Entry^.Exec;
         bmpTemp:= PixMapManager.LoadBitmapEnhanced(Entry^.IconName, 16, True, clMenu);
@@ -626,7 +632,7 @@ var
 begin
   addDelimiterMenuItem( self );
 
-  // attach Services Menu in TMacosServiceMenuHelper
+  // attach Services Menu in TDarwinApplicationUtil.popUpMenuWithServiceSubmenu()
   mi:=TMenuItem.Create(Self);
   mi.Caption:=LCLStrConsts.rsMacOSMenuServices;
   Self.Items.Add(mi);
@@ -654,12 +660,12 @@ end;
 
 procedure TShellContextMenu.SharingMenuItemAction(Sender: TObject);
 begin
-  showMacOSSharingServiceMenu;
+  TDarwinPanelUtil.showSharingService;
 end;
 
 procedure TShellContextMenu.EditFinderTagsAction(Sender: TObject);
 begin
-  showEditFinderTagsPanel( nil, frmMain );
+  TDarwinPanelUtil.showEditFinderTags( nil, frmMain );
 end;
 
 {$ENDIF}
@@ -920,6 +926,14 @@ begin
       else
       begin
         CreateActionSubMenu(Self, aFile, ((FFiles.Count = 1) and not (aFile.IsDirectory or aFile.IsLinkToDirectory)))
+      end;
+
+      // Add the "Add to Stash"
+      if FUserWishForContextMenu = uwcmComplete then
+      begin
+        mi:= TMenuItem.Create(Self);
+        mi.Action:= frmMain.actAddToStash;
+        Self.Items.Add(mi);
       end;
 
       if FUserWishForContextMenu = uwcmComplete then

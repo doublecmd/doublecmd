@@ -29,6 +29,7 @@ type
   TWcxArchiveCopyOutOperation = class(TArchiveCopyOutOperation)
 
   private
+    FQuarantine: String;
     FWcxArchiveFileSource: IWcxArchiveFileSource;
     FStatistics: TFileSourceCopyOperationStatistics; // local copy of statistics
     FRenamingFiles: Boolean;
@@ -99,7 +100,7 @@ implementation
 
 uses
   Forms, LazUTF8, FileUtil, contnrs, DCOSUtils, DCStrUtils, uDCUtils,
-  Math, DateUtils, fWcxArchiveCopyOperationOptions, uFileSystemUtil,
+  Math, DateUtils, fWcxArchiveCopyOperationOptions, uFileSystemUtil, uOSUtils,
   uFileProcs, uLng, DCDateTimeUtils, DCBasicTypes, uShowMsg, DCConvertEncoding;
 
 // ----------------------------------------------------------------------------
@@ -264,6 +265,7 @@ end;
 
 procedure TWcxArchiveCopyOutOperation.MainExecute;
 var
+  Index: Integer;
   ArcHandle: TArcHandle;
   Header: TWCXHeader;
   TargetFileName: String;
@@ -273,6 +275,7 @@ var
   Files: TFiles = nil;
   WcxModule: TWcxModule;
   MaskList: TMaskList;
+  TargetList: TStringList;
 begin
   WcxModule := FWcxArchiveFileSource.WcxModule;
 
@@ -283,6 +286,12 @@ begin
   begin
     AskQuestion(uWcxModule.GetErrorMsg(OpenResult), '', [fsourOk], fsourOk, fsourOk);
     RaiseAbortOperation;
+  end;
+
+  if gExtractQuarantine then
+  begin
+    FQuarantine:= ReadQuarantine(FWcxArchiveFileSource.ArchiveFileName);
+    if Length(FQuarantine) > 0 then TargetList:= TStringList.Create;
   end;
 
   // Extract all selected files/folders
@@ -347,9 +356,16 @@ begin
         end;
 
         if (DoFileExists(Header, TargetFileName) = fsoofeOverwrite) then
-          iResult := WcxModule.WcxProcessFile(ArcHandle, PK_EXTRACT, EmptyStr, TargetFileName)
-        else
+        begin
+          iResult := WcxModule.WcxProcessFile(ArcHandle, PK_EXTRACT, EmptyStr, TargetFileName);
+          if (iResult = E_SUCCESS) and (Length(FQuarantine) > 0) then
+          begin
+            TargetList.AddObject(TargetFileName, TObject(UIntPtr(Header.FileAttr)));
+          end;
+        end
+        else begin
           iResult := WcxModule.WcxProcessFile(ArcHandle, PK_SKIP, EmptyStr, EmptyStr);
+        end;
 
         if iResult <> E_SUCCESS then
         begin
@@ -393,12 +409,24 @@ begin
       FreeAndNil(Header);
     end;
 
-    if (FExtractWithoutPath = False) then SetDirsAttributes(CreatedPaths);
-
   finally
     // Close archive, ignore function result, see:
     // https://www.ghisler.ch/board/viewtopic.php?p=299809#p299809
     iResult := WcxModule.CloseArchive(ArcHandle);
+    // Execute after CloseArchive
+    if (ExceptObject = nil) and (FExtractWithoutPath = False) then
+    begin
+      SetDirsAttributes(CreatedPaths);
+    end;
+    if (Length(FQuarantine) > 0) then
+    begin
+      for Index:= 0 to TargetList.Count - 1 do
+      begin
+        WriteQuarantine(TargetList[Index], FQuarantine,
+                        TFileAttrs(UIntPtr(TargetList.Objects[Index])));
+      end;
+      TargetList.Free;
+    end;
     // Free memory
     FreeAndNil(Files);
     FreeAndNil(MaskList);

@@ -31,7 +31,7 @@ uses
   ExtCtrls, EditBtn, ExtDlgs, Menus, ActnList, Types,
 
   //DC
-  uGlobs, uExts, fOptionsFrame;
+  KASControls, uGlobs, uExts, fOptionsFrame;
 
 type
 
@@ -62,7 +62,7 @@ type
     edIconFileName: TEdit;
     edtParams: TEdit;
     fneCommand: TFileNameEdit;
-    gbActionDescription: TGroupBox;
+    gbActionDescription: TKASGroupBox;
     gbFileTypes: TGroupBox;
     gbIcon: TGroupBox;
     gbExts: TGroupBox;
@@ -114,6 +114,8 @@ type
     procedure btnStartPathVarHelperClick(Sender: TObject);
     procedure deStartPathAcceptDirectory(Sender: TObject; var Value: String);
     procedure deStartPathChange(Sender: TObject);
+    procedure edIconFileNameKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
     procedure edtParamsChange(Sender: TObject);
     procedure edIconFileNameChange(Sender: TObject);
     procedure fneCommandAcceptFileName(Sender: TObject; var Value: String);
@@ -156,6 +158,8 @@ type
 
   private
     Exts: TExts;
+    FModified: Boolean;
+    FSelectedIndex: Integer;
     FUpdatingControls: boolean;
     liveActionList: TActionList;
     actSelectFileType: TAction;
@@ -168,7 +172,7 @@ type
        Frees icon cached in lbFileTypes.Items.Objects[Index].
     }
     procedure FreeIcon(iIndex: integer);
-    procedure SetIconFileName(const sFileName: string);
+    procedure SetIconFileName;
     procedure SetMinimumSize;
 
   protected
@@ -191,7 +195,7 @@ implementation
 
 uses
   //Lazarus, Free-Pascal, etc.
-  LCLProc, Math, LCLType, LazUTF8,
+  LCLProc, Math, LCLType, LazUTF8, LCLVersion,
 
   //DC
   uVariableMenuSupport, DCStrUtils, uOSForms, fMain, uFile, uPixMapManager,
@@ -207,10 +211,15 @@ const
 procedure TfrmOptionsFileAssoc.Init;
 begin
   inherited Init;
+  FSelectedIndex:= -1;
   Exts := TExts.Create;
   FUpdatingControls := False;
   btnIconSelectFilename.Hint := sbtnIcon.Hint;
   OpenDialog.Filter := ParseLineToFileFilter([rsFilterExecutableFiles, '*.exe;*.com;*.bat', rsFilterAnyFiles, AllFilesMask]);
+{$if lcl_fullversion >= 4990000}
+  fneCommand.DialogOptionsEx:= [ofShowsFilePackagesSwitch];
+  deStartPath.DialogOptionsEx:= [ofShowsFilePackagesSwitch];
+{$endif}
 
   // The following section is to help to speed up the the user with keyboard to pass to a section to another.
   // Each TGroupBox has their caption with 1, 2, 3... with underscore under each digit.
@@ -294,8 +303,12 @@ begin
   begin
     sName := Exts.Items[I].Name;
 
-    // load icon for use in OnDrawItem procedure
-    Bitmap := PixMapManager.LoadBitmapEnhanced(Exts.Items[I].Icon, gIconsSize, True, lbFileTypes.Color);
+    try
+      // load icon for use in OnDrawItem procedure
+      Bitmap := PixMapManager.LoadBitmapEnhanced(Exts.Items[I].Icon, gIconsSize, True, lbFileTypes.Color);
+    except
+      Bitmap := nil;
+    end;
     lbFileTypes.Items.AddObject(sName, Bitmap);
   end;
 
@@ -315,6 +328,10 @@ function TfrmOptionsFileAssoc.Save: TOptionsEditorSaveFlags;
 var
   iExt: integer;
 begin
+  if FModified then
+  begin
+    SetIconFileName;
+  end;
   Exts.SaveXMLFile;
   gExts.Clear;
   gExts.Load;
@@ -357,7 +374,7 @@ procedure TfrmOptionsFileAssoc.UpdateEnabledButtons;
 begin
   if (lbFileTypes.Items.Count = 0) or (lbFileTypes.ItemIndex = -1) then
   begin
-    sbtnIcon.Enabled := False;
+    gbIcon.Enabled := False;
     btnInsertExt.Enabled := False;
     btnAddExt.Enabled := False;
     btnInsertAct.Enabled := False;
@@ -365,11 +382,11 @@ begin
   end
   else
   begin
+    gbIcon.Enabled := True;
     btnInsertExt.Enabled := (lbExts.Items.Count > 0);
     btnAddExt.Enabled := True;
     btnInsertAct.Enabled := (lbExts.Items.Count > 0) and (lbActions.ItemIndex <> -1);
     btnAddAct.Enabled := btnInsertExt.Enabled;
-    sbtnIcon.Enabled := btnInsertExt.Enabled;
   end;
 
   btnRemoveExt.Enabled := ((lbExts.Items.Count <> 0) and (lbExts.ItemIndex <> -1));
@@ -609,7 +626,8 @@ end;
 { TfrmOptionsFileAssoc.lbFileTypesDrawItem }
 procedure TfrmOptionsFileAssoc.lbFileTypesDrawItem(Control: TWinControl; Index: integer; ARect: TRect; State: TOwnerDrawState);
 var
-  iDrawTop: integer;
+  iDrawTop: Integer;
+  AStyle: TTextStyle;
 begin
   with (Control as TListBox) do
   begin
@@ -634,31 +652,38 @@ begin
       Canvas.FillRect(ARect);
     end;
 
+    AStyle:= Canvas.TextStyle;
+    AStyle.Layout:= tlCenter;
+    Canvas.TextRect(ARect, gIconsSize + 6, 0, Items[Index], AStyle);
+
     if (Canvas.Locked = False) and (Assigned(Items.Objects[Index])) then
     begin
-      iDrawTop := ARect.Top + ((lbFileTypes.ItemHeight - gIconsSize) div 2);
-      Canvas.Draw(ARect.Left + 2, iDrawTop, TBitmap(Items.Objects[Index]));
+      iDrawTop := ARect.Top + ((ARect.Height - gIconsSize) div 2);
+      ARect:= Classes.Bounds(ARect.Left + 2, iDrawTop, gIconsSize, gIconsSize);
+      Canvas.StretchDraw(ARect, TBitmap(Items.Objects[Index]));
     end;
-    iDrawTop := ARect.Top + ((lbFileTypes.ItemHeight - Canvas.TextHeight(Items[Index])) div 2);
-    Canvas.TextOut(ARect.Left + gIconsSize + 6, iDrawTop, Items[Index]);
   end;
 end;
 
 { TfrmOptionsFileAssoc.lbFileTypesSelectionChange }
 procedure TfrmOptionsFileAssoc.lbFileTypesSelectionChange(Sender: TObject; User: boolean);
 var
+  I: Integer;
   ExtCommand: TExtAction;
-  I: integer;
   bmpTemp: TBitmap = nil;
 begin
-  if (lbFileTypes.ItemIndex >= 0) and (lbFileTypes.ItemIndex < Exts.Count) then
+  if FModified then SetIconFileName;
+  FSelectedIndex:= lbFileTypes.ItemIndex;
+
+  if (FSelectedIndex >= 0) and (FSelectedIndex < Exts.Count) then
   begin
     lbActions.Items.Clear;
     Application.ProcessMessages;
     lbExts.Items.Clear;
     Application.ProcessMessages;
+    sbtnIcon.Glyph.Clear;
 
-    ExtCommand := Exts.Items[lbFileTypes.ItemIndex];
+    ExtCommand := Exts.Items[FSelectedIndex];
     lbExts.Items.Assign(ExtCommand.Extensions);
     if lbExts.Count > 0 then lbExts.ItemIndex := 0;
     for I := 0 to pred(ExtCommand.ActionList.Count) do
@@ -667,12 +692,15 @@ begin
     end;
     if lbActions.Count > 0 then lbActions.ItemIndex := 0;
 
-    bmpTemp := PixMapManager.LoadBitmapEnhanced(ExtCommand.Icon, 32, True, sbtnIcon.Color);
     try
-      sbtnIcon.Glyph := bmpTemp;
-    finally
-      if Assigned(bmpTemp) then
+      bmpTemp := PixMapManager.LoadBitmapEnhanced(ExtCommand.Icon, 32, True, sbtnIcon.Color);
+      try
+        sbtnIcon.Glyph := bmpTemp;
+      finally
         FreeAndNil(bmpTemp);
+      end;
+    except
+      // Ignore
     end;
 
     FUpdatingControls := True; // Don't trigger OnChange
@@ -734,6 +762,19 @@ begin
   TExtActionCommand(lbActions.Items.Objects[iIndex]).StartPath := deStartPath.Text;
   if deStartPath.Directory <> deStartPath.Text then
     deStartPath.Directory := deStartPath.Text;
+end;
+
+procedure TfrmOptionsFileAssoc.edIconFileNameKeyDown(Sender: TObject;
+  var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    if not FUpdatingControls then
+    begin
+      SetIconFileName;
+    end;
+    Key := 0;
+  end;
 end;
 
 { TfrmOptionsFileAssoc.miActionsClick }
@@ -901,7 +942,10 @@ var
 begin
   sFileName := mbExpandFileName(edIconFileName.Text);
   if ShowOpenIconDialog(Self, sFileName) then
+  begin
     edIconFileName.Text := GetFileAssocFilenameToSave(fameIcon, sFileName);
+    SetIconFileName;
+  end;
 end;
 
 { TfrmOptionsFileAssoc.InsertAddSingleExtensionToLists }
@@ -1009,7 +1053,13 @@ end;
 procedure TfrmOptionsFileAssoc.edIconFileNameChange(Sender: TObject);
 begin
   if not FUpdatingControls then
-    SetIconFileName(edIconFileName.Text);
+  begin
+    if Length(edIconFileName.Text) = 0 then
+      SetIconFileName
+    else begin
+      FModified:= True;
+    end;
+  end;
 end;
 
 procedure TfrmOptionsFileAssoc.fneCommandAcceptFileName(Sender: TObject; var Value: String);
@@ -1254,35 +1304,62 @@ begin
 end;
 
 { TfrmOptionsFileAssoc.SetIconFileName }
-procedure TfrmOptionsFileAssoc.SetIconFileName(const sFileName: string);
+procedure TfrmOptionsFileAssoc.SetIconFileName;
 var
+  Index: Integer;
   bmpTemp: TBitmap;
-  Index: integer;
+  sFileName: String;
 begin
+  FModified:= False;
+  sbtnIcon.Glyph.Clear;
+
+  sFileName:= edIconFileName.Text;
+
   if sFileName <> EmptyStr then
   begin
-    bmpTemp := PixMapManager.LoadBitmapEnhanced(sFileName, 32, True, sbtnIcon.Color);
-    if Assigned(bmpTemp) then
-    begin
-      sbtnIcon.Glyph.Assign(bmpTemp);
-      FreeAndNil(bmpTemp);
-    end
-    else
-      sbtnIcon.Glyph.Clear;
-  end
-  else
-    sbtnIcon.Glyph.Clear;
+    try
+      bmpTemp := PixMapManager.LoadBitmapEnhanced(sFileName, 32, True, sbtnIcon.Color);
 
-  Index := lbFileTypes.ItemIndex;
+      if Assigned(bmpTemp) then
+      begin
+        sbtnIcon.Glyph.Assign(bmpTemp);
+        FreeAndNil(bmpTemp);
+      end;
+    except
+      on E: Exception do
+      begin
+        msgError(E.Message);
+      end;
+    end;
+  end;
+
+  Index := FSelectedIndex;
+
   if (Index >= 0) and (Index < Exts.Count) then
   begin
     FreeIcon(Index);
-    // save icon for use in OnDrawItem procedure
-    if sFileName <> EmptyStr then lbFileTypes.Items.Objects[Index] := PixMapManager.LoadBitmapEnhanced(sFileName, gIconsSize, True, Color);
-    lbFileTypes.Repaint;
+    Exts.Items[Index].IconIndex:= -1;
+    Exts.Items[Index].Icon:= EmptyStr;
 
-    Exts.Items[Index].Icon := sFileName;
-    Exts.Items[Index].IconIndex := -1;
+    // save icon for use in OnDrawItem procedure
+    if not sbtnIcon.Glyph.Empty then
+    try
+      if (gIconsSize <> 32) then
+        bmpTemp:= PixMapManager.LoadBitmapEnhanced(sFileName, gIconsSize, True, Color)
+      else begin
+        bmpTemp:= TBitmap.Create;
+        bmpTemp.Assign(sbtnIcon.Glyph);
+      end;
+      Exts.Items[Index].Icon := sFileName;
+      lbFileTypes.Items.Objects[Index] := bmpTemp;
+    except
+      on E: Exception do
+      begin
+        msgError(E.Message);
+      end;
+    end;
+
+    lbFileTypes.Repaint;
   end;
 end;
 

@@ -8,13 +8,21 @@ uses
   Classes, SysUtils, Forms, Controls, SynEdit, DCStringHashListUtf8, LCLVersion,
   SynEditHighlighter, SynHighlighterJava, SynHighlighterXML, SynHighlighterLFM,
   SynHighlighterPHP, SynHighlighterSQL, SynHighlighterCss, SynHighlighterPython,
-  SynHighlighterVB, SynHighlighterLua, SynUniHighlighter,
-  uHighlighters, uColors, fpJson;
+  SynHighlighterYAML, SynHighlighterLua, SynUniHighlighter,
+  uHighlighters, uColors, fpJson
+{$IF DEFINED(LCL_VER_499)}
+  , LazEditHighlighter
+{$ENDIF}
+  ;
 
 const
   HighlighterConfig = 'highlighters.xml';
 
 type
+
+{$if lcl_fullversion < 4990000}
+  TLazEditCustomRangesHighlighter = TSynCustomHighlighter;
+{$endif}
 
   { TdmHighl }
 
@@ -30,7 +38,7 @@ type
     procedure LoadUniHighlighters;
     function GetSyn(Index: Integer): TSynCustomHighlighter;
     function GetSyn(AClass: TSynCustomHighlighterClass): TSynCustomHighlighter;
-    procedure CopyHighlighter(SourceHighlighter, TargetHighlighter: TSynCustomHighlighter);
+    procedure CopyHighlighter(SourceHighlighter, TargetHighlighter: TLazEditCustomRangesHighlighter);
   public
     SynHighlighterList: TStringList;
     SynHighlighterHashList: TStringHashListUtf8;
@@ -75,7 +83,11 @@ implementation
 uses
   Graphics, SynEditTypes, SynUniClasses, FileUtil, uHighlighterProcs, DCXmlConfig,
   LCLType, DCJsonConfig, uGlobsPaths, DCClassesUtf8, DCOSUtils, DCStrUtils, uLng,
-  uGlobs, uSysFolders, SynUniRules;
+  uGlobs, uSysFolders, SynUniRules
+{$if lcl_fullversion >= 4990000}
+  , LazEditTextAttributes
+{$endif}
+  ;
 
 const
   ConfigVersion = 2;
@@ -88,7 +100,7 @@ const
     TSynBatSynEx, TSynCppSynEx, TSynCssSyn, TSynDiffSynEx,
     TSynHTMLSynEx, TSynIniSynEx, TSynJavaSyn, TSynLFMSyn,
     TSynPasSynEx, TSynPHPSyn, TSynPoSynEx, TSynSQLSyn,
-    TSynTeXSynEx, TSynVBSyn, TSynLuaSyn
+    TSynTeXSynEx, TSynYAMLSyn, TSynLuaSyn
   );
 
 function SynHighlighterSortCompare(List: TStringList; Index1, Index2: Integer): Integer;
@@ -109,9 +121,9 @@ var
   AName, AValue: String;
   AValues: TStringArray;
   AList, Attributes: TJSONArray;
+  Attribute: TLazEditTextAttribute;
   AItem, AttributeNode: TJSONObject;
   Highlighter: TSynCustomHighlighter;
-  Attribute: TSynHighlighterAttributes;
 begin
   if AConfig.Find('Highlighters', AList) then
   begin
@@ -164,8 +176,8 @@ var
   AttributeNode: TJSONObject;
   HighlighterNode: TJSONObject;
   AList, Attributes: TJSONArray;
+  Attribute: TLazEditTextAttribute;
   Highlighter: TSynCustomHighlighter;
-  Attribute: TSynHighlighterAttributes;
 begin
   if AConfig.Find('Highlighters', AList) then
     AList.Clear
@@ -475,7 +487,7 @@ end;
 procedure TdmHighl.CreateHighlighters;
 var
   I: Integer;
-  Highlighter: TSynCustomHighlighter;
+  Highlighter: TLazEditCustomRangesHighlighter;
 begin
   for I:= 0 to High(DEFAULT_HIGHLIGHTERS) do
   begin
@@ -520,7 +532,7 @@ begin
   SynHighlighterHashList.Free;
 end;
 
-procedure TdmHighl.CopyHighlighter(SourceHighlighter, TargetHighlighter: TSynCustomHighlighter);
+procedure TdmHighl.CopyHighlighter(SourceHighlighter, TargetHighlighter: TLazEditCustomRangesHighlighter);
 var
   J: Integer;
 begin
@@ -553,7 +565,7 @@ function TdmHighl.Clone: TdmHighl;
 var
   I: Integer;
   AClass: TSynCustomHighlighterClass;
-  Highlighter: TSynCustomHighlighter;
+  Highlighter: TLazEditCustomRangesHighlighter;
   SourceHighlighter: TSynCustomHighlighter;
 begin
   Result:= TdmHighl.Create(Application, True);
@@ -611,7 +623,7 @@ end;
 procedure TdmHighl.SetHighlighter(SynEdit: TCustomSynEdit; Highlighter: TSynCustomHighlighter);
 var
   I: LongInt;
-  Attribute: TSynHighlighterAttributes;
+  Attribute: TLazEditTextAttribute;
 begin
   if (Highlighter is TSynPlainTextHighlighter) then
     SynEdit.Highlighter:= nil
@@ -840,10 +852,10 @@ procedure THighlighters.Load(const FileName: String);
 var
   J: LongInt;
   Config: TXmlConfig;
+  Attribute: TLazEditTextAttribute;
   AVersion: Integer = ConfigVersion;
   Highlighter: TSynCustomHighlighter;
   LanguageName, AttributeName: String;
-  Attribute: TSynHighlighterAttributes;
   Root, FormNode, AttributeNode: TXmlNode;
 begin
   Config := TXmlConfig.Create(FileName, True);

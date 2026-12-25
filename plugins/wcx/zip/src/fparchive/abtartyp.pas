@@ -42,7 +42,7 @@ interface
 
 uses
   Classes,
-  AbUtils, AbArcTyp;
+  AbUtils, AbArcTyp, DCBasicTypes;
 
 const
   AB_TAR_RECORDSIZE  = 512; {Note: SizeOf(TAbTarHeaderRec) = AB_TAR_RECORDSIZE}
@@ -233,7 +233,7 @@ type
       GNU_FORMAT   : ( gnu   : TAbTarEnd_GNU_old_Rec );
       USTAR_FORMAT : ( ustar : TAbTarEnd_UStar_Rec );
       STAR_FORMAT  : ( star  : TAbTarEnd_Star_Rec );
-      POSIX_FORMAT : ( pax   : TAbTarEnd_Empty_Rec );
+      POSIX_FORMAT : ( pax   : TAbTarEnd_UStar_Rec );
   end;{ end TAbTarHeaderRec }
    { There are three main types of headers we will see in a Tar file }
    { TAbTarHeaderType = (STANDARD_HDR, SPARSE_HDR, POSIX_EXTENDED_HDR); }
@@ -317,8 +317,7 @@ type
     function GetFileName : string; override;
     function GetIsDirectory: Boolean; override;
     function GetIsEncrypted : Boolean; override;
-    function GetLastModFileDate : Word; override;
-    function GetLastModFileTime : Word; override;
+    function GetLastWriteTime: TWinFileTime; override;
     function GetLastModTimeAsDateTime: TDateTime; override;
     function GetNativeFileAttributes : LongInt; override;
     function GetNativeLastModFileTime: Longint; override;
@@ -328,8 +327,7 @@ type
     procedure SetExternalFileAttributes( Value : LongWord ); override;
     procedure SetFileName(const Value : string); override;            { Extended Headers }
     procedure SetIsEncrypted(Value : Boolean); override;
-    procedure SetLastModFileDate(const Value : Word); override;       { Extended Headers }
-    procedure SetLastModFileTime(const Value : Word); override;       { Extended Headers }
+    procedure SetLastWriteTime(AValue: TWinFileTime); override;
     procedure SetLastModTimeAsDateTime(const Value: TDateTime); override;
     procedure SetUncompressedSize(const Value : Int64); override;     { Extended Headers }
 
@@ -419,6 +417,9 @@ type
 
   TAbTarArchive = class(TAbArchive)
   private
+{$IF DEFINED(UNIX)}
+    FUserID: Integer;
+{$ENDIF}
     FArchReadOnly : Boolean;
     FArchFormat: TAbTarHeaderFormat;
   protected
@@ -451,6 +452,8 @@ type
   public {methods}
     constructor CreateFromStream(aStream : TStream; const aArchiveName : string);
       override;
+    destructor Destroy;
+      override;
 
     function StreamFindNext(out Item: TAbArchiveItem): Boolean; override;
     procedure StreamSeekNext(ASkip: Boolean); override;
@@ -474,7 +477,11 @@ implementation
 
 uses
   Math, RTLConsts, SysUtils, AbVMStrm, AbExcept, AbProgress,
-  DCOSUtils, DCClassesUtf8, DCConvertEncoding, DCStrUtils;
+  DCOSUtils, DCClassesUtf8, DCConvertEncoding, DCStrUtils, DCDateTimeUtils
+{$IF DEFINED(UNIX)}
+  , BaseUnix, UnixType, DCUnix
+{$ENDIF}
+  ;
 
 { ****************** Helper functions Not from Classes Above ***************** }
 function OctalToInt(const Oct : PAnsiChar; aLen : integer): Int64;
@@ -788,16 +795,9 @@ begin
   Result := False;
 end;
 
-function TAbTarItem.GetLastModFileDate: Word;
+function TAbTarItem.GetLastWriteTime: TWinFileTime;
 begin
-  { convert to local DOS file Date }
-  Result := LongRec(AbDateTimeToDosFileDate(LastModTimeAsDateTime)).Hi;
-end;
-
-function TAbTarItem.GetLastModFileTime: Word;
-begin
-  { convert to local DOS file Time }
-  Result := LongRec(AbDateTimeToDosFileDate(LastModTimeAsDateTime)).Lo;
+  Result := UnixFileTimeToWinTime(FTarItem.ModTime);
 end;
 
 function TAbTarItem.GetLastModTimeAsDateTime: TDateTime;
@@ -945,13 +945,20 @@ begin
         SetLength(RawFileName, (Length(RawFileName)-1));
       end;
     end { end long filename link flag }
+    else if PHeader.LinkFlag in ([AB_TAR_LF_LONGLINK] + AB_UNSUPPORTED_MD_HEADERS) then
+    begin
+      { Skip meta data header body }
+      NameLength := OctalToInt(PHeader.Size, SizeOf(PHeader.Size));
+      NumMHeaders := Ceil(NameLength / AB_TAR_RECORDSIZE);
+      I := I + 1 + NumMHeaders;
+    end { end meta data header }
     else
       I := I + 1;
   end; { End While }
 
   if not FoundName then
   begin
-    if (FTarItem.ArchiveFormat = USTAR_FORMAT) and
+    if (FTarItem.ArchiveFormat in [USTAR_FORMAT, POSIX_FORMAT]) and
        (PTarHeader.ustar.Prefix[0] <> #0) then
       RawFileName := PTarHeader.ustar.Prefix+'/'+PTarHeader.Name
     else
@@ -1009,6 +1016,13 @@ begin
         SetLength(RawLinkName, (Length(RawLinkName)-1));
       end;
     end { end long filename link flag }
+    else if PHeader.LinkFlag in ([AB_TAR_LF_LONGNAME] + AB_UNSUPPORTED_MD_HEADERS) then
+    begin
+      { Skip meta data header body }
+      NameLength := OctalToInt(PHeader.Size, SizeOf(PHeader.Size));
+      NumMHeaders := Ceil(NameLength / AB_TAR_RECORDSIZE);
+      I := I + 1 + NumMHeaders;
+    end { end meta data header }
     else
       I := I + 1;
   end; { End While }
@@ -1721,26 +1735,9 @@ begin
   { do nothing, TAR has no native encryption }
 end;
 
-procedure TAbTarItem.SetLastModFileDate(const Value: Word);
+procedure TAbTarItem.SetLastWriteTime(AValue: TWinFileTime);
 begin
-  { replace date, keep existing time }
-  LastModTimeAsDateTime :=
-    EncodeDate(
-      Value shr 9 + 1980,
-      Value shr 5 and 15,
-      Value and 31) +
-    Frac(LastModTimeAsDateTime);
-end;
-
-procedure TAbTarItem.SetLastModFileTime(const Value: Word);
-begin
-  { keep current date, replace time }
-  LastModTimeAsDateTime :=
-    Trunc(LastModTimeAsDateTime) +
-    EncodeTime(
-      Value shr 11,
-      Value shr 5 and 63,
-      Value and 31 shl 1, 0);
+  SetModTime(WinFileTimeToUnixTime(AValue));
 end;
 
 procedure TAbTarItem.SetLastModTimeAsDateTime(const Value: TDateTime);
@@ -2104,8 +2101,18 @@ end;
 constructor TAbTarArchive.CreateFromStream(aStream : TStream; const aArchiveName : string);
 begin
   inherited;
+{$IF DEFINED(UNIX)}
+  FUserID:= Integer(fpGetEUID);
+{$ENDIF}
   FTarAutoHandle := True;
   FArchFormat := OLDGNU_FORMAT;  // Default for new archives
+  FSuspiciousLinks := TStringList.Create;
+end;
+
+destructor TAbTarArchive.Destroy;
+begin
+  inherited Destroy;
+  FSuspiciousLinks.Free;
 end;
 
 function TAbTarArchive.StreamFindNext(out Item: TAbArchiveItem): Boolean;
@@ -2238,8 +2245,10 @@ end;
 
 procedure TAbTarArchive.ExtractItemAt(Index: Integer; const UseName: string);
 var
-  AFileName: String;
+  AFileName : String;
+  LinkTarget : String;
   OutStream : TStream;
+  PathType : TPathType;
   CurItem : TAbTarItem;
 begin
   { Check the index is not out of range. }
@@ -2275,7 +2284,9 @@ begin
     AbCreateDirectory(UseName)
   else begin
     case (CurItem.Mode and $F000) of
-      AB_FMODE_FILE, AB_FMODE_FILE2: begin
+      AB_FMODE_FILE, AB_FMODE_FILE2:
+      begin
+        VerifyItem(CurItem);
         OutStream := TFileStreamEx.Create(UseName, fmCreate or fmShareDenyNone);
         try
           try {OutStream}
@@ -2291,15 +2302,34 @@ begin
         end;
       end;
 
-      AB_FMODE_FILELINK: begin
-        if not CreateSymLink(CurItem.LinkName, UseName) then
+      AB_FMODE_FILELINK:
+      begin
+        LinkTarget := NormalizePathDelimiters(CurItem.LinkName);
+
+        PathType := GetPathType(LinkTarget);
+        if PathType in [ptRelative, ptAbsolute] then
+        begin
+          if PathType = ptAbsolute then
+            AFileName := LinkTarget
+          else begin
+            AFileName := GetAbsoluteFileName(ExtractFilePath(UseName), LinkTarget);
+          end;
+          if not IsInPath(BaseDirectory, AFileName, True, True) then
+            FSuspiciousLinks.Add(NormalizePathDelimiters(CurItem.FileName));
+        end;
+
+        if not AbCreateSymLinkUnix(LinkTarget, UseName) then
           raise EOSError.Create(mbSysErrorMessage(GetLastOSError));
       end;
     end;
   end;
+{$IF DEFINED(UNIX)}
+  if (FUserID = 0) or (FUserID = CurItem.UserID) then
+    fpLChown(UseName, TUid(CurItem.UserID), TGid(CurItem.GroupID));
+{$ENDIF}
   if (CurItem.Mode and $F000) <> AB_FMODE_FILELINK then
   begin
-    AbSetFileTime(UseName, CurItem.LastModTimeAsDateTime);
+    AbSetFileTime(UseName, CurItem.LastWriteTime);
     AbSetFileAttr(UseName, CurItem.NativeFileAttributes);
   end;
 end;
@@ -2500,7 +2530,7 @@ begin
             if not AbFileGetAttrEx(CurItem.DiskFileName, AttrEx, False) then
               Raise EAbFileNotFound.Create;
             CurItem.ExternalFileAttributes := AttrEx.Mode;
-            CurItem.LastModTimeAsDateTime := AttrEx.Time;
+            CurItem.LastWriteTime := FileTimeExToWinFileTime(AttrEx.Time);
             { TODO: uid, gid, uname, gname should be added here }
             { TODO: Add support for different types of files here }
             case (AttrEx.Mode and $F000) of
@@ -2540,6 +2570,10 @@ begin
           end;
         end; { aaAdd ... }
       end; { case }
+
+      DoProcessItemContinue(CurItem, Abort);
+      if Abort then
+        raise EAbUserAbort.Create;
     end; { for i ... }
 
     if NewStream.Position > 0  then

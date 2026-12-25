@@ -27,7 +27,7 @@ unit uFileFunctions;
 interface
 
 uses
-  Classes, SysUtils, Menus, uFile, uFileProperty, uFileSource;
+  Classes, SysUtils, Menus, uFile, uDisplayFile, uFileProperty, uFileSource;
 
 type
   TFileFunction = (fsfName = 0,
@@ -75,8 +75,8 @@ const
                ''                 // fsfInvalid
                );
 
-  function FormatFileFunction(FuncS: string; AFile: TFile; const AFileSource: IFileSource; RetrieveProperties: Boolean = False): string;
-  function FormatFileFunctions(FuncS: String; AFile: TFile; const AFileSource: IFileSource): String;
+  function FormatFileFunction(FuncS: string; ADisplayFile: TDisplayFile; const AFileSource: IFileSource; RetrieveProperties: Boolean = False): string;
+  function FormatFileFunctions(FuncS: String; ADisplayFile: TDisplayFile; const AFileSource: IFileSource): String;
   function GetVariantFileProperty(const FuncS: String; AFile: TFile; const AFileSource: IFileSource): Variant;
   function GetFileFunctionByName(FuncS: string): TFileFunction;
   function GetFilePropertyType(FileFunction: TFileFunction): TFilePropertiesTypes; inline;
@@ -180,16 +180,18 @@ begin
   Result := Copy(S, 1, I - 1);
 end;
 
-function FormatFileFunction(FuncS: string; AFile: TFile;
+function FormatFileFunction(FuncS: string; ADisplayFile: TDisplayFile;
   const AFileSource: IFileSource; RetrieveProperties: Boolean): string;
 var
   AIndex: Integer;
   AValue: Variant;
   FileFunction: TFileFunction;
   AType, AFunc, AParam: String;
+  AFile: TFile;
   AFileProperty: TFileVariantProperty;
   FilePropertiesNeeded: TFilePropertiesTypes;
 begin
+  AFile:= ADisplayFile.FSFile;
   Result := EmptyStr;
   //---------------------
   AType  := upcase(GetModType(FuncS));
@@ -216,14 +218,14 @@ begin
           // Show square brackets around directories
           if gDirBrackets and (AFile.IsDirectory or
             AFile.IsLinkToDirectory) then
-            Result := gFolderPrefix + AFile.Name + gFolderPostfix
+            Result := gFolderPrefix + ADisplayFile.DisplayName + gFolderPostfix
           else
-            Result := AFile.Name;
+            Result := ADisplayFile.DisplayName;
         end;
 
       fsfExtension:
         begin
-          Result := AFile.Extension;
+          Result := ADisplayFile.DisplayExt;
         end;
 
       fsfSize:
@@ -300,19 +302,25 @@ begin
       fsfCreationTime:
         if fpCreationTime in AFile.SupportedProperties then
         begin
-          if Length(AParam) > 0 then
-            Result := SysUtils.FormatDateTime(AParam, AFile.CreationTime)
-          else
-            Result := AFile.Properties[fpCreationTime].Format(DefaultFilePropertyFormatter);
+          if AFile.CreationTimeProperty.IsValid then
+          begin
+            if Length(AParam) > 0 then
+              Result := SysUtils.FormatDateTime(AParam, AFile.CreationTime)
+            else
+              Result := AFile.Properties[fpCreationTime].Format(DefaultFilePropertyFormatter);
+          end;
         end;
 
       fsfLastAccessTime:
         if fpLastAccessTime in AFile.SupportedProperties then
         begin
-          if Length(AParam) > 0 then
-            Result := SysUtils.FormatDateTime(AParam, AFile.LastAccessTime)
-          else
-            Result := AFile.Properties[fpLastAccessTime].Format(DefaultFilePropertyFormatter);
+          if AFile.LastAccessTimeProperty.IsValid then
+          begin
+            if Length(AParam) > 0 then
+              Result := SysUtils.FormatDateTime(AParam, AFile.LastAccessTime)
+            else
+              Result := AFile.Properties[fpLastAccessTime].Format(DefaultFilePropertyFormatter);
+          end;
         end;
 
       fsfChangeTime:
@@ -333,9 +341,9 @@ begin
           // Show square brackets around directories
           if gDirBrackets and (AFile.IsDirectory or
             AFile.IsLinkToDirectory) then
-            Result := gFolderPrefix + AFile.NameNoExt + gFolderPostfix
+            Result := gFolderPrefix + ADisplayFile.DisplayNameNoExt + gFolderPostfix
           else
-            Result := AFile.NameNoExt;
+            Result := ADisplayFile.DisplayNameNoExt;
         end;
 
       fsfType:
@@ -392,7 +400,7 @@ begin
   //------------------------------------------------------
 end;
 
-function FormatFileFunctions(FuncS: String; AFile: TFile; const AFileSource: IFileSource): String;
+function FormatFileFunctions(FuncS: String; ADisplayFile: TDisplayFile; const AFileSource: IFileSource): String;
 var
   P: Integer;
 begin
@@ -411,7 +419,7 @@ begin
     if P = 0 then
       Break
     else if P > 1 then
-      Result:= Result + FormatFileFunction(Copy(FuncS, 1, P - 1), AFile, AFileSource, True);
+      Result:= Result + FormatFileFunction(Copy(FuncS, 1, P - 1), ADisplayFile, AFileSource, True);
     Delete(FuncS, 1, P);
   end;
 

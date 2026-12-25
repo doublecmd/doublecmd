@@ -5,12 +5,13 @@ unit uFileSource;
 interface
 
 uses
-  Classes, SysUtils, DCStrUtils, syncobjs, LCLProc, URIParser, Menus,
-  uFileSourceOperation,
-  uFileSourceOperationTypes,
-  uFileSourceProperty,
-  uFileProperty,
-  uFile;
+  Classes, SysUtils,
+  syncobjs, URIParser,
+  LCLProc, Menus, Graphics, ShellCtrls,
+  DCStrUtils, DCOSUtils,
+  uFile, uDisplayFile, uFileProperty,
+  uFileSourceWatcher,
+  uFileSourceOperation, uFileSourceOperationTypes, uFileSourceProperty;
 
 type
 
@@ -18,11 +19,20 @@ type
   TFileSourceConnection = class;
   IFileSource = interface;
 
-  TFileSourceConsultResult = ( fscrSuccess, fscrNotImplemented, fscrNotSupported );
+  {$scopedEnums on}
+  TFileSourceExistsOption = (needFile, needDir);
+  TFileSourceExistsOptions = set of TFileSourceExistsOption;
+  TFileSourceExistsResult = (exists, notExist, notSupported);
+  {$scopedEnums off}
+
+  TFileSourceConsultResult = ( fscrSuccess, fscrNotImplemented, fscrNotSupported, fscrCancel );
+
+  {$scopedEnums on}
+  TFileSourceConsultPhase = ( source, target );
 
   TFileSourceConsultParams = Record
-    consultResult: TFileSourceConsultResult;
     handled: Boolean;
+    phase: TFileSourceConsultPhase;
 
     operationType: TFileSourceOperationType;
     files: TFiles;
@@ -33,11 +43,45 @@ type
 
     currentFS: IFileSource;
     partnerFS: IFileSource;
+
+    consultResult: TFileSourceConsultResult;
+    resultOperationType: TFileSourceOperationType;
     resultFS: IFileSource;
+    resultTargetPath: String;
+    operationTemp: Boolean;
   end;
 
   TFileSourceProcessor = class
-    procedure consultBeforeOperate( var params: TFileSourceConsultParams ); virtual; abstract;
+    procedure consultOperation( var params: TFileSourceConsultParams ); virtual; abstract;
+    procedure confirmOperation( var params: TFileSourceConsultParams ); virtual; abstract;
+  end;
+
+  TFileSourceUIParams = record
+    sender: TObject;
+    fs: IFileSource;
+    displayFile: TDisplayFile;
+
+    multiColumns: Boolean;   // True for ColumnsView, False for BriefView
+    col: Integer;
+    row: Integer;
+    drawingRect: TRect;
+    decorationRect: TRect;
+
+    case Byte of
+      0: (
+           iconRect: TRect;
+           focused: Boolean
+         );
+      1: (
+           shift: TShiftState;
+           x: Integer;
+           y: Integer
+         );
+  end;
+
+  TFileSourceUIHandler = class
+    procedure draw( var params: TFileSourceUIParams ); virtual; abstract;
+    function click( var params: TFileSourceUIParams ): Boolean; virtual; abstract;
   end;
 
   TFileSourceField = record
@@ -50,18 +94,43 @@ type
 
   TFileSourceFields = array of TFileSourceField;
 
-  TPathsArray = array of string;
   TFileSourceOperationsClasses = array[TFileSourceOperationType] of TFileSourceOperationClass;
 
-  TFileSourceReloadEventNotify = procedure(const aFileSource: IFileSource;
-                                           const ReloadedPaths: TPathsArray) of object;
+  TPathsArray = array of string;
+
+  {$scopedEnums on}
+  TFileSourceEventType = ( reload, relocation, queryActive );
+
+  TFileSourceEventParams = record
+    eventType: TFileSourceEventType;
+    fs: IFileSource;
+
+    // reload input
+    paths: TPathsArray;
+
+    // relocation input
+    newPath: String;
+
+    // queryActive output
+    resultDisplayFile: TDisplayFile;
+  end;
+
+  TFileSourceEventListener = procedure(var params: TFileSourceEventParams) of object;
+
+  TFileSourceDescriber = class
+    function tabCaption(const fs: IFileSource; const path: String): String; virtual; abstract;
+    function tabHint(const fs: IFileSource; const path: String): String; virtual; abstract;
+  end;
 
   { IFileSource }
 
   IFileSource = interface(IInterface)
     ['{B7F0C4C8-59F6-4A35-A54C-E8242F4AD809}']
 
+    function GetWatcher: TFileSourceWatcher;
     function GetProcessor: TFileSourceProcessor;
+    function GetUIHandler: TFileSourceUIHandler;
+    function GetDescriber: TFileSourceDescriber;
 
     function Equals(aFileSource: IFileSource): Boolean;
     function IsInterface(InterfaceGuid: TGuid): Boolean;
@@ -81,6 +150,10 @@ type
     function GetOperationsTypes: TFileSourceOperationTypes;
     function GetProperties: TFileSourceProperties;
     function GetFiles(TargetPath: String): TFiles;
+    function GetFilesForPathAndType(
+      const TargetPath: String;
+      const types: TObjectTypes;
+      const sort: TFileSortType ): TStringList;
     function GetParentFileSource: IFileSource;
     procedure SetParentFileSource(NewValue: IFileSource);
 
@@ -117,15 +190,28 @@ type
                                             var theNewProperties: TFileProperties): TFileSourceOperation;
     function GetOperationClass(OperationType: TFileSourceOperationType): TFileSourceOperationClass;
 
+    function IsSystemFile(aFile: TFile): Boolean;
+    function IsHiddenFile(aFile: TFile): Boolean;
+    function GetFileName(aFile: TFile): String;
+    function GetDisplayFileName(aFile: TFile): String;
+
     function IsPathAtRoot(Path: String): Boolean;
     function GetParentDir(sPath : String): String;
     function GetRootDir(sPath : String): String; overload;
     function GetRootDir: String; overload;
     function GetPathType(sPath : String): TPathType;
+
+    function GetCustomIcon(aFile: TFile; AIconSize: Integer; out AIcon: TBitmap): IntPtr; overload;
+    function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; overload;
+
     function GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean;
+    function GetRealPath(const path: String): String;
     function GetLocalName(var aFile: TFile): Boolean;
+
+    procedure AddSearchPath( const startPath: String; paths: TStringList );
+
     function CreateDirectory(const Path: String): Boolean;
-    function FileSystemEntryExists(const Path: String): Boolean;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
     function GetDefaultView(out DefaultView: TFileSourceFields): Boolean;
     function QueryContextMenu(AFiles: TFiles; var AMenu: TPopupMenu): Boolean;
 
@@ -133,10 +219,12 @@ type
     procedure RemoveOperationFromQueue(Operation: TFileSourceOperation);
 
     procedure AddChild(AFileSource: IFileSource);
+    procedure eventNotify( var params: TFileSourceEventParams );
     procedure Reload(const PathsToReload: TPathsArray);
     procedure Reload(const PathToReload: String);
-    procedure AddReloadEventListener(FunctionToCall: TFileSourceReloadEventNotify);
-    procedure RemoveReloadEventListener(FunctionToCall: TFileSourceReloadEventNotify);
+    function needReload(const PathToReload: String; const PathToCheck: String): Boolean;
+    procedure AddEventListener(FunctionToCall: TFileSourceEventListener);
+    procedure RemoveEventListener(FunctionToCall: TFileSourceEventListener);
 
     property URI: TURI read GetURI;
     property ClassName: String read GetClassName;
@@ -153,7 +241,7 @@ type
   TFileSource = class(TInterfacedObject, IFileSource)
 
   private
-    FReloadEventListeners: TMethodList;
+    FEventListeners: TMethodList;
     {en
        File source on which this file source is dependent on
        (files that it accesses are on the parent file source).
@@ -236,7 +324,12 @@ type
     constructor Create(const URI: TURI); virtual; overload;
     destructor Destroy; override;
 
+    class function GetFileSource: IFileSource; virtual;
+
+    function GetWatcher: TFileSourceWatcher; virtual;
     function GetProcessor: TFileSourceProcessor; virtual;
+    function GetUIHandler: TFileSourceUIHandler; virtual;
+    function GetDescriber: TFileSourceDescriber; virtual;
 
     function Equals(aFileSource: IFileSource): Boolean; overload;
     function IsInterface(InterfaceGuid: TGuid): Boolean;
@@ -256,6 +349,14 @@ type
     // and returning the result of Operation.ReleaseFiles.
     // Caller is responsible for freeing the result list.
     function GetFiles(TargetPath: String): TFiles; virtual;
+
+    // Retrieves a list of files.
+    // the default implementation is based on GetFiles(TargetPath: String): TFiles;
+    // a more efficient implementation is possible for specific FileSources.
+    function GetFilesForPathAndType(
+      const path: String;
+      const types: TObjectTypes;
+      const sort: TFileSortType ): TStringList;
 
     // Create an empty TFile object with appropriate properties for the file.
     class function CreateFile(const APath: String): TFile; virtual;
@@ -302,6 +403,12 @@ type
        Returns @true if the given path is the root path of the file source,
        @false otherwise.
     }
+
+    function IsSystemFile(aFile: TFile): Boolean; virtual;
+    function IsHiddenFile(aFile: TFile): Boolean; virtual;
+    function GetDisplayFileName(aFile: TFile): String; virtual;
+    function GetFileName(aFile: TFile): String; virtual;
+
     function IsPathAtRoot(Path: String): Boolean; virtual;
 
     function GetParentDir(sPath : String): String; virtual;
@@ -311,11 +418,18 @@ type
     function GetFileSystem: String; virtual;
 
     function CreateDirectory(const Path: String): Boolean; virtual;
-    function FileSystemEntryExists(const Path: String): Boolean; virtual;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; virtual;
+
+    function GetCustomIcon(aFile: TFile; AIconSize: Integer; out AIcon: TBitmap): PtrInt; virtual; overload;
+    function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; virtual; overload;
+
     function GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean; virtual;
     function QueryContextMenu(AFiles: TFiles; var AMenu: TPopupMenu): Boolean; virtual;
     function GetDefaultView(out DefaultView: TFileSourceFields): Boolean; virtual;
+    function GetRealPath(const path: String): String; virtual;
     function GetLocalName(var aFile: TFile): Boolean; virtual;
+
+    procedure AddSearchPath( const startPath: String; paths: TStringList ); virtual;
 
     function GetConnection(Operation: TFileSourceOperation): TFileSourceConnection; virtual;
 
@@ -331,11 +445,13 @@ type
        This is used if a file source has any internal cache or file list.
        Overwrite DoReload in descendant classes.
     }
+    procedure eventNotify( var params: TFileSourceEventParams );
     procedure Reload(const PathsToReload: TPathsArray); virtual; overload;
     procedure Reload(const PathToReload: String); overload;
+    function needReload(const PathToReload: String; const PathToCheck: String): Boolean; virtual;
 
-    procedure AddReloadEventListener(FunctionToCall: TFileSourceReloadEventNotify);
-    procedure RemoveReloadEventListener(FunctionToCall: TFileSourceReloadEventNotify);
+    procedure AddEventListener(FunctionToCall: TFileSourceEventListener);
+    procedure RemoveEventListener(FunctionToCall: TFileSourceEventListener);
 
     property CurrentAddress: String read GetCurrentAddress;
     property ParentFileSource: IFileSource read GetParentFileSource write SetParentFileSource;
@@ -400,7 +516,42 @@ var
 implementation
 
 uses
-  uDebug, uFileSourceManager, uFileSourceListOperation, uLng;
+  uDebug, uFileSourceManager, uFileSourceListOperation, uLng, LazFileUtils;
+
+type
+  
+  { TDefaultFileSourceDescriber }
+
+  TDefaultFileSourceDescriber = class( TFileSourceDescriber )
+    function tabCaption(const fs: IFileSource; const path: String): String; override;
+    function tabHint(const fs: IFileSource; const path: String): String; override;
+  end;
+
+var
+  defaultFileSourceWatcher: TFileSourceWatcher;
+  defaultFileSourceDescriber: TFileSourceDescriber;
+
+{ TDefaultFileSourceDescriber }
+
+function TDefaultFileSourceDescriber.tabCaption(
+  const fs: IFileSource;
+  const path: String ): String;
+begin
+  if fs.FileSystem <> EmptyStr then begin
+    if fs.IsPathAtRoot(path) then
+      Result:= fs.FileSystem
+    else
+      Result:= fs.FileSystem + ': ' + GetLastDir( path );
+  end else
+    Result:= GetLastDir( path );
+end;
+
+function TDefaultFileSourceDescriber.tabHint(
+  const fs: IFileSource;
+  const path: String ): String;
+begin
+  Result:= ExcludeBackPathDelimiter( fs.CurrentAddress + path );
+end;
 
 { TFileSource }
 
@@ -410,7 +561,7 @@ begin
     raise Exception.Create('Cannot construct abstract class');
   inherited Create;
 
-  FReloadEventListeners := TMethodList.Create;
+  FEventListeners := TMethodList.Create;
 
   FileSourceManager.Add(Self); // Increases RefCount
 
@@ -473,14 +624,34 @@ begin
     DCDebug('Error: Cannot remove file source - manager already destroyed!');
 
   FreeAndNil(FChildrenFileSource);
-  FreeAndNil(FReloadEventListeners);
+  FreeAndNil(FEventListeners);
 
   inherited Destroy;
+end;
+
+class function TFileSource.GetFileSource: IFileSource;
+begin
+  Result:= Create;
+end;
+
+function TFileSource.GetWatcher: TFileSourceWatcher;
+begin
+  Result:= defaultFileSourceWatcher;
 end;
 
 function TFileSource.GetProcessor: TFileSourceProcessor;
 begin
   Result:= defaultFileSourceProcessor;
+end;
+
+function TFileSource.GetUIHandler: TFileSourceUIHandler;
+begin
+  Result:= nil;
+end;
+
+function TFileSource.GetDescriber: TFileSourceDescriber;
+begin
+  Result:= defaultFileSourceDescriber;
 end;
 
 function TFileSource.Equals(aFileSource: IFileSource): Boolean;
@@ -571,6 +742,7 @@ end;
 
 function TFileSource.IsPathAtRoot(Path: String): Boolean;
 begin
+  Path:= IncludeTrailingPathDelimiter(Path);
   Result := (Path = GetRootDir(Path));
 end;
 
@@ -613,9 +785,23 @@ begin
   Result := False;
 end;
 
-function TFileSource.FileSystemEntryExists(const Path: String): Boolean;
+function TFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
 begin
-  Result := True;
+  Result := TFileSourceExistsResult.notSupported;
+end;
+
+function TFileSource.GetCustomIcon(aFile: TFile; AIconSize: Integer; out
+  AIcon: TBitmap): PtrInt;
+begin
+  AIcon:= nil;
+  Result:= -1;
+end;
+
+function TFileSource.GetCustomIcon(const path: String; const iconSize: Integer): TBitmap;
+begin
+  Result:= nil;
 end;
 
 function TFileSource.GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean;
@@ -633,9 +819,18 @@ begin
   Result:= False;
 end;
 
+function TFileSource.GetRealPath(const path: String): String;
+begin
+  Result:= path;
+end;
+
 function TFileSource.GetLocalName(var aFile: TFile): Boolean;
 begin
   Result:= False;
+end;
+
+procedure TFileSource.AddSearchPath(const startPath: String; paths: TStringList);
+begin
 end;
 
 // Operations.
@@ -662,14 +857,88 @@ begin
   end;
 end;
 
+function FilesSortAlphabet(List: TStringList; Index1, Index2: Integer): Integer;
+begin
+  Result:= CompareFilenames(List[Index1], List[Index2]);
+end;
+
+function FilesSortFoldersFirst(List: TStringList; Index1, Index2: Integer): Integer;
+var
+  attr1: TFileAttributesProperty;
+  attr2: TFileAttributesProperty;
+  isDir1: Boolean;
+  isDir2: Boolean;
+begin
+  attr1:= TFileAttributesProperty(List.Objects[Index1]);
+  isDir1:= Assigned(attr1) and attr1.IsDirectory;
+  attr2:= TFileAttributesProperty(List.Objects[Index2]);
+  isDir2:= Assigned(attr2) and attr2.IsDirectory;
+  if isDir1 xor isDir2 then begin
+    if isDir1 then
+      Result:= -1
+    else begin
+      Result:=  1;
+    end;
+  end else begin
+    Result:= CompareFilenames(List[Index1], List[Index2])
+  end;
+end;
+
+function TFileSource.GetFilesForPathAndType(
+  const path: String;
+  const types: TObjectTypes;
+  const sort: TFileSortType ): TStringList;
+var
+  files: TFiles;
+  strings: TStringList;
+  i: Integer;
+  f: TFile;
+  attr: TFileAttributesProperty;
+begin
+  Result:= nil;
+  files:= self.GetFiles( path );
+  if files = nil then
+    Exit;
+
+  strings:= TStringList.Create;
+  for i:= 0 to files.Count-1 do begin
+    f:= files[i];
+    if (f.Name = '.') or (f.Name = '..') then
+      Continue;
+    attr:= f.AttributesProperty;
+    if Assigned(attr) then begin
+      if self.IsSystemFile(f) and not (otHidden in types) then
+        continue;
+      if attr.IsDirectory and not (otFolders in types) then
+        Continue;
+      if not attr.IsDirectory and not (otNonFolders in types) then
+        Continue;
+    end;
+    strings.AddObject( self.GetFileName(f), attr );
+  end;
+
+  if strings.Count > 1 then begin
+    case sort of
+      fstAlphabet:     strings.CustomSort(@FilesSortAlphabet);
+      fstFoldersFirst: strings.CustomSort(@FilesSortFoldersFirst);
+    end;
+  end;
+
+  files.Free;
+  Result:= strings;
+end;
+
 class function TFileSource.CreateFile(const APath: String): TFile;
 begin
   Result := TFile.Create(APath);
 end;
 
 function TFileSource.CreateFileObject(const APath: String): TFile;
+var
+  realPath: String;
 begin
-  Result := CreateFile(APath);
+  realPath:= self.GetRealPath( APath );
+  Result := CreateFile( realPath );
 end;
 
 procedure TFileSource.RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String);
@@ -783,6 +1052,53 @@ begin
   Result:= True;
 end;
 
+function TFileSource.IsSystemFile(aFile: TFile): Boolean;
+begin
+{$IF DEFINED(MSWINDOWS)}
+  if fpAttributes in aFile.SupportedProperties then
+    Result := TFileAttributesProperty(aFile.Properties[fpAttributes]).IsSysFile
+  else
+    Result := False;
+{$ELSEIF DEFINED(DARWIN)}
+  if (Length(aFile.Name) > 1) and (aFile.Name[1] = '.') and (aFile.Name <> '..') then exit(true);
+  if aFile.Name='Icon'#$0D then exit(true);
+  exit(false);
+{$ELSE}
+  // Files beginning with '.' are treated as system/hidden files on Unix.
+  Result := (Length(aFile.Name) > 1) and (aFile.Name[1] = '.') and (aFile.Name <> '..');
+{$ENDIF}
+end;
+
+function TFileSource.IsHiddenFile(aFile: TFile): Boolean;
+begin
+  if not (fpAttributes in aFile.SupportedProperties) then
+    Result := False
+  else begin
+    if aFile.Properties[fpAttributes] is TNtfsFileAttributesProperty then
+      Result := TNtfsFileAttributesProperty(aFile.Properties[fpAttributes]).IsHidden
+    else begin
+      // Files beginning with '.' are treated as system/hidden files on Unix.
+      Result := (Length(aFile.Name) > 1) and (aFile.Name[1] = '.') and (aFile.Name <> '..');
+    end;
+  end;
+end;
+
+function TFileSource.GetDisplayFileName(aFile: TFile): String;
+begin
+  if aFile.Name = '..' then begin
+    Result:= EmptyStr
+  end else begin
+    Result:= NormalizeFileName( aFile.Name );
+    if Result = aFile.Name then
+      Result:= EmptyStr;
+  end;
+end;
+
+function TFileSource.GetFileName(aFile: TFile): String;
+begin
+  Result:= aFile.Name;
+end;
+
 function TFileSource.GetConnection(Operation: TFileSourceOperation): TFileSourceConnection;
 begin
   // By default connections are not supported.
@@ -843,38 +1159,58 @@ begin
   // Nothing by default.
 end;
 
-procedure TFileSource.Reload(const PathsToReload: TPathsArray);
+procedure TFileSource.eventNotify( var params: TFileSourceEventParams );
 var
   i: Integer;
-  FunctionToCall: TFileSourceReloadEventNotify;
+  FunctionToCall: TFileSourceEventListener;
+begin
+  if FEventListeners = nil then
+    Exit;
+
+  for i := 0 to FEventListeners.Count - 1 do begin
+    FunctionToCall:= TFileSourceEventListener(FEventListeners.Items[i]);
+    FunctionToCall( params );
+  end;
+end;
+
+procedure TFileSource.Reload(const PathsToReload: TPathsArray);
+var
+  params: TFileSourceEventParams;
 begin
   DoReload(PathsToReload);
 
-  if Assigned(FReloadEventListeners) then
-    for i := 0 to FReloadEventListeners.Count - 1 do
-    begin
-      FunctionToCall := TFileSourceReloadEventNotify(FReloadEventListeners.Items[i]);
-      FunctionToCall(Self, PathsToReload);
-    end;
+  params.fs:= Self;
+  params.eventType:= TFileSourceEventType.reload;
+  params.paths:= PathsToReload;
+  eventNotify( params );
 end;
 
 procedure TFileSource.Reload(const PathToReload: String);
 var
-  PathsToReload: TPathsArray;
+  PathsToReload: TPathsArray = nil;
 begin
-  SetLength(PathsToReload, 1);
-  PathsToReload[0] := PathToReload;
+  if PathToReload <> EmptyStr then begin
+    SetLength(PathsToReload, 1);
+    PathsToReload[0] := PathToReload;
+  end;
   Reload(PathsToReload);
 end;
 
-procedure TFileSource.AddReloadEventListener(FunctionToCall: TFileSourceReloadEventNotify);
+function TFileSource.needReload(
+  const PathToReload: String;
+  const PathToCheck: String): Boolean;
 begin
-  FReloadEventListeners.Add(TMethod(FunctionToCall));
+  Result := IsInPath(PathToReload, PathToCheck, True, True);
 end;
 
-procedure TFileSource.RemoveReloadEventListener(FunctionToCall: TFileSourceReloadEventNotify);
+procedure TFileSource.AddEventListener(FunctionToCall: TFileSourceEventListener);
 begin
-  FReloadEventListeners.Remove(TMethod(FunctionToCall));
+  FEventListeners.Add(TMethod(FunctionToCall));
+end;
+
+procedure TFileSource.RemoveEventListener(FunctionToCall: TFileSourceEventListener);
+begin
+  FEventListeners.Remove(TMethod(FunctionToCall));
 end;
 
 { TFileSourceConnection }
@@ -973,6 +1309,14 @@ begin
   FFilePath := AFilePath;
   inherited Create(Format(rsMsgFileNotFound, [aFilePath]));
 end;
+
+initialization
+  defaultFileSourceWatcher:= TDefaultFileSourceWatcher.Create;
+  defaultFileSourceDescriber:= TDefaultFileSourceDescriber.Create;
+
+finalization
+  FreeAndNil( defaultFileSourceDescriber );
+  FreeAndNil( defaultFileSourceWatcher );
 
 end.
 

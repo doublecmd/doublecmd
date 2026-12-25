@@ -6,7 +6,11 @@ interface
 
 uses
   Classes, SysUtils, Controls, Grids, Types, DCXmlConfig, uFileSource, uOrderedFileView,
-  uDisplayFile, uFileViewWorker, uThumbnails, uFileView, uTypes, uFileViewWithGrid,
+  uDisplayFile, uFileViewWorker, uThumbnails, uFileView, uTypes,
+  uFileViewWithMainCtrl, uFileViewWithGrid,
+{$IFDEF DARWIN}
+  uDarwinFileView,
+{$ENDIF}
   uFileProperty, uFile;
 
 type
@@ -58,6 +62,7 @@ type
     FUpdateColCount: Integer;
   protected
     procedure KeyDown(var Key : Word; Shift : TShiftState); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure DragOver(Source: TObject; X,Y: Integer; State: TDragState; var Accept: Boolean); override;
@@ -71,6 +76,8 @@ type
     function  CellToIndex(ACol, ARow: Integer): Integer; override;
     procedure IndexToCell(Index: Integer; out ACol, ARow: Integer); override;
     procedure DrawCell(aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState); override;
+
+    function ConvertToDecorationRect(const drawingRect: TRect): TRect; override;
   end;
 
 
@@ -82,14 +89,15 @@ type
     FThumbnailManager: TThumbnailManager;
     procedure ThumbnailsRetrieverOnAbort(AStart: Integer; AList: TFPList);
     procedure ThumbnailsRetrieverOnUpdate(const UpdatedFile: TDisplayFile; const UserData: Pointer);
+    procedure dgPanelMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
     procedure AfterChangePath; override;
-    procedure EnsureDisplayProperties; override;
+    procedure DoEnsureDisplayProperties; override;
     function GetFileViewGridClass: TFileViewGridClass; override;
     function GetVisibleFilesIndexes: TRange; override;
-    procedure ShowRenameFileEdit(var aFile: TFile); override;
-    procedure UpdateRenameFileEditPosition(); override;
+    procedure ShowRenameFileEdit(var aFile: TFile; const withExt: Boolean); override;
+    procedure UpdateRenameFileEditPosition(const withExt: Boolean); override;
     function GetIconRect(FileIndex: PtrInt): TRect; override;
     procedure MouseScrollTimer(Sender: TObject); override;
     procedure DoFileChanged(ADisplayFile: TDisplayFile; APropertiesChanged: TFilePropertiesTypes); override;
@@ -184,7 +192,7 @@ var
   FileIndex: Integer;
   ACol, ARow: Integer;
 begin
-  if FThumbView.IsLoadingFileList then
+  if FThumbView.isLoadProcessing then
   begin
     FThumbView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;
@@ -252,6 +260,14 @@ begin
     if FileIndex <> InvalidFileIndex then
       FThumbView.Selection(SavedKey, FileIndex);
   end;
+end;
+
+procedure TThumbDrawGrid.MouseUp(Button: TMouseButton; Shift: TShiftState; X,
+  Y: Integer);
+begin
+  if Button = mbLeft then
+    self.doCellClick( Shift, X, Y );
+  inherited MouseUp(Button, Shift, X, Y);
 end;
 
 procedure TThumbDrawGrid.MouseMove(Shift: TShiftState; X, Y: Integer);
@@ -462,20 +478,48 @@ var
   //shared variables
   AFile: TDisplayFile;
   FileSourceDirectAccess: Boolean;
+  params: TFileSourceUIParams;
 
   //------------------------------------------------------
   //begin subprocedures
   //------------------------------------------------------
 
-  procedure DrawIconCell(aRect: TRect);
+  procedure DrawIconCell;
   var
-    iTextTop: Integer;
+    factor: Double;
+    IconRect: TRect;
+    IconWidth: Integer;
+    IconHeight: Integer;
     X, Y: Integer;
+    iTextTop: Integer;
     s: string;
     IconID: PtrInt;
     Bitmap: TBitmap;
+    aRect: TRect;
+
+    procedure zoomInSmallPreview( var width: Integer; var height: Integer );
+    begin
+      // if the thumbnail grid cell is already small, don't zoom in
+      if (gThumbSize.Width<gIconsSize) or (gThumbSize.Height<gIconsSize) then
+        Exit;
+
+      // if the generated preview is large enough, don't zoom in
+      if (width>=gIconsSize) or (height>=gIconsSize) then
+        Exit;
+
+      if width >= height then begin
+        height:= Round( Double(height) / Double(width) * Double(gIconsSize) );
+        width:= gIconsSize;
+      end else begin
+        width:= Round( Double(width) / Double(height) * Double(gIconsSize) );
+        height:= gIconsSize;
+      end;
+    end;
+
   begin
-    iTextTop := aRect.Bottom - Canvas.TextHeight('Wg');
+    factor:= self.GetCanvasScaleFactor;
+    aRect:= params.drawingRect;
+    iTextTop:= aRect.Bottom - self.calcTextHeight;
 
     IconID := AFile.Tag;
 
@@ -483,37 +527,34 @@ var
        (IconID < FThumbView.FBitmapList.Count) then
       begin
         Bitmap:= FThumbView.FBitmapList[IconID];
-        X:= aRect.Left + (aRect.Right - aRect.Left - Bitmap.Width) div 2;
-        Y:= aRect.Top + (iTextTop - aRect.Top - Bitmap.Height) div 2;
-        Canvas.Draw(X, Y, Bitmap);
+        IconWidth:= Round(Bitmap.Width / factor);
+        IconHeight:= Round(Bitmap.Height / factor);
+        zoomInSmallPreview(IconWidth, IconHeight);
+        IconRect.Left:= aRect.Left + (aRect.Right - aRect.Left - IconWidth) div 2;
+        IconRect.Top:= aRect.Top + (iTextTop - aRect.Top - IconHeight) div 2;
+        IconRect.Width:= IconWidth;
+        IconRect.Height:= IconHeight;
+        Canvas.StretchDraw(IconRect, Bitmap);
       end
     else
       begin
-        IconID := AFile.IconID;
-        // Draw default icon if there is no icon for the file.
-        if IconID = -1 then
-          IconID := PixMapManager.GetDefaultIcon(AFile.FSFile);
-
         // Center icon
         X:= aRect.Left + (aRect.Right - aRect.Left - gIconsSize) div 2;
         Y:= aRect.Top + (iTextTop - aRect.Top - gIconsSize) div 2;
 
         // Draw icon for a file
-        PixMapManager.DrawBitmap(IconID, Canvas, X, Y);
+        PixMapManager.DrawBitmap(AFile, Canvas, X, Y);
       end;
 
     // Draw overlay icon for a file if needed
-    if gIconOverlays then
-    begin
-      PixMapManager.DrawBitmapOverlay(AFile,
-                                      FileSourceDirectAccess,
-                                      Canvas,
-                                      aRect.Left + 2,
-                                      iTextTop - gIconsSize - 2
-                                      );
-    end;
+    PixMapManager.DrawBitmapOverlay(AFile,
+                                    FileSourceDirectAccess,
+                                    Canvas,
+                                    aRect.Left + 2,
+                                    iTextTop - gIconsSize - 2
+                                    );
 
-    s:= AFile.DisplayStrings[0];
+    s:= AFile.DisplayName;
     s:= FitFileName(s, Canvas, AFile.FSFile, aRect.Width - 4);
 
     Canvas.TextOut(aRect.Left + 2, iTextTop - 1, s);
@@ -532,16 +573,25 @@ begin
     begin
       AFile:= FThumbView.FFiles[Idx];
       FileSourceDirectAccess:= fspDirectAccess in FFileView.FileSource.Properties;
-      if AFile.DisplayStrings.Count = 0 then
-        FThumbView.MakeColumnsStrings(AFile);
+
+      params:= Default( TFileSourceUIParams );
+      params.col:= aCol;
+      params.row:= aRow;
+      params.displayFile:= aFile;
+      params.focused:= (gdSelected in aState) and FThumbView.Active;
 
       PrepareColors(AFile, aCol, aRow, aRect, aState);
 
-      if gUseFrameCursor then
-        DrawIconCell(Rect(aRect.Left + gBorderFrameWidth - 1, aRect.Top + gBorderFrameWidth - 1,
-                          aRect.Right - gBorderFrameWidth + 1, aRect.Bottom - gBorderFrameWidth + 1))
-      else
-        DrawIconCell(aRect);
+      if gUseFrameCursor then begin
+        params.drawingRect:=
+           Rect(aRect.Left + gBorderFrameWidth - 1, aRect.Top + gBorderFrameWidth - 1,
+                aRect.Right - gBorderFrameWidth + 1, aRect.Bottom - gBorderFrameWidth + 1);
+      end else begin
+        params.drawingRect:= aRect;
+      end;
+
+      DrawIconCell;
+      self.doCellEnhancedDraw( params );
     end
   else
     begin
@@ -552,6 +602,16 @@ begin
 
   DrawCellGrid(aCol, aRow, aRect, aState);
   DrawLines(Idx, aCol, aRow, aRect, aState);
+end;
+
+function TThumbDrawGrid.ConvertToDecorationRect(const drawingRect: TRect): TRect;
+var
+  iTextTop: Integer;
+begin
+  iTextTop:= drawingRect.Bottom - self.calcTextHeight;
+  Result:= drawingRect;
+  Result.Bottom:= iTextTop - 1;
+  Result.Top:= iTextTop - 24;
 end;
 
 { TThumbFileView }
@@ -599,13 +659,30 @@ begin
   end;
 end;
 
+procedure TThumbFileView.dgPanelMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+begin
+  // Always scroll by one row
+  if WheelDelta < 0 then
+    WheelDelta:= dgPanel.DefaultRowHeight
+  else begin
+    WheelDelta:= -dgPanel.DefaultRowHeight;
+  end;
+  Handled:= TThumbDrawGrid(dgPanel).TrySmoothScrollBy(0, WheelDelta);
+end;
+
 procedure TThumbFileView.CreateDefault(AOwner: TWinControl);
 begin
   inherited CreateDefault(AOwner);
 
   tmMouseScroll.Interval := 200;
   FBitmapList:= TBitmapList.Create(True);
-  FThumbnailManager:= TThumbnailManager.Create(gColors.FilePanel^.BackColor);
+  dgPanel.OnMouseWheel:= @dgPanelMouseWheel;
+  FThumbnailManager:= TThumbnailManager.Create(self, gColors.FilePanel^.BackColor);
+
+  {$IFDEF DARWIN}
+  TThumbDrawGrid(dgPanel).OnDrawCell:= @darwinFileViewDrawHandler.onDrawCell;
+  {$ENDIF}
 end;
 
 procedure TThumbFileView.AfterChangePath;
@@ -614,7 +691,7 @@ begin
   inherited AfterChangePath;
 end;
 
-procedure TThumbFileView.EnsureDisplayProperties;
+procedure TThumbFileView.DoEnsureDisplayProperties;
 var
   VisibleFiles: TRange;
   i: Integer;
@@ -624,7 +701,7 @@ var
   AFile: TDisplayFile;
 begin
   if (csDestroying in ComponentState) or
-     (GetCurrentWorkType = fvwtCreate) or
+     isCreateWorkerWorking or
      IsEmpty then
     Exit;
 
@@ -683,7 +760,7 @@ begin
       end;
     end;
   end;
-  inherited EnsureDisplayProperties;
+  inherited DoEnsureDisplayProperties;
 end;
 
 function TThumbFileView.GetFileViewGridClass: TFileViewGridClass;
@@ -710,31 +787,40 @@ begin
   end;
 end;
 
-procedure TThumbFileView.ShowRenameFileEdit(var aFile: TFile);
+procedure TThumbFileView.ShowRenameFileEdit(
+  var aFile: TFile; const withExt: Boolean);
 begin
+  if aFile.Name = EmptyStr then
+    Exit;;
+
   if not edtRename.Visible then
   begin
     edtRename.Font.Name  := gFonts[dcfMain].Name;
     edtRename.Font.Size  := gFonts[dcfMain].Size;
     edtRename.Font.Style := gFonts[dcfMain].Style;
 
-    UpdateRenameFileEditPosition;
+    UpdateRenameFileEditPosition(withExt);
   end;
 
-  inherited ShowRenameFileEdit(AFile);
+  inherited ShowRenameFileEdit(AFile, withExt);
 end;
 
-procedure TThumbFileView.UpdateRenameFileEditPosition();
+procedure TThumbFileView.UpdateRenameFileEditPosition(const withExt: Boolean);
 var
   ARect: TRect;
 begin
-  inherited UpdateRenameFileEditPosition;
+  inherited UpdateRenameFileEditPosition(withExt);
 
   ARect := dgPanel.CellRect(dgPanel.Col, dgPanel.Row);
-  ARect.Top := ARect.Bottom - dgPanel.Canvas.TextHeight('Wg') - 4;
+  ARect.Top := ARect.Bottom - dgPanel.calcTextHeight - 4;
 
   if gInplaceRenameButton and (ARect.Right + edtRename.ButtonWidth < dgPanel.ClientWidth) then
     Inc(ARect.Right, edtRename.ButtonWidth);
+
+  {$IFDEF LCLCOCOA}
+  Dec( ARect.Left, 2 );
+  Inc( ARect.Top, 2 );
+  {$ENDIF}
 
   edtRename.SetBounds(ARect.Left, ARect.Top, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
 end;

@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Useful functions dealing with strings.
    
-   Copyright (C) 2006-2023  Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2006-2025  Alexander Koblov (alexx2000@mail.ru)
    Copyright (C) 2012       Przemyslaw Nagay (cobines@gmail.com)
 
    This program is free software; you can redistribute it and/or modify
@@ -650,7 +650,7 @@ end;
 function ReplaceInvalidChars(const FileName: String): String;
 const
 {$IFDEF MSWINDOWS}
-  ForbiddenChars : set of char = ['<','>',':','"','/','|','?','*'];
+  ForbiddenChars : set of char = [#00..#31, '<','>',':','"','/','|','?','*'];
 {$ELSE}
   ForbiddenChars : set of char = [#0];
 {$ENDIF}
@@ -671,7 +671,7 @@ end;
 function RemoveInvalidCharsFromFileName(const FileName: String): String;
 const
 {$IFDEF MSWINDOWS}
-  ForbiddenChars : set of char = ['<','>',':','"','/','\','|','?','*'];
+  ForbiddenChars : set of char = [#00..#31, '<','>',':','"','/','\','|','?','*'];
 {$ELSE}
   ForbiddenChars : set of char = ['/'];
 {$ENDIF}
@@ -752,12 +752,12 @@ begin
 
   sBasePath := IncludeTrailingPathDelimiter(sBasePath);
 
-  BasePathLength := Length(sBasePath);
-  PathToCheckLength := Length(sPathToCheck);
+  BasePathLength := UTF8Length(sBasePath);
+  PathToCheckLength := UTF8Length(sPathToCheck);
 
   if PathToCheckLength > BasePathLength then
   begin
-    if mbCompareFileNames(Copy(sPathToCheck, 1, BasePathLength), sBasePath) then
+    if mbCompareFileNames(UTF8Copy(sPathToCheck, 1, BasePathLength), sBasePath) then
     begin
       if AllowSubDirs then
         Result := True
@@ -766,10 +766,10 @@ begin
         // Additionally check if the remaining path is a relative path.
 
         // Look for a path delimiter in the middle of the filepath.
-        sPathToCheck := Copy(sPathToCheck, 1 + BasePathLength,
+        sPathToCheck := UTF8Copy(sPathToCheck, 1 + BasePathLength,
                              PathToCheckLength - BasePathLength);
 
-        DelimiterPos := Pos(DirectorySeparator, sPathToCheck);
+        DelimiterPos := UTF8Pos(DirectorySeparator, sPathToCheck);
 
         // If no delimiter was found or it was found at then end (directories
         // may end with it), then the 'sPathToCheck' is in 'sBasePath'.
@@ -784,7 +784,7 @@ begin
       (((PathToCheckLength = BasePathLength) and
         (mbCompareFileNames(sPathToCheck, sBasePath))) or
        ((PathToCheckLength = BasePathLength - 1) and
-        (mbCompareFileNames(Copy(sBasePath, 1, PathToCheckLength), sPathToCheck))));
+        (mbCompareFileNames(UTF8Copy(sBasePath, 1, PathToCheckLength), sPathToCheck))));
 end;
 
 function ExtractDirLevel(const sPrefix, sPath: String): String;
@@ -962,7 +962,7 @@ begin
   begin
     while (i > 0) do
     begin
-     ch:= S[UTF8CharToByteIndex(PAnsiChar(S), Length(S), i)];
+     ch:= S[UTF8CodepointToByteIndex(PAnsiChar(S), Length(S), i)];
      if Pos(ch, T) = 0 then
        Dec(i)
      else
@@ -972,7 +972,7 @@ begin
   else
     while (i <= cnt) do
     begin
-      ch:= S[UTF8CharToByteIndex(PAnsiChar(S), Length(S), i)];
+      ch:= S[UTF8CodepointToByteIndex(PAnsiChar(S), Length(S), i)];
       if Pos(ch, T) = 0 then
         Inc(i)
       else
@@ -1024,9 +1024,7 @@ end;
 
 function mbCompareText(const s1, s2: String): PtrInt; inline;
 begin
-// From 0.9.31 LazUtils can be used but this package does not exist in 0.9.30.
-//  Result := LazUTF8.UTF8CompareText(s1, s2);
-  Result := WideCompareText(CeUtf8ToUtf16(s1), CeUtf8ToUtf16(s2));
+  Result := UnicodeCompareText(CeUtf8ToUtf16(s1), CeUtf8ToUtf16(s2));
 end;
 
 function StrNewW(const mbString: String): PWideChar;

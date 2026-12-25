@@ -487,7 +487,7 @@ type
       sShellCmdLine := state.sSubParam + ' > ' + QuoteStr(sTmpFilename);
       Process := TProcessUTF8.Create(nil);
       try
-        Process.CommandLine := FormatShell(sShellCmdLine);
+        FormatShell(Process, sShellCmdLine);
         Process.Options := [poNoConsole, poWaitOnExit];
         Process.Execute;
       finally
@@ -693,7 +693,7 @@ type
             begin
               state.files := leftFiles;
               state.fil := leftFile;
-              state.dir := frmMain.FrameLeft.CurrentPath;
+              state.dir := frmMain.FrameLeft.CurrentRealPath;
               state.address := frmMain.FrameLeft.CurrentAddress;
               state.pos := spSide;
               if sSourceStr[index] = 'b' then
@@ -707,7 +707,7 @@ type
             begin
               state.files := rightFiles;
               state.fil := rightFile;
-              state.dir := frmMain.FrameRight.CurrentPath;
+              state.dir := frmMain.FrameRight.CurrentRealPath;
               state.address := frmMain.FrameRight.CurrentAddress;
               state.pos := spSide;
             end;
@@ -898,20 +898,21 @@ begin
 
     leftFile:= frmMain.FrameLeft.CloneActiveFile;
     rightFile:= frmMain.FrameRight.CloneActiveFile;
+    // ".." should be interpreted as the parent directory
     if Assigned(leftFile) and (not leftFile.IsNameValid) then
-      FreeAndNil(leftFile);
+      leftFile.FullPath:= leftFile.Path;
     if Assigned(rightFile) and (not rightFile.IsNameValid) then
-      FreeAndNil(rightFile);
+      rightFile.FullPath:= rightFile.Path;
 
     if frmMain.ActiveFrame = frmMain.FrameLeft then
     begin
       activeFiles := leftFiles;
       activeFile:= leftFile;
       inactiveFile:= rightFile;
-      activeDir := frmMain.FrameLeft.CurrentPath;
+      activeDir := frmMain.FrameLeft.CurrentRealPath;
       activeAddress := frmMain.FrameLeft.CurrentAddress;
       inactiveFiles := rightFiles;
-      inactiveDir := frmMain.FrameRight.CurrentPath;
+      inactiveDir := frmMain.FrameRight.CurrentRealPath;
       inactiveAddress := frmMain.FrameRight.CurrentAddress;
     end
     else
@@ -919,10 +920,10 @@ begin
       activeFiles := rightFiles;
       activeFile:= rightFile;
       inactiveFile:= leftFile;
-      activeDir := frmMain.FrameRight.CurrentPath;
+      activeDir := frmMain.FrameRight.CurrentRealPath;
       activeAddress := frmMain.FrameRight.CurrentAddress;
       inactiveFiles := leftFiles;
-      inactiveDir := frmMain.FrameLeft.CurrentPath;
+      inactiveDir := frmMain.FrameLeft.CurrentRealPath;
       inactiveAddress := frmMain.FrameLeft.CurrentAddress;
     end;
 
@@ -958,7 +959,7 @@ begin
       sShellCmdLine := Copy(sParams, iStart, iCount) + ' > ' + QuoteStr(sTmpFile);
       Process := TProcessUTF8.Create(nil);
       try
-        Process.CommandLine := FormatShell(sShellCmdLine);
+        FormatShell(Process, sShellCmdLine);
         Process.CurrentDirectory := sWorkPath;
         Process.Options := [poWaitOnExit];
         Process.ShowWindow := swoHide;

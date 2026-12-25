@@ -12,6 +12,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: 繁體中文\n"
 
+#: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
+msgid "Active panel (source)"
+msgstr "現用面板（來源）"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromclipboard
+msgid "Clipboard"
+msgstr "剪貼簿"
+
+#: fsetfileproperties.rssetfilepropertiesloadfrominactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfrominactivepanel"
+msgid "Inactive panel (target)"
+msgstr "非現用面板（目標）"
+
 #: fsyncdirsdlg.rscomparingpercent
 #, object-pascal-format
 msgid "Comparing... %d%% (ESC to cancel)"
@@ -20,12 +34,12 @@ msgstr "正在比較... %d%% (按下 ESC 鍵可取消)"
 #: fsyncdirsdlg.rsdeleteleft
 #, object-pascal-format
 msgid "Left: Delete %d file(s)"
-msgstr "左邊: 刪除 %d個檔案"
+msgstr "左邊: 刪除 %d 個檔案"
 
 #: fsyncdirsdlg.rsdeleteright
 #, object-pascal-format
 msgid "Right: Delete %d file(s)"
-msgstr "右邊: 刪除 %d個檔案"
+msgstr "右邊: 刪除 %d 個檔案"
 
 #: fsyncdirsdlg.rsfilesfound
 #, object-pascal-format
@@ -66,6 +80,10 @@ msgstr "複製權限(&P)"
 msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "複製日期/時間 (&A)"
+
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -238,7 +256,7 @@ msgstr "疏鬆 (&P)"
 #: tfrmattributesedit.cbsticky.caption
 msgctxt "TFRMATTRIBUTESEDIT.CBSTICKY.CAPTION"
 msgid "Sticky"
-msgstr "Sticky"
+msgstr "黏滯位"
 
 #: tfrmattributesedit.cbsuid.caption
 msgctxt "TFRMATTRIBUTESEDIT.CBSUID.CAPTION"
@@ -269,7 +287,7 @@ msgstr "一般屬性"
 #: tfrmattributesedit.lblattrbitsstr.caption
 msgctxt "TFRMATTRIBUTESEDIT.LBLATTRBITSSTR.CAPTION"
 msgid "Bits:"
-msgstr "Bits:"
+msgstr "特殊位元:"
 
 #: tfrmattributesedit.lblattrgroupstr.caption
 msgctxt "TFRMATTRIBUTESEDIT.LBLATTRGROUPSTR.CAPTION"
@@ -337,19 +355,19 @@ msgstr "任務完成後打開校驗碼檔案"
 
 #: tfrmchecksumcalc.cbseparatefile.caption
 msgid "C&reate separate checksum file for each file"
-msgstr "為每個檔案建立單獨的驗證碼檔案 (&R)"
+msgstr "為每個檔案建立單獨的校驗碼檔案 (&R)"
 
 #: tfrmchecksumcalc.cbseparatefolder.caption
 msgid "Create separate checksum file for each &directory"
-msgstr "為每個資料夾建立單獨的驗證碼檔案 (&D)"
+msgstr "為每個資料夾建立單獨的校驗碼檔案 (&D)"
 
 #: tfrmchecksumcalc.lblfileformat.caption
 msgid "File &format"
-msgstr ""
+msgstr "檔案格式 (&F)"
 
 #: tfrmchecksumcalc.lblsaveto.caption
 msgid "&Save checksum file(s) to:"
-msgstr "儲存驗證碼檔案到 (&S):"
+msgstr "儲存校驗碼檔案到 (&S):"
 
 #: tfrmchecksumcalc.rbunix.caption
 msgid "Unix"
@@ -359,6 +377,10 @@ msgstr ""
 msgid "Windows"
 msgstr ""
 
+#: tfrmchecksumcalc.rghashalgorithm.caption
+msgid "Algorithm"
+msgstr "算法"
+
 #: tfrmchecksumverify.btnclose.caption
 msgctxt "TFRMCHECKSUMVERIFY.BTNCLOSE.CAPTION"
 msgid "&Close"
@@ -367,7 +389,7 @@ msgstr "關閉 (&C)"
 #: tfrmchecksumverify.caption
 msgctxt "TFRMCHECKSUMVERIFY.CAPTION"
 msgid "Verify checksum..."
-msgstr "校驗驗證碼..."
+msgstr "核實校驗碼..."
 
 #: tfrmchooseencoding.caption
 msgctxt "tfrmchooseencoding.caption"
@@ -516,23 +538,23 @@ msgstr "取消"
 
 #: tfrmdiffer.actcopylefttoright.caption
 msgctxt "TFRMDIFFER.ACTCOPYLEFTTORIGHT.CAPTION"
-msgid "Copy Block Right"
+msgid "Copy Block To Right"
 msgstr "複製區塊至右邊"
 
 #: tfrmdiffer.actcopylefttoright.hint
 msgctxt "TFRMDIFFER.ACTCOPYLEFTTORIGHT.HINT"
-msgid "Copy Block Right"
-msgstr "複製區塊至右邊"
+msgid "Copy Block From Left To Right"
+msgstr "將區塊從左邊複製至右邊"
 
 #: tfrmdiffer.actcopyrighttoleft.caption
 msgctxt "TFRMDIFFER.ACTCOPYRIGHTTOLEFT.CAPTION"
-msgid "Copy Block Left"
+msgid "Copy Block To Left"
 msgstr "複製區塊至左邊"
 
 #: tfrmdiffer.actcopyrighttoleft.hint
 msgctxt "TFRMDIFFER.ACTCOPYRIGHTTOLEFT.HINT"
-msgid "Copy Block Left"
-msgstr "複製區塊至左邊"
+msgid "Copy Block From Right To Left"
+msgstr "將區塊從右邊複製至左邊"
 
 #: tfrmdiffer.acteditcopy.caption
 msgctxt "TFRMDIFFER.ACTEDITCOPY.CAPTION"
@@ -689,7 +711,7 @@ msgstr "開啟右邊檔案..."
 
 #: tfrmdiffer.actpaintbackground.caption
 msgid "Paint Background"
-msgstr "繪製背景色彩"
+msgstr "繪製背景顏色"
 
 #: tfrmdiffer.actprevdifference.caption
 msgctxt "tfrmdiffer.actprevdifference.caption"
@@ -1011,6 +1033,10 @@ msgctxt "tfrmeditor.acteditselectall.hint"
 msgid "Select All"
 msgstr "全選"
 
+#: tfrmeditor.actedittimedate.caption
+msgid "Time/Date"
+msgstr "時間/日期"
+
 #: tfrmeditor.acteditundo.caption
 msgctxt "TFRMEDITOR.ACTEDITUNDO.CAPTION"
 msgid "Undo"
@@ -1083,6 +1109,20 @@ msgstr "另存新檔 (&A)..."
 msgid "Save As"
 msgstr "另存新檔"
 
+#: tfrmeditor.actwordwrap.caption
+msgid "&Word wrap"
+msgstr "自動換行 (&W)"
+
+#: tfrmeditor.actzoomin.caption
+msgctxt "tfrmeditor.actzoomin.caption"
+msgid "Zoom In"
+msgstr "放大"
+
+#: tfrmeditor.actzoomout.caption
+msgctxt "tfrmeditor.actzoomout.caption"
+msgid "Zoom Out"
+msgstr "縮小"
+
 #: tfrmeditor.caption
 msgctxt "tfrmeditor.caption"
 msgid "Editor"
@@ -1124,6 +1164,11 @@ msgstr "語法高亮 (&S)"
 #: tfrmeditor.milineendtype.caption
 msgid "End Of Line"
 msgstr "換行符號"
+
+#: tfrmeditor.miview.caption
+msgctxt "tfrmeditor.miview.caption"
+msgid "&View"
+msgstr "檢視 (&V)"
 
 #: tfrmeditsearchreplace.buttonpanel.cancelbutton.caption
 msgctxt "tfrmeditsearchreplace.buttonpanel.cancelbutton.caption"
@@ -1284,7 +1329,7 @@ msgstr "SGID"
 #: tfrmfileproperties.cbsticky.caption
 msgctxt "TFRMFILEPROPERTIES.CBSTICKY.CAPTION"
 msgid "Sticky"
-msgstr "Sticky"
+msgstr "黏滯位"
 
 #: tfrmfileproperties.cbsuid.caption
 msgctxt "TFRMFILEPROPERTIES.CBSUID.CAPTION"
@@ -1297,7 +1342,7 @@ msgstr "允許將檔案作為程式執行 (&E)"
 
 #: tfrmfileproperties.chkrecursive.caption
 msgid "&Recursive"
-msgstr ""
+msgstr "遞迴 (&R)"
 
 #: tfrmfileproperties.dividerbevel3.caption
 msgctxt "TFRMFILEPROPERTIES.DIVIDERBEVEL3.CAPTION"
@@ -1307,7 +1352,7 @@ msgstr "擁有者"
 #: tfrmfileproperties.lblattrbitsstr.caption
 msgctxt "TFRMFILEPROPERTIES.LBLATTRBITSSTR.CAPTION"
 msgid "Bits:"
-msgstr "Bits:"
+msgstr "特殊位元:"
 
 #: tfrmfileproperties.lblattrgroupstr.caption
 msgctxt "TFRMFILEPROPERTIES.LBLATTRGROUPSTR.CAPTION"
@@ -1393,11 +1438,11 @@ msgstr "狀態修改時間:"
 
 #: tfrmfileproperties.lbllinksstr.caption
 msgid "Links:"
-msgstr ""
+msgstr "連結:"
 
 #: tfrmfileproperties.lblmediatypestr.caption
 msgid "Media type:"
-msgstr ""
+msgstr "媒體類別:"
 
 #: tfrmfileproperties.lbloctal.caption
 msgctxt "TFRMFILEPROPERTIES.LBLOCTAL.CAPTION"
@@ -1416,7 +1461,7 @@ msgstr "讀取"
 
 #: tfrmfileproperties.lblsizeondiskstr.caption
 msgid "Size on disk:"
-msgstr ""
+msgstr "磁碟佔用空間:"
 
 #: tfrmfileproperties.lblsizestr.caption
 msgctxt "TFRMFILEPROPERTIES.LBLSIZESTR.CAPTION"
@@ -1425,11 +1470,11 @@ msgstr "大小:"
 
 #: tfrmfileproperties.lblsymlinkstr.caption
 msgid "Symlink to:"
-msgstr "符號連結:"
+msgstr "連結指向:"
 
 #: tfrmfileproperties.lbltypestr.caption
 msgid "Type:"
-msgstr "類別："
+msgstr "類別:"
 
 #: tfrmfileproperties.lblwrite.caption
 msgctxt "TFRMFILEPROPERTIES.LBLWRITE.CAPTION"
@@ -1495,6 +1540,11 @@ msgstr "行程 ID"
 #: tfrmfileunlock.stgfilehandles.columns[2].title.caption
 msgid "Executable Path"
 msgstr "可執行檔案路徑"
+
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "添加至暫存區"
 
 #: tfrmfinddlg.actcancel.caption
 msgctxt "tfrmfinddlg.actcancel.caption"
@@ -1601,6 +1651,10 @@ msgctxt "TFRMFINDDLG.BTNATTRSHELP.CAPTION"
 msgid "&Help"
 msgstr "說明 (&H)"
 
+#: tfrmfinddlg.btndrives.caption
+msgid "Drives"
+msgstr "磁碟"
+
 #: tfrmfinddlg.btnsavetemplate.caption
 msgctxt "TFRMFINDDLG.BTNSAVETEMPLATE.CAPTION"
 msgid "&Save"
@@ -1621,11 +1675,11 @@ msgstr "儲存 (&A)"
 
 #: tfrmfinddlg.btnsearchsavewithstartingpath.caption
 msgid "Sa&ve with \"Start in directory\""
-msgstr "儲存並保存\"開始位置\" (&V)"
+msgstr "儲存並保存「開始位置」(&V)"
 
 #: tfrmfinddlg.btnsearchsavewithstartingpath.hint
 msgid "If saved then \"Start in directory\" will be restored when loading template. Use it if you want to fix searching to a certain directory"
-msgstr "當載入範本時將會還原為目前設置的\"開始位置\"。如果你要固定搜尋一個特定的資料夾時就使用它"
+msgstr "當載入範本時將會還原為目前設置的「開始位置」。如果你要固定搜尋一個特定的資料夾時就使用它"
 
 #: tfrmfinddlg.btnusetemplate.caption
 msgid "Use template"
@@ -1747,15 +1801,15 @@ msgstr "十六進制 (&M)"
 
 #: tfrmfinddlg.cmbexcludedirectories.hint
 msgid "Enter directories names that should be excluded from search separated with \";\""
-msgstr "輸入想要排除搜尋的資料夾名稱 (分隔符號\";\")"
+msgstr "輸入想要排除搜尋的資料夾名稱 (分隔符號「;」)"
 
 #: tfrmfinddlg.cmbexcludefiles.hint
 msgid "Enter files names that should be excluded from search separated with \";\""
-msgstr "輸入想要排除搜尋的檔案名稱 (分隔符號\";\")"
+msgstr "輸入想要排除搜尋的檔案名稱 (分隔符號「;」)"
 
 #: tfrmfinddlg.cmbfindfilemask.hint
 msgid "Enter files names separated with \";\""
-msgstr "輸入檔案名稱 (分隔符號\";\")"
+msgstr "輸入檔案名稱 (分隔符號「;」)"
 
 #: tfrmfinddlg.gbdirectories.caption
 msgctxt "tfrmfinddlg.gbdirectories.caption"
@@ -2051,6 +2105,11 @@ msgstr "複製路徑到指令行"
 msgid "Add Plugin"
 msgstr "添加插件"
 
+#: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "添加至暫存區"
+
 #: tfrmmain.actbenchmark.caption
 msgid "&Benchmark"
 msgstr "基準測試(&B)"
@@ -2067,6 +2126,14 @@ msgstr "簡要檢視"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "計算佔用空間 (&O)"
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr ""
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr ""
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2087,12 +2154,12 @@ msgstr "變更到根資料夾"
 #: tfrmmain.actchecksumcalc.caption
 msgctxt "TFRMMAIN.ACTCHECKSUMCALC.CAPTION"
 msgid "Calculate Check&sum..."
-msgstr "計算驗證碼... (&S)"
+msgstr "計算校驗碼... (&S)"
 
 #: tfrmmain.actchecksumverify.caption
 msgctxt "TFRMMAIN.ACTCHECKSUMVERIFY.CAPTION"
 msgid "&Verify Checksum..."
-msgstr "校驗驗證碼... (&V)"
+msgstr "核實校驗碼... (&V)"
 
 #: tfrmmain.actclearlogfile.caption
 msgid "Clear log file"
@@ -2312,6 +2379,10 @@ msgstr "編輯新檔案"
 msgid "Edit path field above file list"
 msgstr "變更路徑"
 
+#: tfrmmain.actemptystash.caption
+msgid "Empty Stash"
+msgstr "清空暫存區"
+
 #: tfrmmain.actexchange.caption
 msgid "Swap &Panels"
 msgstr "交換面板 (&P)"
@@ -2384,7 +2455,7 @@ msgstr "移到清單中第一個檔案"
 
 #: tfrmmain.actgotolastentry.caption
 msgid "Place cursor on last folder or file"
-msgstr ""
+msgstr "將遊標放在最後一個資料夾或檔案上"
 
 #: tfrmmain.actgotolastfile.caption
 msgid "Place cursor on last file in list"
@@ -2392,11 +2463,11 @@ msgstr "移到清單中最後一個檔案"
 
 #: tfrmmain.actgotonextentry.caption
 msgid "Place cursor on next folder or file"
-msgstr ""
+msgstr "將遊標放在下一個資料夾或檔案上"
 
 #: tfrmmain.actgotopreventry.caption
 msgid "Place cursor on previous folder or file"
-msgstr ""
+msgstr "將遊標放在上一個資料夾或檔案上"
 
 #: tfrmmain.acthardlink.caption
 msgctxt "TFRMMAIN.ACTHARDLINK.CAPTION"
@@ -2417,11 +2488,11 @@ msgstr "鍵盤配置 (&K)"
 
 #: tfrmmain.actleftbriefview.caption
 msgid "Brief view on left panel"
-msgstr ""
+msgstr "左面板簡要檢視"
 
 #: tfrmmain.actleftcolumnsview.caption
 msgid "Columns view on left panel"
-msgstr ""
+msgstr "左面板欄位檢視"
 
 #: tfrmmain.actleftequalright.caption
 msgid "Left &= Right"
@@ -2429,7 +2500,7 @@ msgstr "左面板 &= 右面板"
 
 #: tfrmmain.actleftflatview.caption
 msgid "&Flat view on left panel"
-msgstr ""
+msgstr "左面板平面檢視 (&F)"
 
 #: tfrmmain.actleftopendrives.caption
 msgid "Open left drive list"
@@ -2437,31 +2508,31 @@ msgstr "開啟左面板磁碟清單"
 
 #: tfrmmain.actleftreverseorder.caption
 msgid "Re&verse order on left panel"
-msgstr ""
+msgstr "左面板反向排序 (&V)"
 
 #: tfrmmain.actleftsortbyattr.caption
 msgid "Sort left panel by &Attributes"
-msgstr ""
+msgstr "左面板依屬性排序 (&A)"
 
 #: tfrmmain.actleftsortbydate.caption
 msgid "Sort left panel by &Date"
-msgstr ""
+msgstr "左面板依日期排序 (&D)"
 
 #: tfrmmain.actleftsortbyext.caption
 msgid "Sort left panel by &Extension"
-msgstr ""
+msgstr "左面板依副檔名排序 (&E)"
 
 #: tfrmmain.actleftsortbyname.caption
 msgid "Sort left panel by &Name"
-msgstr ""
+msgstr "左面板依檔名排序 (&N)"
 
 #: tfrmmain.actleftsortbysize.caption
 msgid "Sort left panel by &Size"
-msgstr ""
+msgstr "左面板依大小排序 (&S)"
 
 #: tfrmmain.actleftthumbview.caption
 msgid "Thumbnails view on left panel"
-msgstr ""
+msgstr "左面板縮圖檢視"
 
 #: tfrmmain.actloadfavoritetabs.caption
 msgid "Load tabs from Favorite Tabs"
@@ -2473,7 +2544,7 @@ msgstr "載入清單"
 
 #: tfrmmain.actloadlist.hint
 msgid "Load list of files/folders from the specified text file"
-msgstr ""
+msgstr "從指定的文字檔案中載入檔案/資料夾列表"
 
 #: tfrmmain.actloadselectionfromclip.caption
 msgid "Load Selection from Clip&board"
@@ -2486,6 +2557,16 @@ msgstr "從檔案載入所選項目 (&L)..."
 #: tfrmmain.actloadtabs.caption
 msgid "&Load Tabs from File"
 msgstr "从档案载入分頁 (&L)"
+
+#: tfrmmain.actmainfontzoomin.caption
+msgctxt "tfrmmain.actmainfontzoomin.caption"
+msgid "Zoom In"
+msgstr "放大"
+
+#: tfrmmain.actmainfontzoomout.caption
+msgctxt "tfrmmain.actmainfontzoomout.caption"
+msgid "Zoom Out"
+msgstr "縮小"
 
 #: tfrmmain.actmakedir.caption
 msgid "Create &Directory"
@@ -2501,15 +2582,15 @@ msgstr "選擇所有相同副檔名 (&X)"
 
 #: tfrmmain.actmarkcurrentname.caption
 msgid "Select all files with same name"
-msgstr ""
+msgstr "選擇所有檔名相同的档案"
 
 #: tfrmmain.actmarkcurrentnameext.caption
 msgid "Select all files with same name and extension"
-msgstr ""
+msgstr "選擇所有檔名和副檔名相同的档案"
 
 #: tfrmmain.actmarkcurrentpath.caption
 msgid "Select all in same path"
-msgstr ""
+msgstr "選擇同一路徑中的所有內容"
 
 #: tfrmmain.actmarkinvert.caption
 msgid "&Invert Selection"
@@ -2537,11 +2618,11 @@ msgstr "最小化視窗"
 
 #: tfrmmain.actmovetableft.caption
 msgid "Move current tab to the left"
-msgstr ""
+msgstr "移動當前分頁至左側"
 
 #: tfrmmain.actmovetabright.caption
 msgid "Move current tab to the right"
-msgstr ""
+msgstr "移動當前分頁至右側"
 
 #: tfrmmain.actmultirename.caption
 msgid "Multi-&Rename Tool"
@@ -2590,7 +2671,7 @@ msgstr "在新分頁開啟資料夾 (&F)"
 
 #: tfrmmain.actopendrivebyindex.caption
 msgid "Open Drive by Index"
-msgstr ""
+msgstr "依索引開啟磁碟"
 
 #: tfrmmain.actopenvirtualfilesystemlist.caption
 msgid "Open &VFS List"
@@ -2618,7 +2699,7 @@ msgstr "貼上 (&P)"
 
 #: tfrmmain.actpreviousfavoritetabs.caption
 msgid "Load the Previous Favorite Tabs in the list"
-msgstr "载入清單中的上一个「我的最愛」分頁"
+msgstr "載入清單中的上一個「我的最愛」分頁"
 
 #: tfrmmain.actprevtab.caption
 msgid "Switch to &Previous Tab"
@@ -2644,6 +2725,10 @@ msgstr "重新整理 (&R)"
 #: tfrmmain.actreloadfavoritetabs.caption
 msgid "Reload the last Favorite Tabs loaded"
 msgstr "重新載入上次加載的「我的最愛」分頁"
+
+#: tfrmmain.actremovefromstash.caption
+msgid "Remove Stash Items"
+msgstr "從暫存區移除"
 
 #: tfrmmain.actrename.caption
 msgctxt "tfrmmain.actrename.caption"
@@ -2677,11 +2762,11 @@ msgstr "反向排序 (&V)"
 
 #: tfrmmain.actrightbriefview.caption
 msgid "Brief view on right panel"
-msgstr ""
+msgstr "右面板簡要檢視"
 
 #: tfrmmain.actrightcolumnsview.caption
 msgid "Columns view on right panel"
-msgstr ""
+msgstr "右面板欄位檢視"
 
 #: tfrmmain.actrightequalleft.caption
 msgid "Right &= Left"
@@ -2689,7 +2774,7 @@ msgstr "右面板 &= 左面板"
 
 #: tfrmmain.actrightflatview.caption
 msgid "&Flat view on right panel"
-msgstr ""
+msgstr "右面板平面檢視 (&F)"
 
 #: tfrmmain.actrightopendrives.caption
 msgid "Open right drive list"
@@ -2697,31 +2782,31 @@ msgstr "開啟右面板磁碟清單"
 
 #: tfrmmain.actrightreverseorder.caption
 msgid "Re&verse order on right panel"
-msgstr ""
+msgstr "右面板反向排序 (&V)"
 
 #: tfrmmain.actrightsortbyattr.caption
 msgid "Sort right panel by &Attributes"
-msgstr ""
+msgstr "右面板依屬性排序 (&A)"
 
 #: tfrmmain.actrightsortbydate.caption
 msgid "Sort right panel by &Date"
-msgstr ""
+msgstr "右面板依日期排序 (&D)"
 
 #: tfrmmain.actrightsortbyext.caption
 msgid "Sort right panel by &Extension"
-msgstr ""
+msgstr "右面板依副檔名排序 (&E)"
 
 #: tfrmmain.actrightsortbyname.caption
 msgid "Sort right panel by &Name"
-msgstr ""
+msgstr "右面板依檔名排序 (&N)"
 
 #: tfrmmain.actrightsortbysize.caption
 msgid "Sort right panel by &Size"
-msgstr ""
+msgstr "右面板依大小排序 (&S)"
 
 #: tfrmmain.actrightthumbview.caption
 msgid "Thumbnails view on right panel"
-msgstr ""
+msgstr "右面板縮圖檢視"
 
 #: tfrmmain.actrunterm.caption
 msgid "Run &Terminal"
@@ -2729,7 +2814,7 @@ msgstr "開啟終端機 (&T)"
 
 #: tfrmmain.actsavefavoritetabs.caption
 msgid "Save current tabs to a New Favorite Tabs"
-msgstr "将当前分页保存到新的「我的最愛」分页"
+msgstr "將當前分頁保存到新的「我的最愛」分頁"
 
 #: tfrmmain.actsavefiledetailstofile.caption
 msgid "Save all shown columns to file"
@@ -2745,7 +2830,7 @@ msgstr "儲存所選項目到檔案... (&E)"
 
 #: tfrmmain.actsavetabs.caption
 msgid "&Save Tabs to File"
-msgstr "保存分頁到档案 (&S)"
+msgstr "保存分頁到檔案 (&S)"
 
 #: tfrmmain.actsearch.caption
 msgid "&Search..."
@@ -2772,6 +2857,10 @@ msgctxt "TFRMMAIN.ACTSETFILEPROPERTIES.CAPTION"
 msgid "Change &Attributes..."
 msgstr "變更檔案屬性... (&A)"
 
+#: tfrmmain.actsetsortmode.caption
+msgid "Set Sort Mode"
+msgstr "設置排序模式"
+
 #: tfrmmain.actsettaboptiondirsinnewtab.caption
 msgid "Locked with Directories Opened in New &Tabs"
 msgstr "鎖定並可在新分頁開啟資料夾 (&T)"
@@ -2795,7 +2884,7 @@ msgstr "開啟"
 
 #: tfrmmain.actshellexecute.hint
 msgid "Open using system associations"
-msgstr "使用系統預設的檔案關聯開啟"
+msgstr "使用系統預設的關聯應用程式開啟"
 
 #: tfrmmain.actshowbuttonmenu.caption
 msgid "Show button menu"
@@ -2845,7 +2934,7 @@ msgstr "依大小排序 (&S)"
 
 #: tfrmmain.actsrcopendrives.caption
 msgid "Open drive list"
-msgstr ""
+msgstr "開啟磁碟清單"
 
 #: tfrmmain.actswitchignorelist.caption
 msgid "Enable/disable ignore list file to not show file names"
@@ -2858,11 +2947,11 @@ msgstr "建立符號連結... (&L)"
 
 #: tfrmmain.actsyncchangedir.caption
 msgid "Synchronous navigation"
-msgstr ""
+msgstr "同步導航"
 
 #: tfrmmain.actsyncchangedir.hint
 msgid "Synchronous directory changing in both panels"
-msgstr ""
+msgstr "同步切換兩個面板的資料夾"
 
 #: tfrmmain.actsyncdirs.caption
 msgid "Syn&chronize dirs..."
@@ -2887,7 +2976,7 @@ msgstr "縮圖檢視"
 
 #: tfrmmain.acttogglefullscreenconsole.caption
 msgid "Toggle fullscreen mode console"
-msgstr ""
+msgstr "切換終端機全螢幕模式"
 
 #: tfrmmain.acttransferleft.caption
 msgid "Transfer dir under cursor to left window"
@@ -3015,11 +3104,6 @@ msgstr "/"
 msgid "Go to root directory"
 msgstr "移到根資料夾"
 
-#: tfrmmain.btnleftup.caption
-msgctxt "TFRMMAIN.BTNLEFTUP.CAPTION"
-msgid ".."
-msgstr ".."
-
 #: tfrmmain.btnleftup.hint
 msgid "Go to parent directory"
 msgstr "回到上一層資料夾"
@@ -3052,11 +3136,6 @@ msgstr "~"
 msgctxt "TFRMMAIN.BTNRIGHTROOT.CAPTION"
 msgid "/"
 msgstr "/"
-
-#: tfrmmain.btnrightup.caption
-msgctxt "TFRMMAIN.BTNRIGHTUP.CAPTION"
-msgid ".."
-msgstr ".."
 
 #: tfrmmain.caption
 msgctxt "tfrmmain.caption"
@@ -3197,7 +3276,13 @@ msgctxt "TFRMMAIN.MNUNETWORK.CAPTION"
 msgid "&Network"
 msgstr "網路"
 
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr "開啟暫存區"
+
 #: tfrmmain.mnushow.caption
+msgctxt "tfrmmain.mnushow.caption"
 msgid "&Show"
 msgstr "顯示 (&S)"
 
@@ -3252,45 +3337,46 @@ msgstr "確定 (&O)"
 #: tfrmmaincommandsdlg.caption
 msgctxt "tfrmmaincommandsdlg.caption"
 msgid "Select your internal command"
-msgstr ""
+msgstr "選擇內部指令"
 
 #: tfrmmaincommandsdlg.cbcategorysortornot.text
 msgctxt "tfrmmaincommandsdlg.cbcategorysortornot.text"
 msgid "Legacy sorted"
-msgstr ""
+msgstr "傳承排序"
 
 #: tfrmmaincommandsdlg.cbcommandssortornot.text
 msgctxt "tfrmmaincommandsdlg.cbcommandssortornot.text"
 msgid "Legacy sorted"
-msgstr ""
+msgstr "傳承排序"
 
 #: tfrmmaincommandsdlg.cbselectallcategorydefault.caption
 msgid "Select all categories by default"
-msgstr ""
+msgstr "預設選擇全部類別"
 
 #: tfrmmaincommandsdlg.gbselection.caption
+msgctxt "tfrmmaincommandsdlg.gbselection.caption"
 msgid "Selection:"
-msgstr ""
+msgstr "選擇:"
 
 #: tfrmmaincommandsdlg.lblcategory.caption
 msgid "&Categories:"
-msgstr ""
+msgstr "類別 (&C):"
 
 #: tfrmmaincommandsdlg.lblcommandname.caption
 msgid "Command &name:"
-msgstr ""
+msgstr "指令名稱 (&N):"
 
 #: tfrmmaincommandsdlg.lbledtfilter.editlabel.caption
 msgid "&Filter:"
-msgstr ""
+msgstr "篩選 (&F):"
 
 #: tfrmmaincommandsdlg.lblhint.caption
 msgid "Hint:"
-msgstr ""
+msgstr "提示:"
 
 #: tfrmmaincommandsdlg.lblhotkey.caption
 msgid "Hotkey:"
-msgstr ""
+msgstr "熱鍵:"
 
 #: tfrmmaincommandsdlg.lblselectedcommand.caption
 msgid "cm_name"
@@ -3299,16 +3385,16 @@ msgstr ""
 #: tfrmmaincommandsdlg.lblselectedcommandcategory.caption
 msgctxt "tfrmmaincommandsdlg.lblselectedcommandcategory.caption"
 msgid "Category"
-msgstr ""
+msgstr "類別"
 
 #: tfrmmaincommandsdlg.lblselectedcommandhelp.caption
 msgctxt "tfrmmaincommandsdlg.lblselectedcommandhelp.caption"
 msgid "Help"
-msgstr ""
+msgstr "說明"
 
 #: tfrmmaincommandsdlg.lblselectedcommandhint.caption
 msgid "Hint"
-msgstr ""
+msgstr "提示"
 
 #: tfrmmaincommandsdlg.lblselectedcommandhotkey.caption
 msgctxt "tfrmmaincommandsdlg.lblselectedcommandhotkey.caption"
@@ -3346,11 +3432,11 @@ msgstr "大小寫視為相異"
 
 #: tfrmmaskinputdlg.chkignoreaccentsandligatures.caption
 msgid "Ignore accents and ligatures"
-msgstr ""
+msgstr "忽略變音符號和連字"
 
 #: tfrmmaskinputdlg.lblattributes.caption
 msgid "Attri&butes:"
-msgstr ""
+msgstr "屬性 (&B):"
 
 #: tfrmmaskinputdlg.lblprompt.caption
 msgid "Input Mask:"
@@ -3360,13 +3446,71 @@ msgstr "輸入遮罩"
 msgid "O&r select predefined selection type:"
 msgstr "選擇預先定義好的類型 (&R) :"
 
+#: tfrmmasterkey.btntest.caption
+msgid "Test"
+msgstr "測試"
+
+#: tfrmmasterkey.caption
+msgid "Create Key"
+msgstr "建立密鑰"
+
+#: tfrmmasterkey.gbkeytransform.caption
+msgid "Key transformation"
+msgstr "密鑰轉換"
+
+#: tfrmmasterkey.gbmasterkey.caption
+msgctxt "tfrmmasterkey.gbmasterkey.caption"
+msgid "Main Password"
+msgstr "主密碼"
+
+#: tfrmmasterkey.lblfooter.caption
+msgid "The more iterations, the harder are dictionary and guessing attacks, but also password store loading/saving takes more time."
+msgstr "迭代次數越多，字典攻擊和猜測攻擊就越難，但密碼儲存的載入/保存也需要更多時間。"
+
+#: tfrmmasterkey.lblfunction.caption
+msgid "&Key derivation function:"
+msgstr "密鑰轉換函數 (&K):"
+
+#: tfrmmasterkey.lblheader.caption
+msgid "The key is transformed using a key derivation function. This adds a work factor and makes dictionary and guessing attacks harder."
+msgstr "密鑰透過密鑰轉換函數進行轉換。這增加了工作量，使字典攻擊和猜測攻擊更加困難。"
+
+#: tfrmmasterkey.lbliterations.caption
+msgid "&Iterations:"
+msgstr "迭代次數 (&I):"
+
+#: tfrmmasterkey.lblmemory.caption
+msgid "&Memory:"
+msgstr "記憶體 (&M):"
+
+#: tfrmmasterkey.lblparallelism.caption
+msgid "&Parallelism:"
+msgstr "平行 (&P):"
+
+#: tfrmmasterkey.lblpassword.caption
+msgid "Pass&word:"
+msgstr "密碼 (&W):"
+
+#: tfrmmasterkey.lblrepeat.caption
+msgid "&Repeat password:"
+msgstr "重複密碼 (&R):"
+
+#: tfrmmasterkey.lbltext.caption
+msgid "Specify a new key, which will be used to encrypt the password store."
+msgstr "指定一個新密鑰，該密鑰將用於加密密碼儲存。"
+
+#: tfrmmasterkey.lblunit.caption
+msgctxt "tfrmmasterkey.lblunit.caption"
+msgid "MB"
+msgstr ""
+
 #: tfrmmkdir.caption
 msgid "Create new directory"
 msgstr "建立新資料夾"
 
 #: tfrmmkdir.cbextended.caption
 msgid "&Extended syntax"
-msgstr ""
+msgstr "擴展語法 (&E)"
 
 #: tfrmmkdir.lblmakedir.caption
 msgid "&Input new directory name:"
@@ -3459,7 +3603,7 @@ msgstr "副檔名"
 #: tfrmmultirename.actanynamemask.caption
 msgctxt "tfrmmultirename.actanynamemask.caption"
 msgid "Filename"
-msgstr ""
+msgstr "檔案名稱"
 
 #: tfrmmultirename.actclearextmask.caption
 msgctxt "tfrmmultirename.actclearextmask.caption"
@@ -3507,15 +3651,15 @@ msgstr "刪除"
 
 #: tfrmmultirename.actdropdownpresetlist.caption
 msgid "Drop Down Presets List"
-msgstr ""
+msgstr "下拉預設列表"
 
 #: tfrmmultirename.acteditnames.caption
 msgid "Edit Names..."
-msgstr ""
+msgstr "編輯名稱..."
 
 #: tfrmmultirename.acteditnewnames.caption
 msgid "Edit Current New Names..."
-msgstr ""
+msgstr "編輯目前新名稱..."
 
 #: tfrmmultirename.actextextmask.caption
 msgctxt "tfrmmultirename.actextextmask.caption"
@@ -3534,65 +3678,69 @@ msgstr "編輯 (&E)"
 
 #: tfrmmultirename.actinvokerelativepath.caption
 msgid "Invoke Relative Path Menu"
-msgstr ""
+msgstr "呼叫相對路徑選單"
 
 #: tfrmmultirename.actloadlastpreset.caption
 msgid "Load Last Preset"
-msgstr ""
+msgstr "載入上次預設"
+
+#: tfrmmultirename.actloadnamesfromclipboard.caption
+msgid "Load Names from Clipboard"
+msgstr "從剪貼簿載入名稱"
 
 #: tfrmmultirename.actloadnamesfromfile.caption
 msgid "Load Names from File..."
-msgstr ""
+msgstr "從檔案載入名稱..."
 
 #: tfrmmultirename.actloadpreset.caption
 msgid "Load Preset by Name or Index"
-msgstr ""
+msgstr "按名稱或索引載入預設"
 
 #: tfrmmultirename.actloadpreset1.caption
 msgid "Load Preset 1"
-msgstr ""
+msgstr "載入預設 1"
 
 #: tfrmmultirename.actloadpreset2.caption
 msgid "Load Preset 2"
-msgstr ""
+msgstr "載入預設 2"
 
 #: tfrmmultirename.actloadpreset3.caption
 msgid "Load Preset 3"
-msgstr ""
+msgstr "載入預設 3"
 
 #: tfrmmultirename.actloadpreset4.caption
 msgid "Load Preset 4"
-msgstr ""
+msgstr "載入預設 4"
 
 #: tfrmmultirename.actloadpreset5.caption
 msgid "Load Preset 5"
-msgstr ""
+msgstr "載入預設 5"
 
 #: tfrmmultirename.actloadpreset6.caption
 msgid "Load Preset 6"
-msgstr ""
+msgstr "載入預設 6"
 
 #: tfrmmultirename.actloadpreset7.caption
 msgid "Load Preset 7"
-msgstr ""
+msgstr "載入預設 7"
 
 #: tfrmmultirename.actloadpreset8.caption
 msgid "Load Preset 8"
-msgstr ""
+msgstr "載入預設 8"
 
 #: tfrmmultirename.actloadpreset9.caption
 msgid "Load Preset 9"
-msgstr ""
+msgstr "載入預設 9"
 
 #: tfrmmultirename.actnameextmask.caption
 msgctxt "tfrmmultirename.actnameextmask.caption"
 msgid "Filename"
-msgstr ""
+msgstr "檔案名稱"
 
 #: tfrmmultirename.actnamenamemask.caption
 msgctxt "tfrmmultirename.actnamenamemask.caption"
 msgid "Filename"
-msgstr ""
+msgstr "檔案名稱"
 
 #: tfrmmultirename.actplgnextmask.caption
 msgctxt "tfrmmultirename.actplgnextmask.caption"
@@ -3631,11 +3779,11 @@ msgstr "另存新檔 (A)..."
 
 #: tfrmmultirename.actshowpresetsmenu.caption
 msgid "Show Preset Menu"
-msgstr ""
+msgstr "顯示預設選單"
 
 #: tfrmmultirename.actsortpresets.caption
 msgid "Sort"
-msgstr ""
+msgstr "排序"
 
 #: tfrmmultirename.acttimeextmask.caption
 msgctxt "tfrmmultirename.acttimeextmask.caption"
@@ -3649,7 +3797,7 @@ msgstr "時間"
 
 #: tfrmmultirename.actviewrenamelogfile.caption
 msgid "View Rename Log File"
-msgstr ""
+msgstr "查看重新命名日誌文件"
 
 #: tfrmmultirename.caption
 msgctxt "tfrmmultirename.caption"
@@ -3672,7 +3820,7 @@ msgstr "記錄結果(&L)"
 
 #: tfrmmultirename.cblogappend.caption
 msgid "Append"
-msgstr ""
+msgstr "追加"
 
 #: tfrmmultirename.cbonlyfirst.caption
 msgid "1x"
@@ -3680,12 +3828,20 @@ msgstr ""
 
 #: tfrmmultirename.cbonlyfirst.hint
 msgid "Replace only once per file"
-msgstr ""
+msgstr "每個檔案僅替換一次"
 
 #: tfrmmultirename.cbregexp.caption
 msgctxt "TFRMMULTIRENAME.CBREGEXP.CAPTION"
 msgid "Regular e&xpressions"
 msgstr "使用規則運算式 (&X)"
+
+#: tfrmmultirename.cbrepext.caption
+msgid "E"
+msgstr ""
+
+#: tfrmmultirename.cbrepext.hint
+msgid "Replace also in file extensions"
+msgstr "同時在檔案副檔名中替換"
 
 #: tfrmmultirename.cbusesubs.caption
 msgid "&Use substitution"
@@ -3783,7 +3939,7 @@ msgstr "Double Commander"
 
 #: tfrmmultirenamewait.lblmessage.caption
 msgid "Click OK when you have closed the editor to load the changed names!"
-msgstr ""
+msgstr "關閉編輯器後，按一下「確定」以載入更改後的名稱！"
 
 #: tfrmopenwith.caption
 msgid "Choose an application"
@@ -3879,7 +4035,7 @@ msgstr "新增 (&D)"
 #: tfrmoptionsarchivers.btnarchiveraddhelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchiveraddhelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.btnarchiverapply.caption
 msgctxt "tfrmoptionsarchivers.btnarchiverapply.caption"
@@ -3899,22 +4055,22 @@ msgstr "刪除 (&E)"
 #: tfrmoptionsarchivers.btnarchiverdeletehelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchiverdeletehelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.btnarchiverextracthelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchiverextracthelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.btnarchiverextractwithoutpathhelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchiverextractwithoutpathhelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.btnarchiverlisthelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchiverlisthelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.btnarchiverother.caption
 msgctxt "tfrmoptionsarchivers.btnarchiverother.caption"
@@ -3924,7 +4080,7 @@ msgstr "其他..."
 #: tfrmoptionsarchivers.btnarchiverrelativer.hint
 msgctxt "tfrmoptionsarchivers.btnarchiverrelativer.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsarchivers.btnarchiverrename.caption
 msgctxt "tfrmoptionsarchivers.btnarchiverrename.caption"
@@ -3934,12 +4090,12 @@ msgstr "重新命名 (&R)"
 #: tfrmoptionsarchivers.btnarchiverselfextracthelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchiverselfextracthelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.btnarchivertesthelper.hint
 msgctxt "tfrmoptionsarchivers.btnarchivertesthelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsarchivers.bvlarchiverids.caption
 msgctxt "tfrmoptionsarchivers.bvlarchiverids.caption"
@@ -4170,7 +4326,7 @@ msgstr ""
 
 #: tfrmoptionsbehavior.edtdrivesblacklist.hint
 msgid "Here you can enter one or more drives or mount points, separated by \";\"."
-msgstr "你可以在這裡輸入一個或多個磁碟及掛載位置 (分隔符號\";\")"
+msgstr "你可以在這裡輸入一個或多個磁碟及掛載位置 (分隔符號「;」)"
 
 #: tfrmoptionsbehavior.lbldrivesblacklist.caption
 msgid "Drives &blacklist"
@@ -4178,31 +4334,31 @@ msgstr "磁碟黑名單 (&B) "
 
 #: tfrmoptionsbriefview.gbcolumns.caption
 msgid "Columns size"
-msgstr ""
+msgstr "欄位大小"
 
 #: tfrmoptionsbriefview.gbshowfileext.caption
 msgid "Show file extensions"
-msgstr ""
+msgstr "顯示副檔名"
 
 #: tfrmoptionsbriefview.rbaligned.caption
 msgid "ali&gned (with Tab)"
-msgstr ""
+msgstr "按製表符對齊 (&G)"
 
 #: tfrmoptionsbriefview.rbdirectly.caption
 msgid "di&rectly after filename"
-msgstr ""
+msgstr "緊跟檔名 (&R)"
 
 #: tfrmoptionsbriefview.rbuseautosize.caption
 msgid "Auto"
-msgstr ""
+msgstr "自動"
 
 #: tfrmoptionsbriefview.rbusefixedcount.caption
 msgid "Fixed columns count"
-msgstr ""
+msgstr "固定欄數"
 
 #: tfrmoptionsbriefview.rbusefixedwidth.caption
 msgid "Fixed columns width"
-msgstr ""
+msgstr "固定欄寬"
 
 #: tfrmoptionscolors.cbbusegradientind.caption
 msgid "Use &Gradient Indicator"
@@ -4215,24 +4371,24 @@ msgstr "二進制模式"
 
 #: tfrmoptionscolors.dbbookmode.caption
 msgid "Book Mode"
-msgstr ""
+msgstr "書本模式"
 
 #: tfrmoptionscolors.dbimagemode.caption
 msgid "Image Mode"
-msgstr ""
+msgstr "圖片模式"
 
 #: tfrmoptionscolors.dbtextmode.caption
 msgid "Text Mode"
-msgstr ""
+msgstr "文字模式"
 
 #: tfrmoptionscolors.lbladded.caption
 msgid "Added:"
-msgstr ""
+msgstr "新增的:"
 
 #: tfrmoptionscolors.lblbookbackground.caption
 msgctxt "tfrmoptionscolors.lblbookbackground.caption"
 msgid "Background:"
-msgstr ""
+msgstr "背景顏色:"
 
 #: tfrmoptionscolors.lblbooktext.caption
 msgctxt "tfrmoptionscolors.lblbooktext.caption"
@@ -4241,44 +4397,48 @@ msgstr "文字:"
 
 #: tfrmoptionscolors.lblcategory.caption
 msgid "Category:"
-msgstr ""
+msgstr "類別:"
 
 #: tfrmoptionscolors.lbldeleted.caption
 msgid "Deleted:"
-msgstr ""
+msgstr "已刪除:"
+
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
+msgstr "資料夾被選中時:"
 
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
-msgstr ""
+msgstr "錯誤:"
 
 #: tfrmoptionscolors.lblimagebackground1.caption
 msgid "Background 1:"
-msgstr ""
+msgstr "背景顏色1:"
 
 #: tfrmoptionscolors.lblimagebackground2.caption
 msgctxt "tfrmoptionscolors.lblimagebackground2.caption"
 msgid "Background 2:"
-msgstr "背景色彩2:"
+msgstr "背景顏色2:"
 
 #: tfrmoptionscolors.lblindbackcolor.caption
 msgid "In&dicator Back Color:"
-msgstr "指示器背景色彩 (&D):"
+msgstr "指示器背景顏色 (&D):"
 
 #: tfrmoptionscolors.lblindcolor.caption
 msgid "&Indicator Fore Color:"
-msgstr "指示器前景色彩 (&I):"
+msgstr "指示器前景顏色 (&I):"
 
 #: tfrmoptionscolors.lblindthresholdcolor.caption
 msgid "Indicator &Threshold Color:"
-msgstr ""
+msgstr "指示器阈值顏色 (&T):"
 
 #: tfrmoptionscolors.lblinformation.caption
 msgid "Information:"
-msgstr ""
+msgstr "資訊:"
 
 #: tfrmoptionscolors.lblleft.caption
 msgid "Left:"
-msgstr ""
+msgstr "左邊:"
 
 #: tfrmoptionscolors.lblmodified.caption
 msgctxt "tfrmoptionscolors.lblmodified.caption"
@@ -4292,24 +4452,29 @@ msgstr "修改時間:"
 
 #: tfrmoptionscolors.lblright.caption
 msgid "Right:"
-msgstr ""
+msgstr "右邊:"
+
+#: tfrmoptionscolors.lblselection.caption
+msgctxt "tfrmoptionscolors.lblselection.caption"
+msgid "Selection:"
+msgstr "檔案被選中時:"
 
 #: tfrmoptionscolors.lblsuccess.caption
 msgctxt "tfrmoptionscolors.lblsuccess.caption"
 msgid "Success:"
-msgstr ""
+msgstr "成功:"
 
 #: tfrmoptionscolors.lblunknown.caption
 msgid "Unknown:"
-msgstr ""
+msgstr "未知:"
 
 #: tfrmoptionscolors.rgdarkmode.caption
 msgid "State"
-msgstr ""
+msgstr "狀態"
 
 #: tfrmoptionscolumnsview.cbcolumnstitlelikevalues.caption
 msgid "Column titles alignment &like values"
-msgstr ""
+msgstr "標題應用與值相同的對齊方式 (&L)"
 
 #: tfrmoptionscolumnsview.cbcuttexttocolwidth.caption
 msgctxt "TFRMOPTIONSCOLUMNSVIEW.CBCUTTEXTTOCOLWIDTH.CAPTION"
@@ -4318,7 +4483,7 @@ msgstr "依欄寬裁剪文字 (&T)"
 
 #: tfrmoptionscolumnsview.cbextendcellwidth.caption
 msgid "&Extend cell width if text is not fitting into column"
-msgstr ""
+msgstr "如果欄寬無法完整顯示文字，擴展儲存格寬度 (&E)"
 
 #: tfrmoptionscolumnsview.cbgridhorzline.caption
 msgctxt "TFRMOPTIONSCOLUMNSVIEW.CBGRIDHORZLINE.CAPTION"
@@ -4562,31 +4727,6 @@ msgctxt "tfrmoptionscustomcolumns.btnalluseinvertedselection.hint"
 msgid "Apply modification to all columns"
 msgstr ""
 
-#: tfrmoptionscustomcolumns.btnbackcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btnbackcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnbackcolor2.caption
-msgctxt "tfrmoptionscustomcolumns.btnbackcolor2.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorbordercolor.caption
-msgctxt "tfrmoptionscustomcolumns.btncursorbordercolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursorcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btncursorcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btncursortext.caption
-msgctxt "tfrmoptionscustomcolumns.btncursortext.caption"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btndeleteconfigcolumns.caption
 msgctxt "tfrmoptionscustomcolumns.btndeleteconfigcolumns.caption"
 msgid "&Delete"
@@ -4597,29 +4737,9 @@ msgctxt "tfrmoptionscustomcolumns.btnfont.caption"
 msgid "..."
 msgstr "..."
 
-#: tfrmoptionscustomcolumns.btnforecolor.caption
-msgctxt "tfrmoptionscustomcolumns.btnforecolor.caption"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionscustomcolumns.btngotosetdefault.caption
 msgid "Go to set default"
-msgstr ""
-
-#: tfrmoptionscustomcolumns.btninactivecursorcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btninactivecursorcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btninactivemarkcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btninactivemarkcolor.caption"
-msgid ">>"
-msgstr ">>"
-
-#: tfrmoptionscustomcolumns.btnmarkcolor.caption
-msgctxt "tfrmoptionscustomcolumns.btnmarkcolor.caption"
-msgid ">>"
-msgstr ">>"
+msgstr "轉到設定預設值"
 
 #: tfrmoptionscustomcolumns.btnnewconfig.caption
 msgctxt "tfrmoptionscustomcolumns.btnnewconfig.caption"
@@ -4810,29 +4930,29 @@ msgstr "指標外框"
 
 #: tfrmoptionscustomcolumns.cbuseframecursor.caption
 msgid "Use Frame Cursor"
-msgstr ""
+msgstr "使用框架指標"
 
 #: tfrmoptionscustomcolumns.cbuseinactiveselcolor.caption
 msgid "Use Inactive Selection Color"
-msgstr ""
+msgstr "使用非現用選擇區顏色"
 
 #: tfrmoptionscustomcolumns.cbuseinvertedselection.caption
 msgid "Use Inverted Selection"
-msgstr ""
+msgstr "使用反向選擇"
 
 #: tfrmoptionscustomcolumns.chkusecustomview.caption
 msgid "Use custom font and color for this view"
-msgstr ""
+msgstr "此視圖使用自訂字體和顏色"
 
 #: tfrmoptionscustomcolumns.lblbackcolor.caption
 msgctxt "tfrmoptionscustomcolumns.lblbackcolor.caption"
 msgid "BackGround:"
-msgstr "背景色彩:"
+msgstr "背景顏色:"
 
 #: tfrmoptionscustomcolumns.lblbackcolor2.caption
 msgctxt "tfrmoptionscustomcolumns.lblbackcolor2.caption"
 msgid "Background 2:"
-msgstr "背景色彩2:"
+msgstr "背景顏色2:"
 
 #: tfrmoptionscustomcolumns.lblconfigcolumns.caption
 msgctxt "TFRMOPTIONSCUSTOMCOLUMNS.LBLCONFIGCOLUMNS.CAPTION"
@@ -4846,16 +4966,16 @@ msgstr ""
 #: tfrmoptionscustomcolumns.lblcursorcolor.caption
 msgctxt "tfrmoptionscustomcolumns.lblcursorcolor.caption"
 msgid "Cursor Color:"
-msgstr "指標色彩:"
+msgstr "指標顏色:"
 
 #: tfrmoptionscustomcolumns.lblcursortext.caption
 msgctxt "tfrmoptionscustomcolumns.lblcursortext.caption"
 msgid "Cursor Text:"
-msgstr "指標文字色彩:"
+msgstr "指標文字顏色:"
 
 #: tfrmoptionscustomcolumns.lblfilesystem.caption
 msgid "&File system:"
-msgstr ""
+msgstr "檔案系統 (&F):"
 
 #: tfrmoptionscustomcolumns.lblfontname.caption
 msgctxt "tfrmoptionscustomcolumns.lblfontname.caption"
@@ -4870,27 +4990,27 @@ msgstr "大小:"
 #: tfrmoptionscustomcolumns.lblforecolor.caption
 msgctxt "tfrmoptionscustomcolumns.lblforecolor.caption"
 msgid "Text Color:"
-msgstr "文字色彩:"
+msgstr "文字顏色:"
 
 #: tfrmoptionscustomcolumns.lblinactivecursorcolor.caption
 msgctxt "tfrmoptionscustomcolumns.lblinactivecursorcolor.caption"
 msgid "Inactive Cursor Color:"
-msgstr ""
+msgstr "非現用指標顏色:"
 
 #: tfrmoptionscustomcolumns.lblinactivemarkcolor.caption
 msgctxt "tfrmoptionscustomcolumns.lblinactivemarkcolor.caption"
 msgid "Inactive Mark Color:"
-msgstr ""
+msgstr "非現用標記顏色:"
 
 #: tfrmoptionscustomcolumns.lblmarkcolor.caption
 msgctxt "tfrmoptionscustomcolumns.lblmarkcolor.caption"
 msgid "Mark Color:"
-msgstr "標記行色彩:"
+msgstr "標記行顏色:"
 
 #: tfrmoptionscustomcolumns.lblpreviewtop.caption
 msgctxt "tfrmoptionscustomcolumns.lblpreviewtop.caption"
 msgid "Below is a preview. You may move cursor and select files to get immediately an actual look and feel of the various settings."
-msgstr ""
+msgstr "以下是預覽，您可以移動指標並選擇檔案，立即體驗各種設定的實際效果"
 
 #: tfrmoptionscustomcolumns.lblworkingcolumn.caption
 msgid "Settings for column:"
@@ -5101,7 +5221,7 @@ msgstr ""
 #: tfrmoptionsdirectoryhotlist.btnrelativepath.hint
 msgctxt "tfrmoptionsdirectoryhotlist.btnrelativepath.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsdirectoryhotlist.btnrelativetarget.hint
 msgctxt "tfrmoptionsdirectoryhotlist.btnrelativetarget.hint"
@@ -5111,7 +5231,7 @@ msgstr ""
 #: tfrmoptionsdirectoryhotlist.btnsort.caption
 msgctxt "tfrmoptionsdirectoryhotlist.btnsort.caption"
 msgid "&Sort..."
-msgstr ""
+msgstr "排序 (&S)..."
 
 #: tfrmoptionsdirectoryhotlist.cbaddtarget.caption
 msgid "&When adding directory, add also target"
@@ -5147,7 +5267,7 @@ msgstr ""
 #: tfrmoptionsdirectoryhotlist.gbhotlistotheroptions.caption
 msgctxt "tfrmoptionsdirectoryhotlist.gbhotlistotheroptions.caption"
 msgid "Other options"
-msgstr ""
+msgstr "其他選項"
 
 #: tfrmoptionsdirectoryhotlist.lbledithotdirname.editlabel.caption
 msgctxt "tfrmoptionsdirectoryhotlist.lbledithotdirname.editlabel.caption"
@@ -5284,7 +5404,7 @@ msgstr ""
 #: tfrmoptionsdirectoryhotlistextra.gbdirectoryhotlistoptionsextra.caption
 msgctxt "tfrmoptionsdirectoryhotlistextra.gbdirectoryhotlistoptionsextra.caption"
 msgid "Paths"
-msgstr ""
+msgstr "路徑"
 
 #: tfrmoptionsdirectoryhotlistextra.lbdirectoryhotlistfilenamestyle.caption
 msgid "Way to set paths when adding them:"
@@ -5298,7 +5418,7 @@ msgstr ""
 #: tfrmoptionsdirectoryhotlistextra.lbpathtoberelativeto.caption
 msgctxt "tfrmoptionsdirectoryhotlistextra.lbpathtoberelativeto.caption"
 msgid "Path to be relative to:"
-msgstr ""
+msgstr "相對路徑:"
 
 #: tfrmoptionsdragdrop.cbdraganddropaskformateachtime.caption
 msgid "From all the supported formats, ask which one to use every time"
@@ -5441,21 +5561,16 @@ msgstr ""
 #: tfrmoptionseditorcolors.backgroundlabel.caption
 msgctxt "tfrmoptionseditorcolors.backgroundlabel.caption"
 msgid "Bac&kground"
-msgstr "背景色彩 (&K)"
+msgstr "背景顏色 (&K)"
 
 #: tfrmoptionseditorcolors.backgroundusedefaultcheckbox.caption
 msgctxt "tfrmoptionseditorcolors.backgroundusedefaultcheckbox.caption"
 msgid "Bac&kground"
-msgstr "背景色彩 (&K)"
+msgstr "背景顏色 (&K)"
 
 #: tfrmoptionseditorcolors.btnresetmask.hint
 msgid "Reset"
 msgstr ""
-
-#: tfrmoptionseditorcolors.btnsavemask.hint
-msgctxt "tfrmoptionseditorcolors.btnsavemask.hint"
-msgid "Save"
-msgstr "儲存"
 
 #: tfrmoptionseditorcolors.bvlattributesection.caption
 msgid "Element Attributes"
@@ -5464,12 +5579,12 @@ msgstr "元件屬性"
 #: tfrmoptionseditorcolors.foregroundlabel.caption
 msgctxt "tfrmoptionseditorcolors.foregroundlabel.caption"
 msgid "Fo&reground"
-msgstr "前景色彩 (&R)"
+msgstr "前景顏色 (&R)"
 
 #: tfrmoptionseditorcolors.foregroundusedefaultcheckbox.caption
 msgctxt "tfrmoptionseditorcolors.foregroundusedefaultcheckbox.caption"
 msgid "Fo&reground"
-msgstr "前景色彩 (&R)"
+msgstr "前景顏色 (&R)"
 
 #: tfrmoptionseditorcolors.framecolorusedefaultcheckbox.caption
 msgid "&Text-mark"
@@ -5562,21 +5677,21 @@ msgstr "開 (&N)"
 #: tfrmoptionsfavoritetabs.btnadd.caption
 msgctxt "tfrmoptionsfavoritetabs.btnadd.caption"
 msgid "Add..."
-msgstr ""
+msgstr "新增..."
 
 #: tfrmoptionsfavoritetabs.btndelete.caption
 msgctxt "tfrmoptionsfavoritetabs.btndelete.caption"
 msgid "Delete..."
-msgstr ""
+msgstr "刪除..."
 
 #: tfrmoptionsfavoritetabs.btnimportexport.caption
 msgid "Import/Export"
-msgstr ""
+msgstr "導入/導出"
 
 #: tfrmoptionsfavoritetabs.btninsert.caption
 msgctxt "tfrmoptionsfavoritetabs.btninsert.caption"
 msgid "Insert..."
-msgstr ""
+msgstr "插入..."
 
 #: tfrmoptionsfavoritetabs.btnrename.caption
 msgctxt "tfrmoptionsfavoritetabs.btnrename.caption"
@@ -5586,7 +5701,7 @@ msgstr "重新命名"
 #: tfrmoptionsfavoritetabs.btnsort.caption
 msgctxt "tfrmoptionsfavoritetabs.btnsort.caption"
 msgid "Sort..."
-msgstr ""
+msgstr "排序..."
 
 #: tfrmoptionsfavoritetabs.cbexistingtabstokeep.text
 msgctxt "tfrmoptionsfavoritetabs.cbexistingtabstokeep.text"
@@ -5596,7 +5711,7 @@ msgstr ""
 #: tfrmoptionsfavoritetabs.cbfullexpandtree.caption
 msgctxt "tfrmoptionsfavoritetabs.cbfullexpandtree.caption"
 msgid "Always expand tree"
-msgstr ""
+msgstr "始終擴展樹"
 
 #: tfrmoptionsfavoritetabs.cbsavedirhistory.text
 msgctxt "tfrmoptionsfavoritetabs.cbsavedirhistory.text"
@@ -5620,7 +5735,7 @@ msgstr "「我的最愛」分页清單（可通过拖曳重新排序）"
 #: tfrmoptionsfavoritetabs.gbfavoritetabsotheroptions.caption
 msgctxt "tfrmoptionsfavoritetabs.gbfavoritetabsotheroptions.caption"
 msgid "Other options"
-msgstr ""
+msgstr "其他選項"
 
 #: tfrmoptionsfavoritetabs.gpsavedtabsrestorationaction.caption
 msgid "What to restore where for the selected entry:"
@@ -5797,12 +5912,12 @@ msgstr "新增 (&D)"
 
 #: tfrmoptionsfileassoc.btncloneact.caption
 msgid "C&lone"
-msgstr ""
+msgstr "複製 (&L)"
 
 #: tfrmoptionsfileassoc.btncommands.hint
 msgctxt "tfrmoptionsfileassoc.btncommands.hint"
 msgid "Select your internal command"
-msgstr ""
+msgstr "選擇內部指令"
 
 #: tfrmoptionsfileassoc.btndownact.caption
 msgctxt "tfrmoptionsfileassoc.btndownact.caption"
@@ -5817,22 +5932,22 @@ msgstr "編輯"
 #: tfrmoptionsfileassoc.btninsertact.caption
 msgctxt "tfrmoptionsfileassoc.btninsertact.caption"
 msgid "Insert"
-msgstr ""
+msgstr "插入"
 
 #: tfrmoptionsfileassoc.btninsertext.caption
 msgctxt "tfrmoptionsfileassoc.btninsertext.caption"
 msgid "&Insert"
-msgstr ""
+msgstr "插入 (&I)"
 
 #: tfrmoptionsfileassoc.btnparametershelper.hint
 msgctxt "tfrmoptionsfileassoc.btnparametershelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsfileassoc.btnrelativecommand.hint
 msgctxt "tfrmoptionsfileassoc.btnrelativecommand.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsfileassoc.btnremoveact.caption
 msgctxt "tfrmoptionsfileassoc.btnremoveact.caption"
@@ -5857,12 +5972,12 @@ msgstr "重新命名 (&E)"
 #: tfrmoptionsfileassoc.btnstartpathpathhelper.hint
 msgctxt "tfrmoptionsfileassoc.btnstartpathpathhelper.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsfileassoc.btnstartpathvarhelper.hint
 msgctxt "tfrmoptionsfileassoc.btnstartpathvarhelper.hint"
 msgid "Variable reminder helper"
-msgstr ""
+msgstr "變數提醒助手"
 
 #: tfrmoptionsfileassoc.btnupact.caption
 msgctxt "tfrmoptionsfileassoc.btnupact.caption"
@@ -5871,23 +5986,23 @@ msgstr "上移 (&U)"
 
 #: tfrmoptionsfileassoc.destartpath.hint
 msgid "Starting path of the command. Never quote this string."
-msgstr ""
+msgstr "指令的開始路徑，請勿將此字串加引號。"
 
 #: tfrmoptionsfileassoc.edbactionname.hint
 msgid "Name of the action. It is never passed to the system, it's just a mnemonic name chosen by you, for you"
-msgstr ""
+msgstr "操作名稱。它不會傳遞給系統，只是為您自己選擇的一個助記名稱。"
 
 #: tfrmoptionsfileassoc.edtparams.hint
 msgid "Parameter to pass to the command. Long filename with spaces should be quoted (manually entering)."
-msgstr ""
+msgstr "傳遞給指令的參數，包含空格的長檔名需要用引號括起來（手動輸入）。"
 
 #: tfrmoptionsfileassoc.fnecommand.hint
 msgid "Command to execute. Never quote this string."
-msgstr ""
+msgstr "要執行的指令，請勿將此字串加引號。"
 
 #: tfrmoptionsfileassoc.gbactiondescription.caption
 msgid "Action description"
-msgstr ""
+msgstr "動作描述"
 
 #: tfrmoptionsfileassoc.gbactions.caption
 msgctxt "tfrmoptionsfileassoc.gbactions.caption"
@@ -5901,7 +6016,7 @@ msgstr "副檔名"
 
 #: tfrmoptionsfileassoc.gbexts.hint
 msgid "Can be sorted by drag & drop"
-msgstr ""
+msgstr "可透過拖放進行排序"
 
 #: tfrmoptionsfileassoc.gbfiletypes.caption
 msgctxt "tfrmoptionsfileassoc.gbfiletypes.caption"
@@ -5915,15 +6030,15 @@ msgstr "圖示"
 
 #: tfrmoptionsfileassoc.lbactions.hint
 msgid "Actions may be sorted by drag & drop"
-msgstr ""
+msgstr "可透過拖放進行排序"
 
 #: tfrmoptionsfileassoc.lbexts.hint
 msgid "Extensions may be sorted by drag & drop"
-msgstr ""
+msgstr "可透過拖放進行排序"
 
 #: tfrmoptionsfileassoc.lbfiletypes.hint
 msgid "File types may be sorted by drag & drop"
-msgstr ""
+msgstr "可透過拖放進行排序"
 
 #: tfrmoptionsfileassoc.lblaction.caption
 msgctxt "tfrmoptionsfileassoc.lblaction.caption"
@@ -5947,11 +6062,11 @@ msgstr "開始路徑 (&H):"
 
 #: tfrmoptionsfileassoc.menuitem3.caption
 msgid "Custom with..."
-msgstr ""
+msgstr "自訂..."
 
 #: tfrmoptionsfileassoc.micustom.caption
 msgid "Custom"
-msgstr ""
+msgstr "自訂"
 
 #: tfrmoptionsfileassoc.miedit.caption
 msgctxt "tfrmoptionsfileassoc.miedit.caption"
@@ -5961,11 +6076,11 @@ msgstr "編輯"
 #: tfrmoptionsfileassoc.mieditor.caption
 msgctxt "tfrmoptionsfileassoc.mieditor.caption"
 msgid "Open in Editor"
-msgstr "在編輯器開啟"
+msgstr "在編輯器中開啟"
 
 #: tfrmoptionsfileassoc.mieditwith.caption
 msgid "Edit with..."
-msgstr ""
+msgstr "編輯方式..."
 
 #: tfrmoptionsfileassoc.migetoutputfromcommand.caption
 msgctxt "tfrmoptionsfileassoc.migetoutputfromcommand.caption"
@@ -5974,11 +6089,11 @@ msgstr "從命令行取得輸出"
 
 #: tfrmoptionsfileassoc.miinternaleditor.caption
 msgid "Open in Internal Editor"
-msgstr ""
+msgstr "在內部編輯器中開啟"
 
 #: tfrmoptionsfileassoc.miinternalviewer.caption
 msgid "Open in Internal Viewer"
-msgstr ""
+msgstr "在內部檢視器中開啟"
 
 #: tfrmoptionsfileassoc.miopen.caption
 msgctxt "tfrmoptionsfileassoc.miopen.caption"
@@ -5987,7 +6102,7 @@ msgstr "開啟"
 
 #: tfrmoptionsfileassoc.miopenwith.caption
 msgid "Open with..."
-msgstr ""
+msgstr "開啟..."
 
 #: tfrmoptionsfileassoc.mishell.caption
 msgctxt "tfrmoptionsfileassoc.mishell.caption"
@@ -6006,56 +6121,56 @@ msgstr "在檢視器開啟"
 
 #: tfrmoptionsfileassoc.miviewwith.caption
 msgid "View with..."
-msgstr ""
+msgstr "檢視方式..."
 
 #: tfrmoptionsfileassoc.sbtnicon.hint
 msgid "Click me to change icon!"
-msgstr ""
+msgstr "點擊我來更改圖標!"
 
 #: tfrmoptionsfileassocextra.btnpathtoberelativetoall.caption
 msgid "Apply current settings to all current configured filenames and paths"
-msgstr ""
+msgstr "將目前設定套用至所有目前已配置的檔案名稱和路徑"
 
 #: tfrmoptionsfileassocextra.cbdefaultcontextactions.caption
 msgid "Default context actions (View/Edit)"
-msgstr ""
+msgstr "預設上下文操作（檢視/編輯）"
 
 #: tfrmoptionsfileassocextra.cbexecuteviashell.caption
 msgctxt "tfrmoptionsfileassocextra.cbexecuteviashell.caption"
 msgid "Execute via shell"
-msgstr ""
+msgstr "透過 shell 執行"
 
 #: tfrmoptionsfileassocextra.cbextendedcontextmenu.caption
 msgid "Extended context menu"
-msgstr ""
+msgstr "擴展上下文選單"
 
 #: tfrmoptionsfileassocextra.cbincludeconfigfileassoc.caption
 msgid "File association configuration"
-msgstr ""
+msgstr "檔案關聯配置"
 
 #: tfrmoptionsfileassocextra.cboffertoaddtofileassociations.caption
 msgid "Offer to add selection to file association when not included already"
-msgstr ""
+msgstr "如果尚未包含在檔案關聯中，則提供將所選內容新增至檔案關聯的選項。"
 
 #: tfrmoptionsfileassocextra.cboffertoaddtofileassociations.hint
 msgctxt "tfrmoptionsfileassocextra.cboffertoaddtofileassociations.hint"
 msgid "When accessing file association, offer to add current selected file if not already included in a configured file type"
-msgstr ""
+msgstr "存取檔案關聯時，如果目前選定的檔案尚未包含在已配置的檔案類型中，請詢問是否已新增該檔案"
 
 #: tfrmoptionsfileassocextra.cbopensystemwithterminalclose.caption
 msgctxt "tfrmoptionsfileassocextra.cbopensystemwithterminalclose.caption"
 msgid "Execute via terminal and close"
-msgstr ""
+msgstr "透過終端執行並關閉"
 
 #: tfrmoptionsfileassocextra.cbopensystemwithterminalstayopen.caption
 msgctxt "tfrmoptionsfileassocextra.cbopensystemwithterminalstayopen.caption"
 msgid "Execute via terminal and stay open"
-msgstr ""
+msgstr "透過終端執行並保持開啟狀態"
 
 #: tfrmoptionsfileassocextra.ckbfileassoccommand.caption
 msgctxt "tfrmoptionsfileassocextra.ckbfileassoccommand.caption"
 msgid "Commands"
-msgstr ""
+msgstr "指令"
 
 #: tfrmoptionsfileassocextra.ckbfileassocicons.caption
 msgctxt "tfrmoptionsfileassocextra.ckbfileassocicons.caption"
@@ -6065,31 +6180,31 @@ msgstr "圖示"
 #: tfrmoptionsfileassocextra.ckbfileassocstartpath.caption
 msgctxt "tfrmoptionsfileassocextra.ckbfileassocstartpath.caption"
 msgid "Starting paths"
-msgstr ""
+msgstr "起始路徑"
 
 #: tfrmoptionsfileassocextra.gbextendedcontextmenuoptions.caption
 msgid "Extended options items:"
-msgstr ""
+msgstr "擴充選項:"
 
 #: tfrmoptionsfileassocextra.gbtoolbaroptionsextra.caption
 msgctxt "tfrmoptionsfileassocextra.gbtoolbaroptionsextra.caption"
 msgid "Paths"
-msgstr ""
+msgstr "路徑"
 
 #: tfrmoptionsfileassocextra.lbfileassocfilenamestyle.caption
 msgctxt "tfrmoptionsfileassocextra.lbfileassocfilenamestyle.caption"
 msgid "Way to set paths when adding elements for icons, commands and starting paths:"
-msgstr ""
+msgstr "新增圖示、指令和起始路徑等元素時設定路徑的方法:"
 
 #: tfrmoptionsfileassocextra.lblapplysettingsfor.caption
 msgctxt "tfrmoptionsfileassocextra.lblapplysettingsfor.caption"
 msgid "Do this for files and path for:"
-msgstr ""
+msgstr "對檔案和路徑執行以下操作:"
 
 #: tfrmoptionsfileassocextra.lbpathtoberelativeto.caption
 msgctxt "tfrmoptionsfileassocextra.lbpathtoberelativeto.caption"
 msgid "Path to be relative to:"
-msgstr ""
+msgstr "相對路徑:"
 
 #: tfrmoptionsfileoperations.bvlconfirmations.caption
 msgctxt "tfrmoptionsfileoperations.bvlconfirmations.caption"
@@ -6103,6 +6218,14 @@ msgstr "複製操作 (&Y)"
 #: tfrmoptionsfileoperations.cbdeleteconfirmation.caption
 msgid "&Delete operation"
 msgstr "刪除操作 (&D)"
+
+#: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
+msgid "Delete hidden/system files"
+msgstr "刪除隱藏/系統檔案"
+
+#: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
+msgid "Delete read-only files"
+msgstr "刪除唯讀檔案"
 
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgctxt "TFRMOPTIONSFILEOPERATIONS.CBDELETETOTRASH.CAPTION"
@@ -6144,11 +6267,11 @@ msgstr "略過操作有錯誤的檔案並將錯誤寫到記錄視窗 (&K)"
 
 #: tfrmoptionsfileoperations.cbtestarchiveconfirmation.caption
 msgid "Test archive operation"
-msgstr ""
+msgstr "測試壓縮檔案操作"
 
 #: tfrmoptionsfileoperations.cbverifychecksumconfirmation.caption
 msgid "Verify checksum operation"
-msgstr ""
+msgstr "核實校驗碼操作"
 
 #: tfrmoptionsfileoperations.gbexecutingoperations.caption
 msgid "Executing operations"
@@ -6164,7 +6287,7 @@ msgstr "檔案操作的緩衝區大小 (單位: KB) (&B):"
 
 #: tfrmoptionsfileoperations.lblhashbuffersize.caption
 msgid "Buffer size for &hash calculation (in KB):"
-msgstr ""
+msgstr "杂凑計算的緩衝區大小 (單位: KB) (&H):"
 
 #: tfrmoptionsfileoperations.lblprogresskind.caption
 msgid "Show operations progress &initially in"
@@ -6173,7 +6296,7 @@ msgstr "顯示操作處理進度在 (&I):"
 #: tfrmoptionsfileoperations.lbltypeofduplicatedrename.caption
 msgctxt "tfrmoptionsfileoperations.lbltypeofduplicatedrename.caption"
 msgid "Duplicated name auto-rename style:"
-msgstr ""
+msgstr "重名自動重命名方式:"
 
 #: tfrmoptionsfileoperations.lblwipepassnumber.caption
 msgctxt "TFRMOPTIONSFILEOPERATIONS.LBLWIPEPASSNUMBER.CAPTION"
@@ -6182,7 +6305,7 @@ msgstr "檔案抹除次數: (&N)"
 
 #: tfrmoptionsfilepanelscolors.btnresettodcdefault.caption
 msgid "Reset to DC default"
-msgstr ""
+msgstr "重設為 DC 預設值"
 
 #: tfrmoptionsfilepanelscolors.cballowovercolor.caption
 msgctxt "tfrmoptionsfilepanelscolors.cballowovercolor.caption"
@@ -6196,7 +6319,7 @@ msgstr "使用框架指標 (&F)"
 
 #: tfrmoptionsfilepanelscolors.cbbuseinactiveselcolor.caption
 msgid "Use Inactive Sel Color"
-msgstr ""
+msgstr "使用非現用選擇區顏色"
 
 #: tfrmoptionsfilepanelscolors.cbbuseinvertedselection.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.CBBUSEINVERTEDSELECTION.CAPTION"
@@ -6210,36 +6333,36 @@ msgstr "指標外框"
 
 #: tfrmoptionsfilepanelscolors.dbcurrentpath.caption
 msgid "Current Path"
-msgstr ""
+msgstr "當前路徑"
 
 #: tfrmoptionsfilepanelscolors.lblbackgroundcolor.caption
 msgid "Bac&kground:"
-msgstr "背景色彩 (&K):"
+msgstr "背景顏色 (&K):"
 
 #: tfrmoptionsfilepanelscolors.lblbackgroundcolor2.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.LBLBACKGROUNDCOLOR2.CAPTION"
 msgid "Backg&round 2:"
-msgstr "背景色彩2 (&R):"
+msgstr "背景顏色2 (&R):"
 
 #: tfrmoptionsfilepanelscolors.lblcursorcolor.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.LBLCURSORCOLOR.CAPTION"
 msgid "C&ursor Color:"
-msgstr "指標行背景色彩 (&U):"
+msgstr "指標行背景顏色 (&U):"
 
 #: tfrmoptionsfilepanelscolors.lblcursortext.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.LBLCURSORTEXT.CAPTION"
 msgid "Cursor Te&xt:"
-msgstr "指標行文字色彩 (&X):"
+msgstr "指標行文字顏色 (&X):"
 
 #: tfrmoptionsfilepanelscolors.lblinactivecursorcolor.caption
 msgctxt "tfrmoptionsfilepanelscolors.lblinactivecursorcolor.caption"
 msgid "Inactive Cursor Color:"
-msgstr ""
+msgstr "非現用指標顏色:"
 
 #: tfrmoptionsfilepanelscolors.lblinactivemarkcolor.caption
 msgctxt "tfrmoptionsfilepanelscolors.lblinactivemarkcolor.caption"
 msgid "Inactive Mark Color:"
-msgstr ""
+msgstr "非現用標記顏色:"
 
 #: tfrmoptionsfilepanelscolors.lblinactivepanelbrightness.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.LBLINACTIVEPANELBRIGHTNESS.CAPTION"
@@ -6249,34 +6372,34 @@ msgstr "非現用面板的亮度級別 (&B):"
 #: tfrmoptionsfilepanelscolors.lblmarkcolor.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.LBLMARKCOLOR.CAPTION"
 msgid "&Mark Color:"
-msgstr "標記色彩 (&M):"
+msgstr "標記顏色 (&M):"
 
 #: tfrmoptionsfilepanelscolors.lblpathactiveback.caption
 msgctxt "tfrmoptionsfilepanelscolors.lblpathactiveback.caption"
 msgid "Background:"
-msgstr ""
+msgstr "背景顏色:"
 
 #: tfrmoptionsfilepanelscolors.lblpathactivetext.caption
 msgctxt "tfrmoptionsfilepanelscolors.lblpathactivetext.caption"
 msgid "Text Color:"
-msgstr "文字色彩:"
+msgstr "文字顏色:"
 
 #: tfrmoptionsfilepanelscolors.lblpathinactiveback.caption
 msgid "Inactive Background:"
-msgstr ""
+msgstr "非現用背景顏色:"
 
 #: tfrmoptionsfilepanelscolors.lblpathinactivetext.caption
 msgid "Inactive Text Color:"
-msgstr ""
+msgstr "非現用文字顏色:"
 
 #: tfrmoptionsfilepanelscolors.lblpreview.caption
 msgid "Below is a preview. You may move cursor, select file and get immediately an actual look and feel of the various settings."
-msgstr ""
+msgstr "以下是預覽，您可以移動指標並選擇檔案，立即體驗各種設定的實際效果"
 
 #: tfrmoptionsfilepanelscolors.lbltextcolor.caption
 msgctxt "TFRMOPTIONSFILEPANELSCOLORS.LBLTEXTCOLOR.CAPTION"
 msgid "T&ext Color:"
-msgstr "文字色彩 (&E):"
+msgstr "文字顏色 (&E):"
 
 #: tfrmoptionsfilesearch.cbinitiallyclearfilemask.caption
 msgid "When launching file search, clear file mask filter"
@@ -6326,16 +6449,20 @@ msgstr "格式"
 
 #: tfrmoptionsfilesviews.gbpersonalizedabbreviationtouse.caption
 msgid "Personalized abbreviations to use:"
-msgstr ""
+msgstr "個性化縮寫:"
 
 #: tfrmoptionsfilesviews.gbsorting.caption
 msgctxt "TFRMOPTIONSFILESVIEWS.GBSORTING.CAPTION"
 msgid "Sorting"
 msgstr "排序"
 
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr ""
+
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
-msgstr ""
+msgstr "位元組 (&B):"
 
 #: tfrmoptionsfilesviews.lblcasesensitivity.caption
 msgid "Case s&ensitivity:"
@@ -6356,23 +6483,23 @@ msgstr "檔案大小格式 (&Z):"
 
 #: tfrmoptionsfilesviews.lblfootersizeformat.caption
 msgid "&Footer format:"
-msgstr ""
+msgstr "頁尾格式 (&F):"
 
 #: tfrmoptionsfilesviews.lblgigabyte.caption
 msgid "&Gigabyte:"
-msgstr ""
+msgstr "千兆位元組 (&G):"
 
 #: tfrmoptionsfilesviews.lblheadersizeformat.caption
 msgid "&Header format:"
-msgstr ""
+msgstr "標題格式 (&H):"
 
 #: tfrmoptionsfilesviews.lblkilobyte.caption
 msgid "&Kilobyte:"
-msgstr ""
+msgstr "千位元組 (&K):"
 
 #: tfrmoptionsfilesviews.lblmegabyte.caption
 msgid "Megab&yte:"
-msgstr ""
+msgstr "百萬位元組 (&Y):"
 
 #: tfrmoptionsfilesviews.lblnewfilesposition.caption
 msgid "&Insert new files:"
@@ -6380,7 +6507,7 @@ msgstr "插入新檔案 (&I):"
 
 #: tfrmoptionsfilesviews.lbloperationsizeformat.caption
 msgid "O&peration size format:"
-msgstr ""
+msgstr "操作大小格式 (&P):"
 
 #: tfrmoptionsfilesviews.lblsortfoldermode.caption
 msgid "So&rting directories:"
@@ -6393,11 +6520,19 @@ msgstr "排序方式 (&S):"
 
 #: tfrmoptionsfilesviews.lblterabyte.caption
 msgid "&Terabyte:"
-msgstr ""
+msgstr "太位元組 (&T):"
 
 #: tfrmoptionsfilesviews.lblupdatedfilesposition.caption
 msgid "&Move updated files:"
 msgstr "移動更新檔案 (&M):"
+
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr ""
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr ""
 
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
@@ -6412,7 +6547,7 @@ msgstr "說明 (&H)"
 #: tfrmoptionsfilesviewscomplement.cbdblclicktoparent.caption
 msgctxt "tfrmoptionsfilesviewscomplement.cbdblclicktoparent.caption"
 msgid "Enable changing to &parent folder when double-clicking on empty part of file view"
-msgstr ""
+msgstr "雙擊檔案視圖空白區域時，切換到上一層資料夾"
 
 #: tfrmoptionsfilesviewscomplement.cbdelayloadingtabs.caption
 msgctxt "tfrmoptionsfilesviewscomplement.cbdelayloadingtabs.caption"
@@ -6432,7 +6567,7 @@ msgstr "高亮顯示新檔及更新檔案 (&G)"
 #: tfrmoptionsfilesviewscomplement.cbinplacerename.caption
 msgctxt "tfrmoptionsfilesviewscomplement.cbinplacerename.caption"
 msgid "Enable inplace &renaming when clicking twice on a name"
-msgstr ""
+msgstr "兩次點按档案名時，啓用就地重命名"
 
 #: tfrmoptionsfilesviewscomplement.cblistfilesinthread.caption
 msgctxt "tfrmoptionsfilesviewscomplement.cblistfilesinthread.caption"
@@ -6457,32 +6592,32 @@ msgstr "當按下 <空白鍵> 選擇檔案後, 移動到下一個檔案 (就像�
 #: tfrmoptionsfilesviewscomplement.chkmarkmaskfilterwindows.caption
 msgctxt "tfrmoptionsfilesviewscomplement.chkmarkmaskfilterwindows.caption"
 msgid "Windows style filter when marking files (\"*.*\" also select files without extension, etc.)"
-msgstr ""
+msgstr "選擇檔案時使用 Windows 樣式過濾器（「*.*」同時選擇沒有副檔名的檔案等）"
 
 #: tfrmoptionsfilesviewscomplement.chkmarkmaskshowattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.chkmarkmaskshowattribute.caption"
 msgid "Use an independent attribute filter in mask input dialog each time"
-msgstr ""
+msgstr "每次在遮罩輸入對話盒中使用獨立的屬性過濾器"
 
 #: tfrmoptionsfilesviewscomplement.gbmarking.caption
 msgctxt "tfrmoptionsfilesviewscomplement.gbmarking.caption"
 msgid "Marking/Unmarking entries"
-msgstr ""
+msgstr "選擇/取消選擇"
 
 #: tfrmoptionsfilesviewscomplement.lbattributemask.caption
 msgctxt "tfrmoptionsfilesviewscomplement.lbattributemask.caption"
 msgid "Default attribute mask value to use:"
-msgstr ""
+msgstr "屬性遮罩預設值:"
+
+#: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
+msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
+msgid "Extra line span:"
+msgstr "補充行間距:"
 
 #: tfrmoptionsfiletypescolors.btnaddcategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNADDCATEGORY.CAPTION"
 msgid "A&dd"
 msgstr "新增 (&D)"
-
-#: tfrmoptionsfiletypescolors.btnapplycategory.caption
-msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNAPPLYCATEGORY.CAPTION"
-msgid "A&pply"
-msgstr "套用 (&P)"
 
 #: tfrmoptionsfiletypescolors.btndeletecategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNDELETECATEGORY.CAPTION"
@@ -6497,7 +6632,7 @@ msgstr "範本..."
 #: tfrmoptionsfiletypescolors.gbfiletypescolors.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.GBFILETYPESCOLORS.CAPTION"
 msgid "File types colors (sort by drag&&drop)"
-msgstr "檔案類型色彩 (可用拖曳排序)"
+msgstr "檔案類型顏色 (可用拖曳排序)"
 
 #: tfrmoptionsfiletypescolors.lblcategoryattr.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.LBLCATEGORYATTR.CAPTION"
@@ -6507,7 +6642,7 @@ msgstr "類別屬性 (&T):"
 #: tfrmoptionsfiletypescolors.lblcategorycolor.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.LBLCATEGORYCOLOR.CAPTION"
 msgid "Category co&lor:"
-msgstr "類別色彩 (&L):"
+msgstr "類別顏色 (&L):"
 
 #: tfrmoptionsfiletypescolors.lblcategorymask.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.LBLCATEGORYMASK.CAPTION"
@@ -6589,7 +6724,7 @@ msgstr ""
 #: tfrmoptionshotkeys.lbfilter.caption
 msgctxt "TFRMOPTIONSHOTKEYS.LBFILTER.CAPTION"
 msgid "&Filter"
-msgstr "篩選 (&F):"
+msgstr "篩選 (&F)"
 
 #: tfrmoptionshotkeys.lblcategories.caption
 msgctxt "tfrmoptionshotkeys.lblcategories.caption"
@@ -6652,6 +6787,16 @@ msgstr "參數"
 msgid "Controls"
 msgstr ""
 
+#: tfrmoptionsicloud.appslistview.columns[0].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[0].caption"
+msgid "Applications"
+msgstr "應用程式"
+
+#: tfrmoptionsicloud.appslistview.columns[1].caption
+msgctxt "tfrmoptionsicloud.appslistview.columns[1].caption"
+msgid "Count of Contents"
+msgstr "包含的檔案數量"
+
 #: tfrmoptionsicons.cbiconsexclude.caption
 msgctxt "TFRMOPTIONSICONS.CBICONSEXCLUDE.CAPTION"
 msgid "For the following &paths and their subdirectories:"
@@ -6668,7 +6813,7 @@ msgstr "16x16"
 
 #: tfrmoptionsicons.cbiconsonbuttons.caption
 msgid "Show icons on buttons"
-msgstr ""
+msgstr "在按鈕上顯示圖示"
 
 #: tfrmoptionsicons.cbiconsshowoverlay.caption
 msgctxt "TFRMOPTIONSICONS.CBICONSSHOWOVERLAY.CAPTION"
@@ -6677,7 +6822,7 @@ msgstr "顯示覆蓋圖示,例如捷徑 (&V)"
 
 #: tfrmoptionsicons.chkshowhiddendimmed.caption
 msgid "&Dimmed hidden files (slower)"
-msgstr ""
+msgstr "隱藏檔案變暗（較慢）"
 
 #: tfrmoptionsicons.gbdisablespecialicons.caption
 msgid "Disable special icons"
@@ -6690,11 +6835,11 @@ msgstr "圖示大小"
 
 #: tfrmoptionsicons.gbicontheme.caption
 msgid "Icon theme"
-msgstr ""
+msgstr "圖示主題"
 
 #: tfrmoptionsicons.gbshowicons.caption
 msgid "Show icons"
-msgstr ""
+msgstr "顯示圖示"
 
 #: tfrmoptionsicons.gbshowiconsmode.caption
 msgctxt "TFRMOPTIONSICONS.GBSHOWICONSMODE.CAPTION"
@@ -6703,11 +6848,11 @@ msgstr "顯示圖示在檔案名稱左邊"
 
 #: tfrmoptionsicons.lbldiskpanel.caption
 msgid "Disk panel:"
-msgstr ""
+msgstr "磁碟面板:"
 
 #: tfrmoptionsicons.lblfilepanel.caption
 msgid "File panel:"
-msgstr ""
+msgstr "檔案面板:"
 
 #: tfrmoptionsicons.rbiconsshowall.caption
 msgctxt "TFRMOPTIONSICONS.RBICONSSHOWALL.CAPTION"
@@ -6742,7 +6887,7 @@ msgstr "加入已選取項目的完整路徑名稱 (&F)"
 #: tfrmoptionsignorelist.btnrelativesavein.hint
 msgctxt "tfrmoptionsignorelist.btnrelativesavein.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsignorelist.chkignoreenable.caption
 msgctxt "TFRMOPTIONSIGNORELIST.CHKIGNOREENABLE.CAPTION"
@@ -6753,6 +6898,32 @@ msgstr "忽略/不顯示下列的檔案及資料夾 (&I):"
 msgctxt "TFRMOPTIONSIGNORELIST.LBLSAVEIN.CAPTION"
 msgid "&Save in:"
 msgstr "儲存位置 (&S):"
+
+#: tfrmoptionskeyboard.cbfnkey.caption
+msgid ""
+"Force F1, F2, etc. to be treated as function keys\n"
+"ignore the settings in System Settings > Keyboard"
+msgstr ""
+"強制將F1、F2等鍵用作標準功能鍵\n"
+"忽略「系統偏好設定 > 鍵盤」中的設定"
+
+#: tfrmoptionskeyboard.cbfnkey.hint
+msgid ""
+"This feature requires additional system permission.\n"
+"\n"
+"Enabling it will automatically guide you to the\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
+"\n"
+"Each time a new version of DC is installed, you must first\n"
+"remove DC from the list and then add it back in."
+msgstr ""
+"此功能需要額外的系統權限。\n"
+"\n"
+"啟用此功能將會自動引導至授權設定頁：\n"
+"「系統偏好設定 > 隱私權與安全性 > 輔助使用」\n"
+"\n"
+"以後每次安裝DC新版本，必須先在授權清單中\n"
+"將DC移除，然後再重新加入DC到清單。"
 
 #: tfrmoptionskeyboard.cblynxlike.caption
 msgid "Le&ft, Right arrows change directory (Lynx-like movement)"
@@ -6876,17 +7047,17 @@ msgstr "顯示兩個磁碟按鈕列 (&X)"
 
 #: tfrmoptionslayout.chkshowmiddletoolbar.caption
 msgid "Show middle toolbar"
-msgstr ""
+msgstr "顯示中間工具列"
 
 #: tfrmoptionslayout.gbscreenlayout.caption
 msgctxt "TFRMOPTIONSLAYOUT.GBSCREENLAYOUT.CAPTION"
 msgid " Screen layout "
-msgstr " 畫面佈置 "
+msgstr " 螢幕佈局 "
 
 #: tfrmoptionslog.btnrelativelogfile.hint
 msgctxt "tfrmoptionslog.btnrelativelogfile.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionslog.btnviewlogfile.hint
 msgctxt "tfrmoptionslog.btnviewlogfile.hint"
@@ -6969,25 +7140,20 @@ msgctxt "TFRMOPTIONSLOG.GBLOGFILESTATUS.CAPTION"
 msgid "Operation status"
 msgstr "操作狀態"
 
-#: tfrmoptionsmisc.btnoutputpathfortoolbar.caption
-msgctxt "tfrmoptionsmisc.btnoutputpathfortoolbar.caption"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionsmisc.btnrelativeoutputpathfortoolbar.hint
 msgctxt "tfrmoptionsmisc.btnrelativeoutputpathfortoolbar.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsmisc.btnrelativetcconfigfile.hint
 msgctxt "tfrmoptionsmisc.btnrelativetcconfigfile.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsmisc.btnrelativetcexecutablefile.hint
 msgctxt "tfrmoptionsmisc.btnrelativetcexecutablefile.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsmisc.btnthumbcompactcache.caption
 msgid "&Remove thumbnails for no longer existing files"
@@ -7085,10 +7251,15 @@ msgstr ""
 msgid "By clic&king on icon"
 msgstr ""
 
+#: tfrmoptionsmouse.chkzoomwithctrlwheel.caption
+msgctxt "tfrmoptionsmouse.chkzoomwithctrlwheel.caption"
+msgid "Zoom with Ctrl + Scroll Wheel"
+msgstr "使用 Ctrl + 滾輪縮放"
+
 #: tfrmoptionsmouse.gbopenwith.caption
 msgctxt "tfrmoptionsmouse.gbopenwith.caption"
 msgid "Open with"
-msgstr "開啟..."
+msgstr "開啟"
 
 #: tfrmoptionsmouse.gbscrolling.caption
 msgctxt "TFRMOPTIONSMOUSE.GBSCROLLING.CAPTION"
@@ -7098,6 +7269,11 @@ msgstr "滾輪"
 #: tfrmoptionsmouse.gbselection.caption
 msgid "Selection"
 msgstr "選取項目"
+
+#: tfrmoptionsmouse.gbzoom.caption
+msgctxt "tfrmoptionsmouse.gbzoom.caption"
+msgid "Zoom"
+msgstr "縮放"
 
 #: tfrmoptionsmouse.lblmousemode.caption
 msgctxt "TFRMOPTIONSMOUSE.LBLMOUSEMODE.CAPTION"
@@ -7134,7 +7310,7 @@ msgstr ""
 #: tfrmoptionsmultirename.btnmulrenlogfilenamerelative.hint
 msgctxt "tfrmoptionsmultirename.btnmulrenlogfilenamerelative.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionsmultirename.btnmulrenlogfilenameview.hint
 msgctxt "tfrmoptionsmultirename.btnmulrenlogfilenameview.hint"
@@ -7230,7 +7406,7 @@ msgstr "檔案名稱"
 #: tfrmoptionspluginsdsx.lblplugindescription.caption
 msgctxt "tfrmoptionspluginsdsx.lblplugindescription.caption"
 msgid "Searc&h plugins allow one to use alternative search algorithms or external tools (like \"locate\", etc.)"
-msgstr "搜尋插件可允許使用其他替代搜尋演算法或外部工具搜尋 (像 \"locate\" 等)"
+msgstr "搜尋插件可允許使用其他替代搜尋算法或外部工具搜尋 (像「locate」等)"
 
 #: tfrmoptionspluginsdsx.stgplugins.columns[0].title.caption
 msgctxt "tfrmoptionspluginsdsx.stgplugins.columns[0].title.caption"
@@ -7271,7 +7447,7 @@ msgstr ""
 #: tfrmoptionspluginsgroup.lbpathtoberelativeto.caption
 msgctxt "tfrmoptionspluginsgroup.lbpathtoberelativeto.caption"
 msgid "Path to be relative to:"
-msgstr ""
+msgstr "相對路徑:"
 
 #: tfrmoptionspluginsgroup.lbpluginfilenamestyle.caption
 msgid "Plugin filename style when adding a new plugin:"
@@ -7329,8 +7505,8 @@ msgstr "檔案名稱"
 
 #: tfrmoptionspluginswfx.lblplugindescription.caption
 msgctxt "tfrmoptionspluginswfx.lblplugindescription.caption"
-msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like Palm/PocketPC."
-msgstr "檔案系統插件可允許存取一些作業系統上罕見的檔案系統, 或是像 Palm/PocketPC 等外部裝置"
+msgid "Fi&le system plugins allow access to disks inaccessible by operating system or to external devices like smartphones."
+msgstr "檔案系統插件可允許存取一些作業系統上罕見的檔案系統, 或智慧型手機等外部裝置"
 
 #: tfrmoptionspluginswfx.stgplugins.columns[0].title.caption
 msgctxt "tfrmoptionspluginswfx.stgplugins.columns[0].title.caption"
@@ -7407,7 +7583,7 @@ msgstr "搜尋下列項目"
 
 #: tfrmoptionstabs.cbkeeprenamednamebacktonormal.caption
 msgid "Keep renamed name when unlocking a tab"
-msgstr ""
+msgstr "解鎖分頁時保留重新命名後的名稱"
 
 #: tfrmoptionstabs.cbtabsactivateonclick.caption
 msgctxt "TFRMOPTIONSTABS.CBTABSACTIVATEONCLICK.CAPTION"
@@ -7421,7 +7597,7 @@ msgstr "總是顯示分頁 (&S)"
 
 #: tfrmoptionstabs.cbtabscloseduplicatewhenclosing.caption
 msgid "Close duplicate tabs when closing application"
-msgstr ""
+msgstr "關閉應用程式時，也關閉重複的標籤頁"
 
 #: tfrmoptionstabs.cbtabsconfirmcloseall.caption
 msgctxt "TFRMOPTIONSTABS.CBTABSCONFIRMCLOSEALL.CAPTION"
@@ -7430,7 +7606,7 @@ msgstr "關閉所有分頁時需確認 (&F)"
 
 #: tfrmoptionstabs.cbtabsconfirmcloselocked.caption
 msgid "Confirm close locked tabs"
-msgstr ""
+msgstr "確認關閉已鎖定的分頁"
 
 #: tfrmoptionstabs.cbtabslimitoption.caption
 msgctxt "TFRMOPTIONSTABS.CBTABSLIMITOPTION.CAPTION"
@@ -7459,7 +7635,7 @@ msgstr "開啟新分頁於目前分頁旁邊 (&N)"
 
 #: tfrmoptionstabs.cbtabsreusetabwhenpossible.caption
 msgid "Reuse existing tab when possible"
-msgstr ""
+msgstr "盡可能複用現有分頁"
 
 #: tfrmoptionstabs.cbtabsshowclosebutton.caption
 msgctxt "TFRMOPTIONSTABS.CBTABSSHOWCLOSEBUTTON.CAPTION"
@@ -7468,7 +7644,11 @@ msgstr "顯示分頁關閉按鈕 (&B)"
 
 #: tfrmoptionstabs.cbtabsshowdriveletter.caption
 msgid "Always show drive letter in tab title"
-msgstr ""
+msgstr "始終在標題中顯示磁碟符"
+
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr "在標題中用問號「?」標記不可用的路徑"
 
 #: tfrmoptionstabs.gbtabs.caption
 msgctxt "TFRMOPTIONSTABS.GBTABS.CAPTION"
@@ -7482,7 +7662,7 @@ msgstr "字元"
 
 #: tfrmoptionstabs.lbltabsactionondoubleclick.caption
 msgid "Action to do when double click on a tab:"
-msgstr ""
+msgstr "雙擊選分頁時執行:"
 
 #: tfrmoptionstabs.lbltabsposition.caption
 msgctxt "TFRMOPTIONSTABS.LBLTABSPOSITION.CAPTION"
@@ -7626,11 +7806,6 @@ msgstr "插入新按鈕 (&I)"
 msgid "Select"
 msgstr ""
 
-#: tfrmoptionstoolbarbase.btnopenfile.caption
-msgctxt "tfrmoptionstoolbarbase.btnopenfile.caption"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstoolbarbase.btnother.caption
 msgctxt "tfrmoptionstoolbarbase.btnother.caption"
 msgid "Other..."
@@ -7640,11 +7815,6 @@ msgstr "其它..."
 msgctxt "tfrmoptionstoolbarbase.btnremovehotkey.caption"
 msgid "Remove hotke&y"
 msgstr "移除熱鍵 (&Y)"
-
-#: tfrmoptionstoolbarbase.btnstartpath.caption
-msgctxt "tfrmoptionstoolbarbase.btnstartpath.caption"
-msgid ">>"
-msgstr ">>"
 
 #: tfrmoptionstoolbarbase.btnsuggestiontooltip.caption
 msgid "Suggest"
@@ -7694,7 +7864,7 @@ msgstr "參數 (&S):"
 #: tfrmoptionstoolbarbase.lblhelponinternalcommand.caption
 msgctxt "tfrmoptionstoolbarbase.lblhelponinternalcommand.caption"
 msgid "Help"
-msgstr ""
+msgstr "說明"
 
 #: tfrmoptionstoolbarbase.lblhotkey.caption
 msgid "Hot key:"
@@ -8075,7 +8245,7 @@ msgstr ""
 #: tfrmoptionstoolbarextra.ckbtoolbarcommand.caption
 msgctxt "tfrmoptionstoolbarextra.ckbtoolbarcommand.caption"
 msgid "Commands"
-msgstr ""
+msgstr "指令"
 
 #: tfrmoptionstoolbarextra.ckbtoolbaricons.caption
 msgctxt "tfrmoptionstoolbarextra.ckbtoolbaricons.caption"
@@ -8085,12 +8255,12 @@ msgstr "圖示"
 #: tfrmoptionstoolbarextra.ckbtoolbarstartpath.caption
 msgctxt "tfrmoptionstoolbarextra.ckbtoolbarstartpath.caption"
 msgid "Starting paths"
-msgstr ""
+msgstr "起始路徑"
 
 #: tfrmoptionstoolbarextra.gbtoolbaroptionsextra.caption
 msgctxt "tfrmoptionstoolbarextra.gbtoolbaroptionsextra.caption"
 msgid "Paths"
-msgstr ""
+msgstr "路徑"
 
 #: tfrmoptionstoolbarextra.lblapplysettingsfor.caption
 msgid "Do this for files and paths for:"
@@ -8099,17 +8269,17 @@ msgstr ""
 #: tfrmoptionstoolbarextra.lbpathtoberelativeto.caption
 msgctxt "tfrmoptionstoolbarextra.lbpathtoberelativeto.caption"
 msgid "Path to be relative to:"
-msgstr ""
+msgstr "相對路徑:"
 
 #: tfrmoptionstoolbarextra.lbtoolbarfilenamestyle.caption
 msgctxt "tfrmoptionstoolbarextra.lbtoolbarfilenamestyle.caption"
 msgid "Way to set paths when adding elements for icons, commands and starting paths:"
-msgstr ""
+msgstr "新增圖示、指令和起始路徑等元素時設定路徑的方法:"
 
 #: tfrmoptionstoolbase.btnrelativetoolpath.hint
 msgctxt "tfrmoptionstoolbase.btnrelativetoolpath.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmoptionstoolbase.cbtoolskeepterminalopen.caption
 msgctxt "TFRMOPTIONSTOOLBASE.CBTOOLSKEEPTERMINALOPEN.CAPTION"
@@ -8156,11 +8326,6 @@ msgctxt "tfrmoptionstooltips.btndeletetooltipsfiletype.caption"
 msgid "Delete"
 msgstr "刪除 (&E)"
 
-#: tfrmoptionstooltips.btnfieldslist.caption
-msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSLIST.CAPTION"
-msgid ">>"
-msgstr ">>"
-
 #: tfrmoptionstooltips.btnfieldssearchtemplate.hint
 msgctxt "TFRMOPTIONSTOOLTIPS.BTNFIELDSSEARCHTEMPLATE.HINT"
 msgid "Template..."
@@ -8185,11 +8350,9 @@ msgid "General options about tooltips:"
 msgstr ""
 
 #: tfrmoptionstooltips.chkshowtooltip.caption
-#, fuzzy
-#| msgid "Show tool tip"
 msgctxt "tfrmoptionstooltips.chkshowtooltip.caption"
 msgid "&Show tooltip for files in the file panel"
-msgstr "顯示工具提示"
+msgstr "顯示檔案面板中的檔案的提示 (&S)"
 
 #: tfrmoptionstooltips.lblfieldslist.caption
 msgctxt "TFRMOPTIONSTOOLTIPS.LBLFIELDSLIST.CAPTION"
@@ -8233,73 +8396,73 @@ msgstr ""
 
 #: tfrmoptionstreeviewmenu.ckbdirectoryhotlistfromdoubleclick.caption
 msgid "With double-click on the bar on top of a file panel"
-msgstr ""
+msgstr "雙擊檔案面板頂部的工具列時"
 
 #: tfrmoptionstreeviewmenu.ckbdirectoryhotlistfrommenucommand.caption
 msgctxt "tfrmoptionstreeviewmenu.ckbdirectoryhotlistfrommenucommand.caption"
 msgid "With the menu and internal command"
-msgstr ""
+msgstr "透過選單和內部命令時"
 
 #: tfrmoptionstreeviewmenu.ckbdoubleclickselect.caption
 msgid "Double click in tree select and exit"
-msgstr ""
+msgstr "雙擊進行選擇並退出"
 
 #: tfrmoptionstreeviewmenu.ckbfavoritatabsfrommenucommand.caption
 msgctxt "tfrmoptionstreeviewmenu.ckbfavoritatabsfrommenucommand.caption"
 msgid "With the menu and internal command"
-msgstr ""
+msgstr "透過選單和內部命令時"
 
 #: tfrmoptionstreeviewmenu.ckbfavoritetabsfromdoubleclick.caption
 msgid "With double-click on a tab (if configured for it)"
-msgstr ""
+msgstr "雙擊分頁時（如果已配置）"
 
 #: tfrmoptionstreeviewmenu.ckbshortcutselectandclose.caption
 msgid "When using the keyboard shortcut, it will exit the window returning the current choice"
-msgstr ""
+msgstr "使用鍵盤快捷鍵時，退出視窗並返回當前選擇"
 
 #: tfrmoptionstreeviewmenu.ckbsingleclickselect.caption
 msgid "Single mouse click in tree select and exit"
-msgstr ""
+msgstr "單擊進行選擇並退出"
 
 #: tfrmoptionstreeviewmenu.ckbuseforcommandlinehistory.caption
 msgid "Use it for Command Line History"
-msgstr ""
+msgstr "用於命令列歷史記錄"
 
 #: tfrmoptionstreeviewmenu.ckbusefordirhistory.caption
 msgid "Use it for the Dir History"
-msgstr ""
+msgstr "用於資料夾歷史記錄"
 
 #: tfrmoptionstreeviewmenu.ckbuseforviewhistory.caption
 msgid "Use it for the View History (Visited paths for active view)"
-msgstr ""
+msgstr "用於查看歷史記錄（活動檢視的已存取路徑）"
 
 #: tfrmoptionstreeviewmenu.gbbehavior.caption
 msgid "Behavior regarding selection:"
-msgstr ""
+msgstr "與選擇相關的行為:"
 
 #: tfrmoptionstreeviewmenu.gbtreeviewmenusettings.caption
 msgid "Tree View Menus related options:"
-msgstr ""
+msgstr "樹形檢視選單選項:"
 
 #: tfrmoptionstreeviewmenu.gbwheretousetreeviewmenu.caption
 msgid "Where to use Tree View Menus:"
-msgstr ""
+msgstr "使用場景:"
 
 #: tfrmoptionstreeviewmenu.lblnote.caption
 msgid "*NOTE: Regarding the options like the case sensitivity, ignoring accents or not, these are saved and restored individually for each context from a usage and session to another."
-msgstr ""
+msgstr "*注意：關於區分大小寫、重音符號等選項，會針對每個上下文單獨保存，並在不同的使用場景和會話之間進行恢復。"
 
 #: tfrmoptionstreeviewmenu.lbluseindirectoryhotlist.caption
 msgid "With Directory Hotlist:"
-msgstr ""
+msgstr "常用資料夾清單:"
 
 #: tfrmoptionstreeviewmenu.lblusewithfavoritetabs.caption
 msgid "With Favorite Tabs:"
-msgstr ""
+msgstr "「我的最愛」:"
 
 #: tfrmoptionstreeviewmenu.lblusewithhistory.caption
 msgid "With History:"
-msgstr ""
+msgstr "歷史記錄:"
 
 #: tfrmoptionstreeviewmenucolor.btfont.caption
 msgctxt "tfrmoptionstreeviewmenucolor.btfont.caption"
@@ -8308,75 +8471,75 @@ msgstr "..."
 
 #: tfrmoptionstreeviewmenucolor.cbkusagekeyboardshortcut.caption
 msgid "Use and display keyboard shortcut for choosing items"
-msgstr ""
+msgstr "使用並顯示用於選擇項目的快速鍵"
 
 #: tfrmoptionstreeviewmenucolor.gbfont.caption
 msgid "Font"
-msgstr ""
+msgstr "字型"
 
 #: tfrmoptionstreeviewmenucolor.gblayoutandcolors.caption
 msgid "Layout and colors options:"
-msgstr ""
+msgstr "顏色選項:"
 
 #: tfrmoptionstreeviewmenucolor.lblbackgroundcolor.caption
 msgid "Background color:"
-msgstr ""
+msgstr "背景顏色:"
 
 #: tfrmoptionstreeviewmenucolor.lblcursorcolor.caption
 msgid "Cursor color:"
-msgstr "指標行背景色彩:"
+msgstr "背景顏色 (遊標所在行):"
 
 #: tfrmoptionstreeviewmenucolor.lblfoundtextcolor.caption
 msgid "Found text color:"
-msgstr ""
+msgstr "找到文字顏色:"
 
 #: tfrmoptionstreeviewmenucolor.lblfoundtextundercursor.caption
 msgid "Found text under cursor:"
-msgstr ""
+msgstr "找到文字顏色 (遊標所在行):"
 
 #: tfrmoptionstreeviewmenucolor.lblnormaltextcolor.caption
 msgid "Normal text color:"
-msgstr ""
+msgstr "普通文字顏色:"
 
 #: tfrmoptionstreeviewmenucolor.lblnormaltextundercursor.caption
 msgid "Normal text under cursor:"
-msgstr ""
+msgstr "普通文字顏色 (遊標所在行):"
 
 #: tfrmoptionstreeviewmenucolor.lblpreview.caption
 msgid "Tree View Menu Preview:"
-msgstr ""
+msgstr "預覽:"
 
 #: tfrmoptionstreeviewmenucolor.lblsecondarytextcolor.caption
 msgid "Secondary text color:"
-msgstr ""
+msgstr "輔助文字顏色:"
 
 #: tfrmoptionstreeviewmenucolor.lblsecondarytextundercursor.caption
 msgid "Secondary text under cursor:"
-msgstr ""
+msgstr "輔助文字顏色 (遊標所在行):"
 
 #: tfrmoptionstreeviewmenucolor.lblshortcutcolor.caption
 msgid "Shortcut color:"
-msgstr ""
+msgstr "快捷鍵顏色:"
 
 #: tfrmoptionstreeviewmenucolor.lblshortcutundercursor.caption
 msgid "Shortcut under cursor:"
-msgstr ""
+msgstr "快捷鍵顏色 (遊標所在行):"
 
 #: tfrmoptionstreeviewmenucolor.lblunselectabletextcolor.caption
 msgid "Unselectable text color:"
-msgstr ""
+msgstr "無法選擇文字的顏色:"
 
 #: tfrmoptionstreeviewmenucolor.lblunselectableundercursor.caption
 msgid "Unselectable under cursor:"
-msgstr ""
+msgstr "無法選擇文字的顏色 (遊標所在行):"
 
 #: tfrmoptionstreeviewmenucolor.treeviewmenusample.hint
 msgid "Change color on left and you'll see here a preview of what your Tree View Menus will look likes with this sample."
-msgstr ""
+msgstr "變更左側的顏色，您將在此處看到預覽效果。"
 
 #: tfrmoptionsviewer.gbinternalviewer.caption
 msgid "Internal viewer options"
-msgstr ""
+msgstr "選項"
 
 #: tfrmoptionsviewer.lblnumbercolumnsviewer.caption
 msgctxt "TFRMOPTIONSVIEWER.LBLNUMBERCOLUMNSVIEWER.CAPTION"
@@ -8394,8 +8557,6 @@ msgid "Pack files"
 msgstr "壓縮檔案"
 
 #: tfrmpackdlg.cbcreateseparatearchives.caption
-#, fuzzy
-#| msgid "Create separate archives, o&ne per selected file/dir"
 msgid "C&reate separate archives, one per selected file/dir"
 msgstr "替每個選取的檔案/資料夾建立各自的壓縮檔案 (&R)"
 
@@ -8409,18 +8570,12 @@ msgid "Encr&ypt"
 msgstr "加密 (&Y)"
 
 #: tfrmpackdlg.cbmovetoarchive.caption
-#, fuzzy
-#| msgid "M&ove to archive"
 msgid "Mo&ve to archive"
 msgstr "移動到壓縮檔 (&V)"
 
 #: tfrmpackdlg.cbmultivolume.caption
 msgid "&Multiple disk archive"
 msgstr "分片壓縮 (&M)"
-
-#: tfrmpackdlg.cbotherplugins.caption
-msgid "=>"
-msgstr "=>"
 
 #: tfrmpackdlg.cbputintarfirst.caption
 msgid "P&ut in the TAR archive first"
@@ -8443,8 +8598,6 @@ msgid "Packer"
 msgstr "壓縮程式"
 
 #: tfrmpackinfodlg.btnclose.caption
-#, fuzzy
-#| msgid "Close"
 msgctxt "TFRMPACKINFODLG.BTNCLOSE.CAPTION"
 msgid "&Close"
 msgstr "關閉 (&C)"
@@ -8543,6 +8696,14 @@ msgstr "Aa"
 msgid "Case Sensitive"
 msgstr "大小寫視為相異"
 
+#: tfrmquicksearch.sbdiacritics.caption
+msgid "Ďï"
+msgstr ""
+
+#: tfrmquicksearch.sbdiacritics.hint
+msgid "Diacritics and ligatures"
+msgstr "變音和連字"
+
 #: tfrmquicksearch.sbdirectories.caption
 msgid "D"
 msgstr "D"
@@ -8599,13 +8760,11 @@ msgid "Use &content plugins, combine with:"
 msgstr ""
 
 #: tfrmsearchplugin.lblfield.caption
-#, fuzzy
 msgctxt "tfrmsearchplugin.lblfield.caption"
 msgid "Field"
 msgstr "欄位"
 
 #: tfrmsearchplugin.lbloperator.caption
-#, fuzzy
 msgctxt "tfrmsearchplugin.lbloperator.caption"
 msgid "Operator"
 msgstr "操作符"
@@ -8616,7 +8775,6 @@ msgid "Plugin"
 msgstr "插件"
 
 #: tfrmsearchplugin.lblvalue.caption
-#, fuzzy
 msgctxt "tfrmsearchplugin.lblvalue.caption"
 msgid "Value"
 msgstr "值"
@@ -8630,31 +8788,26 @@ msgid "&OR (any match)"
 msgstr ""
 
 #: tfrmselectduplicates.btnapply.caption
-#, fuzzy
 msgctxt "tfrmselectduplicates.btnapply.caption"
 msgid "&Apply"
 msgstr "套用 (&A)"
 
 #: tfrmselectduplicates.btncancel.caption
-#, fuzzy
 msgctxt "tfrmselectduplicates.btncancel.caption"
 msgid "&Cancel"
 msgstr "取消 (&C)"
 
 #: tfrmselectduplicates.btnexcludemask.hint
-#, fuzzy
 msgctxt "tfrmselectduplicates.btnexcludemask.hint"
 msgid "Template..."
 msgstr "範本..."
 
 #: tfrmselectduplicates.btnincludemask.hint
-#, fuzzy
 msgctxt "tfrmselectduplicates.btnincludemask.hint"
 msgid "Template..."
 msgstr "範本..."
 
 #: tfrmselectduplicates.btnok.caption
-#, fuzzy
 msgctxt "tfrmselectduplicates.btnok.caption"
 msgid "&OK"
 msgstr "確定 (&O)"
@@ -8668,7 +8821,6 @@ msgid "&Leave at least one file in each group unselected:"
 msgstr ""
 
 #: tfrmselectduplicates.cmbincludemask.text
-#, fuzzy
 msgctxt "tfrmselectduplicates.cmbincludemask.text"
 msgid "*"
 msgstr "*"
@@ -8688,6 +8840,26 @@ msgstr ""
 #: tfrmselectduplicates.lblsecondmethod.caption
 msgid "&2."
 msgstr ""
+
+#: tfrmselectfileproperties.chkattributes.caption
+msgctxt "tfrmselectfileproperties.chkattributes.caption"
+msgid "File &attributes"
+msgstr "檔案屬性 (&A)"
+
+#: tfrmselectfileproperties.chkpermissions.caption
+msgctxt "tfrmselectfileproperties.chkpermissions.caption"
+msgid "&Permissions /  Ownership"
+msgstr "權限/擁有者 (&P)"
+
+#: tfrmselectfileproperties.chktime.caption
+msgctxt "tfrmselectfileproperties.chktime.caption"
+msgid "&Timestamp (date+time)"
+msgstr "日期時間 (&T)"
+
+#: tfrmselectfileproperties.chkxattributes.caption
+msgctxt "tfrmselectfileproperties.chkxattributes.caption"
+msgid "&Extended attributes"
+msgstr "擴展屬性 (&E)"
 
 #: tfrmselectpathrange.buttonpanel.cancelbutton.caption
 msgctxt "tfrmselectpathrange.buttonpanel.cancelbutton.caption"
@@ -8754,8 +8926,6 @@ msgid "Result:"
 msgstr ""
 
 #: tfrmselecttextrange.lblselecttext.caption
-#, fuzzy
-#| msgid "Select the characters to insert:"
 msgid "&Select the characters to insert:"
 msgstr "選擇要插入的字元: (&S)"
 
@@ -8786,11 +8956,29 @@ msgid "The s&tart"
 msgstr ""
 
 #: tfrmsetfileproperties.btncancel.caption
-#, fuzzy
-#| msgid "Cancel"
 msgctxt "TFRMSETFILEPROPERTIES.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "取消 (&C)"
+
+#: tfrmsetfileproperties.btnloadadv.caption
+msgctxt "tfrmsetfileproperties.btnloadadv.caption"
+msgid "Advanced(&0)..."
+msgstr "高級(&0)..."
+
+#: tfrmsetfileproperties.btnloadfromclipboard.caption
+msgctxt "tfrmsetfileproperties.btnloadfromclipboard.caption"
+msgid "First file in clipboard(&3)"
+msgstr "剪貼簿中的首個檔案(&3)"
+
+#: tfrmsetfileproperties.btnloadfromsource.caption
+msgctxt "tfrmsetfileproperties.btnloadfromsource.caption"
+msgid "File under cursor in active panel (source)(&1)"
+msgstr "現用面板（來源）中遊標下的檔案(&1)"
+
+#: tfrmsetfileproperties.btnloadfromtarget.caption
+msgctxt "tfrmsetfileproperties.btnloadfromtarget.caption"
+msgid "File in target(&2)"
+msgstr "目標面板中的檔案(&2)"
 
 #: tfrmsetfileproperties.btnok.caption
 msgctxt "TFRMSETFILEPROPERTIES.BTNOK.CAPTION"
@@ -8798,7 +8986,6 @@ msgid "&OK"
 msgstr "確定 (&O)"
 
 #: tfrmsetfileproperties.caption
-#, fuzzy
 msgctxt "TFRMSETFILEPROPERTIES.CAPTION"
 msgid "Change attributes"
 msgstr "變更屬性"
@@ -8811,7 +8998,7 @@ msgstr "SGID"
 #: tfrmsetfileproperties.cbsticky.caption
 msgctxt "TFRMSETFILEPROPERTIES.CBSTICKY.CAPTION"
 msgid "Sticky"
-msgstr "Sticky"
+msgstr "黏滯位"
 
 #: tfrmsetfileproperties.cbsuid.caption
 msgctxt "TFRMSETFILEPROPERTIES.CBSUID.CAPTION"
@@ -8819,7 +9006,6 @@ msgid "SUID"
 msgstr "SUID"
 
 #: tfrmsetfileproperties.chkarchive.caption
-#, fuzzy
 msgctxt "TFRMSETFILEPROPERTIES.CHKARCHIVE.CAPTION"
 msgid "Archive"
 msgstr "封存"
@@ -8830,7 +9016,6 @@ msgid "Created:"
 msgstr "建立時間:"
 
 #: tfrmsetfileproperties.chkhidden.caption
-#, fuzzy
 msgctxt "TFRMSETFILEPROPERTIES.CHKHIDDEN.CAPTION"
 msgid "Hidden"
 msgstr "隱藏"
@@ -8846,7 +9031,6 @@ msgid "Modified:"
 msgstr "修改時間:"
 
 #: tfrmsetfileproperties.chkreadonly.caption
-#, fuzzy
 msgctxt "TFRMSETFILEPROPERTIES.CHKREADONLY.CAPTION"
 msgid "Read only"
 msgstr "唯讀"
@@ -8856,10 +9040,14 @@ msgid "Including subfolders"
 msgstr "包含子資料夾"
 
 #: tfrmsetfileproperties.chksystem.caption
-#, fuzzy
 msgctxt "TFRMSETFILEPROPERTIES.CHKSYSTEM.CAPTION"
 msgid "System"
 msgstr "系統"
+
+#: tfrmsetfileproperties.gbloadattributes.caption
+msgctxt "tfrmsetfileproperties.gbloadattributes.caption"
+msgid "Load attributes from"
+msgstr "從中載入屬性"
 
 #: tfrmsetfileproperties.gbtimesamp.caption
 msgid "Timestamp properties"
@@ -8878,7 +9066,7 @@ msgstr "屬性"
 #: tfrmsetfileproperties.lblattrbitsstr.caption
 msgctxt "TFRMSETFILEPROPERTIES.LBLATTRBITSSTR.CAPTION"
 msgid "Bits:"
-msgstr "Bits:"
+msgstr "特殊位元:"
 
 #: tfrmsetfileproperties.lblattrgroupstr.caption
 msgctxt "TFRMSETFILEPROPERTIES.LBLATTRGROUPSTR.CAPTION"
@@ -8916,7 +9104,6 @@ msgid "Execute"
 msgstr "執行"
 
 #: tfrmsetfileproperties.lblmodeinfo.caption
-#, fuzzy
 msgctxt "tfrmsetfileproperties.lblmodeinfo.caption"
 msgid "(gray field means unchanged value)"
 msgstr "(灰色欄位代表不可改變的數值)"
@@ -8951,6 +9138,15 @@ msgctxt "tfrmsetfileproperties.zvlastwritedatetime.textfornulldate"
 msgid " "
 msgstr ""
 
+#: tfrmsetfilepropertiesadvload.gbloadattributes.caption
+msgid "Load these attributes"
+msgstr "載入以下屬性"
+
+#: tfrmsetfilepropertiesadvload.rgloadfrom.caption
+msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
+msgid "Load attributes from"
+msgstr "從下列檔案中載入屬性"
+
 #: tfrmsortanything.btnsort.caption
 msgid "&Sort"
 msgstr ""
@@ -8976,7 +9172,7 @@ msgstr ""
 #: tfrmsplitter.btnrelativeftchoice.hint
 msgctxt "tfrmsplitter.btnrelativeftchoice.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmsplitter.caption
 msgctxt "TFRMSPLITTER.CAPTION"
@@ -8985,7 +9181,7 @@ msgstr "分割"
 
 #: tfrmsplitter.cbrequireacrc32verificationfile.caption
 msgid "Require a CRC32 verification file"
-msgstr ""
+msgstr "需要 CRC32 驗證文件"
 
 #: tfrmsplitter.cmbxsize.text
 msgid "1457664B - 3.5\""
@@ -8996,10 +9192,8 @@ msgid "Size and number of parts"
 msgstr "分割檔大小及數量"
 
 #: tfrmsplitter.lbdirtarget.caption
-#, fuzzy
-#| msgid "Directory &target"
 msgid "Split the file to directory:"
-msgstr "目標資料夾 (&T)"
+msgstr "分割檔案到資料夾:"
 
 #: tfrmsplitter.lblnumberparts.caption
 msgid "&Number of parts"
@@ -9007,22 +9201,22 @@ msgstr "分割檔數量 (&N)"
 
 #: tfrmsplitter.rbtnbyte.caption
 msgid "&Bytes"
-msgstr ""
+msgstr "位元組 (&B)"
 
 #: tfrmsplitter.rbtngigab.caption
 msgctxt "TFRMSPLITTER.RBTNGIGAB.CAPTION"
 msgid "&Gigabytes"
-msgstr "&Gigabytes"
+msgstr "千兆位元組 (&G)"
 
 #: tfrmsplitter.rbtnkilob.caption
 msgctxt "TFRMSPLITTER.RBTNKILOB.CAPTION"
 msgid "&Kilobytes"
-msgstr "&Kilobytes"
+msgstr "千位元組 (&K)"
 
 #: tfrmsplitter.rbtnmegab.caption
 msgctxt "TFRMSPLITTER.RBTNMEGAB.CAPTION"
 msgid "&Megabytes"
-msgstr "&Megabytes"
+msgstr "百萬位元組 (&M)"
 
 #: tfrmstartingsplash.caption
 msgctxt "tfrmstartingsplash.caption"
@@ -9035,7 +9229,6 @@ msgid "Build"
 msgstr "構建"
 
 #: tfrmstartingsplash.lblcommit.caption
-#, fuzzy
 msgctxt "tfrmstartingsplash.lblcommit.caption"
 msgid "Commit"
 msgstr "提交"
@@ -9078,8 +9271,6 @@ msgid "WidgetsetVer"
 msgstr ""
 
 #: tfrmsymlink.btncancel.caption
-#, fuzzy
-#| msgid "Cancel"
 msgctxt "TFRMSYMLINK.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "取消 (&C)"
@@ -9095,65 +9286,69 @@ msgstr "建立符號連結"
 
 #: tfrmsymlink.chkuserelativepath.caption
 msgid "Use &relative path when possible"
-msgstr ""
+msgstr "盡可能使用相對路徑 (&R)"
 
 #: tfrmsymlink.lblexistingfile.caption
-#, fuzzy
-#| msgid "Destination that the link will point to"
 msgctxt "TFRMSYMLINK.LBLEXISTINGFILE.CAPTION"
 msgid "&Destination that the link will point to"
 msgstr "連結目標 (&D)"
 
 #: tfrmsymlink.lbllinktocreate.caption
-#, fuzzy
-#| msgid "Link name"
 msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "連結名稱 (&L)"
 
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr "複製檔案內容 -> (從左到右)"
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr "複製檔案內容 <- (從右到左)"
+
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
-msgstr ""
+msgstr "兩側均刪除"
 
 #: tfrmsyncdirsdlg.actdeleteleft.caption
 msgid "<- Delete left"
-msgstr ""
+msgstr "<- 刪除左側"
 
 #: tfrmsyncdirsdlg.actdeleteright.caption
 msgid "-> Delete right"
-msgstr ""
+msgstr "-> 刪除右側"
 
 #: tfrmsyncdirsdlg.actselectclear.caption
 msgid "Remove selection"
-msgstr ""
+msgstr "取消選擇"
 
 #: tfrmsyncdirsdlg.actselectcopydefault.caption
 msgid "Select for copying (default direction)"
-msgstr ""
+msgstr "選擇複製 (預設方向)"
 
 #: tfrmsyncdirsdlg.actselectcopylefttoright.caption
 msgid "Select for copying -> (left to right)"
-msgstr ""
+msgstr "選擇複製 -> (從左到右)"
 
 #: tfrmsyncdirsdlg.actselectcopyreverse.caption
 msgid "Reverse copy direction"
-msgstr ""
+msgstr "反轉複製方向"
 
 #: tfrmsyncdirsdlg.actselectcopyrighttoleft.caption
 msgid "Select for copying <- (right to left)"
-msgstr ""
+msgstr "選擇複製 <- (從右到左)"
 
 #: tfrmsyncdirsdlg.actselectdeleteboth.caption
 msgid "Select for deleting <-> (both)"
-msgstr ""
+msgstr "選擇刪除 <-> (兩側)"
 
 #: tfrmsyncdirsdlg.actselectdeleteleft.caption
 msgid "Select for deleting <- (left)"
-msgstr ""
+msgstr "選擇刪除 <- (左側)"
 
 #: tfrmsyncdirsdlg.actselectdeleteright.caption
 msgid "Select for deleting -> (right)"
-msgstr ""
+msgstr "選擇刪除 -> (右側)"
 
 #: tfrmsyncdirsdlg.btnclose.caption
 msgctxt "tfrmsyncdirsdlg.btnclose.caption"
@@ -9166,7 +9361,6 @@ msgid "Compare"
 msgstr "比較"
 
 #: tfrmsyncdirsdlg.btnsearchtemplate.hint
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.btnsearchtemplate.hint"
 msgid "Template..."
 msgstr "範本..."
@@ -9181,50 +9375,49 @@ msgid "Synchronize directories"
 msgstr "同步資料夾"
 
 #: tfrmsyncdirsdlg.cbextfilter.text
-#, fuzzy
-#| msgid "*.*"
 msgctxt "tfrmsyncdirsdlg.cbextfilter.text"
 msgid "*"
-msgstr "*.*"
+msgstr "*"
 
 #: tfrmsyncdirsdlg.chkasymmetric.caption
 msgid "asymmetric"
-msgstr ""
+msgstr "單向鏡像(保持左側不變)"
 
 #: tfrmsyncdirsdlg.chkbycontent.caption
 msgid "by content"
-msgstr ""
+msgstr "比較內容"
+
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr "空資料夾"
 
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
-msgstr ""
+msgstr "忽略日期"
 
 #: tfrmsyncdirsdlg.chkonlyselected.caption
 msgid "only selected"
-msgstr ""
+msgstr "僅選中的檔案"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
-msgstr ""
+msgid "subdirs"
+msgstr "子資料夾"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
 msgid "Show:"
-msgstr ""
+msgstr "顯示:"
 
 #: tfrmsyncdirsdlg.headerdg.columns[0].title.caption
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.headerdg.columns[0].title.caption"
 msgid "Name"
 msgstr "名稱"
 
 #: tfrmsyncdirsdlg.headerdg.columns[1].title.caption
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.headerdg.columns[1].title.caption"
 msgid "Size"
 msgstr "大小"
 
 #: tfrmsyncdirsdlg.headerdg.columns[2].title.caption
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.headerdg.columns[2].title.caption"
 msgid "Date"
 msgstr "日期"
@@ -9234,26 +9427,23 @@ msgid "<=>"
 msgstr ""
 
 #: tfrmsyncdirsdlg.headerdg.columns[4].title.caption
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.headerdg.columns[4].title.caption"
 msgid "Date"
 msgstr "日期"
 
 #: tfrmsyncdirsdlg.headerdg.columns[5].title.caption
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.headerdg.columns[5].title.caption"
 msgid "Size"
 msgstr "大小"
 
 #: tfrmsyncdirsdlg.headerdg.columns[6].title.caption
-#, fuzzy
 msgctxt "tfrmsyncdirsdlg.headerdg.columns[6].title.caption"
 msgid "Name"
 msgstr "名稱"
 
 #: tfrmsyncdirsdlg.label1.caption
 msgid "(in main window)"
-msgstr ""
+msgstr "(在主視窗)"
 
 #: tfrmsyncdirsdlg.menuitemcompare.caption
 msgctxt "tfrmsyncdirsdlg.menuitemcompare.caption"
@@ -9262,11 +9452,11 @@ msgstr "比較"
 
 #: tfrmsyncdirsdlg.menuitemviewleft.caption
 msgid "View left"
-msgstr ""
+msgstr "檢視左側"
 
 #: tfrmsyncdirsdlg.menuitemviewright.caption
 msgid "View right"
-msgstr ""
+msgstr "檢視右側"
 
 #: tfrmsyncdirsdlg.sbcopyleft.caption
 msgctxt "tfrmsyncdirsdlg.sbcopyleft.caption"
@@ -9280,7 +9470,7 @@ msgstr ">"
 
 #: tfrmsyncdirsdlg.sbduplicates.caption
 msgid "duplicates"
-msgstr ""
+msgstr "共有的檔案"
 
 #: tfrmsyncdirsdlg.sbequal.caption
 msgctxt "tfrmsyncdirsdlg.sbequal.caption"
@@ -9294,11 +9484,15 @@ msgstr ""
 
 #: tfrmsyncdirsdlg.sbsingles.caption
 msgid "singles"
+msgstr "獨有的檔案"
+
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
 msgstr ""
 
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
-msgstr ""
+msgstr "請按「比較」開始"
 
 #: tfrmsyncdirsperformdlg.caption
 msgctxt "tfrmsyncdirsperformdlg.caption"
@@ -9307,7 +9501,24 @@ msgstr "同步"
 
 #: tfrmsyncdirsperformdlg.chkconfirmoverwrites.caption
 msgid "Confirm overwrites"
-msgstr ""
+msgstr "確認覆蓋"
+
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr "左邊: 刪除所有空白資料夾"
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr "右邊: 刪除所有空白資料夾"
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr "校驗"
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr "複製以下檔案內容:"
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
@@ -9316,43 +9527,43 @@ msgstr "樹形檢視選單"
 
 #: tfrmtreeviewmenu.lblsearchingentry.caption
 msgid "Select your hot directory:"
-msgstr ""
+msgstr "選擇常用資料夾:"
 
 #: tfrmtreeviewmenu.pmicasesensitive.caption
 msgid "Search is case sensitive"
-msgstr ""
+msgstr "搜尋時區分大小寫"
 
 #: tfrmtreeviewmenu.pmifullcollapse.caption
 msgid "Full collapse"
-msgstr ""
+msgstr "完全摺疊"
 
 #: tfrmtreeviewmenu.pmifullexpand.caption
 msgid "Full expand"
-msgstr ""
+msgstr "完全展開"
 
 #: tfrmtreeviewmenu.pmiignoreaccents.caption
 msgid "Search ignore accents and ligatures"
-msgstr ""
+msgstr "搜尋時忽略變音符號和連字"
 
 #: tfrmtreeviewmenu.pminotcasesensitive.caption
 msgid "Search is not case sensitive"
-msgstr ""
+msgstr "搜尋時不區分大小寫"
 
 #: tfrmtreeviewmenu.pminotignoreaccents.caption
 msgid "Search is strict regarding accents and ligatures"
-msgstr ""
+msgstr "搜尋時區分重音和連字"
 
 #: tfrmtreeviewmenu.pminotshowwholebranchifmatch.caption
 msgid "Don't show the branch content \"just\" because the searched string is found in the branche name"
-msgstr ""
+msgstr "不顯示分支內容, 因為要搜尋的字串在分支名稱中找到"
 
 #: tfrmtreeviewmenu.pmishowwholebranchifmatch.caption
 msgid "If searched string is found in a branch name, show the whole branch even if elements don't match"
-msgstr ""
+msgstr "如果在分支名稱中找到了搜尋字串，則顯示整個分支即使其中的元素不符"
 
 #: tfrmtreeviewmenu.tbcancelandquit.hint
 msgid "Close Tree View Menu"
-msgstr ""
+msgstr "關閉樹形檢視選單"
 
 #: tfrmtreeviewmenu.tbconfigurationtreeviewmenus.hint
 msgctxt "tfrmtreeviewmenu.tbconfigurationtreeviewmenus.hint"
@@ -9365,34 +9576,24 @@ msgid "Configuration of Tree View Menu Colors"
 msgstr "樹形檢視選單顏色配置"
 
 #: tfrmtweakplugin.btnadd.caption
-#, fuzzy
-#| msgid "Add new"
 msgid "A&dd new"
-msgstr "增加"
+msgstr "增加 (&D)"
 
 #: tfrmtweakplugin.btncancel.caption
-#, fuzzy
-#| msgid "Cancel"
 msgctxt "TFRMTWEAKPLUGIN.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "取消 (&C)"
 
 #: tfrmtweakplugin.btnchange.caption
-#, fuzzy
-#| msgid "Change"
 msgid "C&hange"
 msgstr "變更 (&H)"
 
 #: tfrmtweakplugin.btndefault.caption
-#, fuzzy
-#| msgid "Default"
 msgctxt "tfrmtweakplugin.btndefault.caption"
 msgid "De&fault"
 msgstr "預設值 (&F)"
 
 #: tfrmtweakplugin.btnok.caption
-#, fuzzy
-#| msgid "OK"
 msgctxt "TFRMTWEAKPLUGIN.BTNOK.CAPTION"
 msgid "&OK"
 msgstr "確定 (&O)"
@@ -9400,16 +9601,14 @@ msgstr "確定 (&O)"
 #: tfrmtweakplugin.btnrelativeplugin1.hint
 msgctxt "tfrmtweakplugin.btnrelativeplugin1.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmtweakplugin.btnrelativeplugin2.hint
 msgctxt "tfrmtweakplugin.btnrelativeplugin2.hint"
 msgid "Some functions to select appropriate path"
-msgstr ""
+msgstr "選擇合適路徑的功能"
 
 #: tfrmtweakplugin.btnremove.caption
-#, fuzzy
-#| msgid "Remove"
 msgctxt "TFRMTWEAKPLUGIN.BTNREMOVE.CAPTION"
 msgid "&Remove"
 msgstr "移除 (&R)"
@@ -9420,75 +9619,51 @@ msgid "Tweak plugin"
 msgstr "調整插件"
 
 #: tfrmtweakplugin.cbpk_caps_by_content.caption
-#, fuzzy
-#| msgid "Detect archive type by content"
 msgid "De&tect archive type by content"
 msgstr "依內容檢測壓縮類型 (&T)"
 
 #: tfrmtweakplugin.cbpk_caps_delete.caption
-#, fuzzy
-#| msgid "Can delete files"
 msgid "Can de&lete files"
 msgstr "可以刪除檔案 (&L)"
 
 #: tfrmtweakplugin.cbpk_caps_encrypt.caption
-#, fuzzy
-#| msgid "Supports encryption"
 msgid "Supports e&ncryption"
 msgstr "支持加密 (&N)"
 
 #: tfrmtweakplugin.cbpk_caps_hide.caption
-#, fuzzy
-#| msgid "Show as normal files (hide packer icon)"
 msgid "Sho&w as normal files (hide packer icon)"
 msgstr "顯示為普通檔案 (隱藏壓縮器圖示) (&W)"
 
 #: tfrmtweakplugin.cbpk_caps_mempack.caption
-#, fuzzy
-#| msgid "Supports packing in memory"
 msgid "Supports pac&king in memory"
 msgstr "支持在記憶體進行壓縮 (&K)"
 
 #: tfrmtweakplugin.cbpk_caps_modify.caption
-#, fuzzy
-#| msgid "Can modify existing archives"
 msgid "Can &modify existing archives"
 msgstr "可以修改已存在的壓縮檔 (&M)"
 
 #: tfrmtweakplugin.cbpk_caps_multiple.caption
-#, fuzzy
-#| msgid "Archive can contain multiple files"
 msgid "&Archive can contain multiple files"
 msgstr "壓縮檔可包含複數檔案 (&A)"
 
 #: tfrmtweakplugin.cbpk_caps_new.caption
-#, fuzzy
-#| msgid "Can create new archives"
 msgid "Can create new archi&ves"
 msgstr "可以建立新壓縮檔 (&V)"
 
 #: tfrmtweakplugin.cbpk_caps_options.caption
-#, fuzzy
-#| msgid "Supports the options dialogbox"
 msgid "S&upports the options dialogbox"
 msgstr "支持選項對話盒 (&U)"
 
 #: tfrmtweakplugin.cbpk_caps_searchtext.caption
-#, fuzzy
-#| msgid "Allow searching for text in archives"
 msgid "Allow searchin&g for text in archives"
-msgstr "允許在壓縮檔搜尋文字 (&G)"
+msgstr "允許在壓縮檔搜尋文字"
 
 #: tfrmtweakplugin.lbldescription.caption
-#, fuzzy
-#| msgid "Description:"
 msgctxt "TFRMTWEAKPLUGIN.LBLDESCRIPTION.CAPTION"
 msgid "&Description:"
 msgstr "描述 (&D):"
 
 #: tfrmtweakplugin.lbldetectstr.caption
-#, fuzzy
-#| msgid "Detect string:"
 msgid "D&etect string:"
 msgstr "檢測字串 (&E):"
 
@@ -9502,8 +9677,6 @@ msgid "Flags:"
 msgstr "旗標:"
 
 #: tfrmtweakplugin.lblname.caption
-#, fuzzy
-#| msgid "Name:"
 msgctxt "TFRMTWEAKPLUGIN.LBLNAME.CAPTION"
 msgid "&Name:"
 msgstr "名稱 (&N):"
@@ -9546,7 +9719,6 @@ msgid "Copy File"
 msgstr "複製檔案"
 
 #: tfrmviewer.actcopytoclipboard.caption
-#, fuzzy
 msgctxt "tfrmviewer.actcopytoclipboard.caption"
 msgid "Copy To Clipboard"
 msgstr "複製到剪貼簿"
@@ -9566,19 +9738,16 @@ msgid "Delete File"
 msgstr "刪除檔案"
 
 #: tfrmviewer.actexitviewer.caption
-#, fuzzy
 msgctxt "tfrmviewer.actexitviewer.caption"
 msgid "E&xit"
 msgstr "離開 (&X)"
 
 #: tfrmviewer.actfind.caption
-#, fuzzy
 msgctxt "tfrmviewer.actfind.caption"
 msgid "Find"
 msgstr "尋找"
 
 #: tfrmviewer.actfindnext.caption
-#, fuzzy
 msgctxt "tfrmviewer.actfindnext.caption"
 msgid "Find next"
 msgstr "找下一個"
@@ -9589,19 +9758,16 @@ msgid "Find previous"
 msgstr "找上一個"
 
 #: tfrmviewer.actfullscreen.caption
-#, fuzzy
 msgctxt "tfrmviewer.actfullscreen.caption"
 msgid "Full Screen"
 msgstr "全螢幕"
 
 #: tfrmviewer.actgotoline.caption
-#, fuzzy
 msgctxt "tfrmviewer.actgotoline.caption"
 msgid "Goto Line..."
 msgstr "跳轉到指定行..."
 
 #: tfrmviewer.actgotoline.hint
-#, fuzzy
 msgctxt "tfrmviewer.actgotoline.hint"
 msgid "Goto Line"
 msgstr "跳轉到指定行"
@@ -9634,7 +9800,6 @@ msgid "Mirror Horizontally"
 msgstr ""
 
 #: tfrmviewer.actmirrorhorz.hint
-#, fuzzy
 msgctxt "tfrmviewer.actmirrorhorz.hint"
 msgid "Mirror"
 msgstr "水平翻轉"
@@ -9654,7 +9819,6 @@ msgid "Move File"
 msgstr "移動檔案"
 
 #: tfrmviewer.actpreview.caption
-#, fuzzy
 msgctxt "tfrmviewer.actpreview.caption"
 msgid "Preview"
 msgstr "預覽"
@@ -9677,49 +9841,36 @@ msgid "Reload current file"
 msgstr "重新載入目前檔案"
 
 #: tfrmviewer.actrotate180.caption
-#, fuzzy
-#| msgid "Rotate 180"
 msgctxt "TFRMVIEWER.ACTROTATE180.CAPTION"
 msgid "+ 180"
-msgstr "旋轉180度"
+msgstr ""
 
 #: tfrmviewer.actrotate180.hint
-#, fuzzy
-#| msgid "Rotate 180"
 msgctxt "TFRMVIEWER.ACTROTATE180.HINT"
 msgid "Rotate 180 degrees"
 msgstr "旋轉180度"
 
 #: tfrmviewer.actrotate270.caption
-#, fuzzy
-#| msgid "Rotate 270"
 msgctxt "TFRMVIEWER.ACTROTATE270.CAPTION"
 msgid "- 90"
-msgstr "旋轉270度"
+msgstr ""
 
 #: tfrmviewer.actrotate270.hint
-#, fuzzy
-#| msgid "Rotate 270"
 msgctxt "TFRMVIEWER.ACTROTATE270.HINT"
 msgid "Rotate -90 degrees"
-msgstr "旋轉270度"
+msgstr "旋轉-90度"
 
 #: tfrmviewer.actrotate90.caption
-#, fuzzy
-#| msgid "Rotate 90"
 msgctxt "TFRMVIEWER.ACTROTATE90.CAPTION"
 msgid "+ 90"
-msgstr "旋轉90度"
+msgstr ""
 
 #: tfrmviewer.actrotate90.hint
-#, fuzzy
-#| msgid "Rotate 90"
 msgctxt "TFRMVIEWER.ACTROTATE90.HINT"
 msgid "Rotate +90 degrees"
 msgstr "旋轉90度"
 
 #: tfrmviewer.actsave.caption
-#, fuzzy
 msgctxt "tfrmviewer.actsave.caption"
 msgid "Save"
 msgstr "儲存"
@@ -9734,7 +9885,6 @@ msgid "Save File As..."
 msgstr "另存新檔..."
 
 #: tfrmviewer.actscreenshot.caption
-#, fuzzy
 msgctxt "tfrmviewer.actscreenshot.caption"
 msgid "Screenshot"
 msgstr "截圖"
@@ -9748,72 +9898,64 @@ msgid "Delay 5 sec"
 msgstr ""
 
 #: tfrmviewer.actselectall.caption
-#, fuzzy
 msgctxt "tfrmviewer.actselectall.caption"
 msgid "Select All"
 msgstr "全選"
 
 #: tfrmviewer.actshowasbin.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowasbin.caption"
 msgid "Show as &Bin"
 msgstr "顯示為二進制 (&B)"
 
 #: tfrmviewer.actshowasbook.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowasbook.caption"
 msgid "Show as B&ook"
 msgstr "顯示為閱讀模式 (&O)"
 
 #: tfrmviewer.actshowasdec.caption
 msgid "Show as &Dec"
-msgstr ""
+msgstr "顯示為十進制 (&D)"
 
 #: tfrmviewer.actshowashex.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowashex.caption"
 msgid "Show as &Hex"
 msgstr "顯示為十六進制 (&H)"
 
 #: tfrmviewer.actshowastext.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowastext.caption"
 msgid "Show as &Text"
 msgstr "顯示為文字 (&T)"
 
 #: tfrmviewer.actshowaswraptext.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowaswraptext.caption"
 msgid "Show as &Wrap text"
-msgstr "顯示為自動換行文字 (&W)"
+msgstr "自動換行 (&W)"
 
 #: tfrmviewer.actshowcaret.caption
 msgid "Show text c&ursor"
-msgstr ""
+msgstr "顯示文字遊標 (&U)"
 
 #: tfrmviewer.actshowcode.caption
 msgid "Code"
-msgstr ""
+msgstr "程式碼"
 
 #: tfrmviewer.actshowgraphics.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowgraphics.caption"
 msgid "Graphics"
 msgstr "圖像"
 
 #: tfrmviewer.actshowoffice.caption
 msgid "Office XML (text only)"
-msgstr ""
+msgstr "Office XML (僅文本)"
 
 #: tfrmviewer.actshowplugins.caption
-#, fuzzy
 msgctxt "tfrmviewer.actshowplugins.caption"
 msgid "Plugins"
 msgstr "插件"
 
 #: tfrmviewer.actshowtransparency.caption
 msgid "Show transparenc&y"
-msgstr ""
+msgstr "顯示透明度 (&Y)"
 
 #: tfrmviewer.actstretchimage.caption
 msgctxt "TFRMVIEWER.ACTSTRETCHIMAGE.CAPTION"
@@ -9830,7 +9972,6 @@ msgid "Stretch only large"
 msgstr ""
 
 #: tfrmviewer.actundo.caption
-#, fuzzy
 msgctxt "tfrmviewer.actundo.caption"
 msgid "Undo"
 msgstr "復原"
@@ -9842,14 +9983,14 @@ msgstr "復原"
 
 #: tfrmviewer.actwraptext.caption
 msgid "&Wrap text"
-msgstr ""
+msgstr "自動換行 (&W)"
 
 #: tfrmviewer.actzoom.caption
+msgctxt "tfrmviewer.actzoom.caption"
 msgid "Zoom"
-msgstr ""
+msgstr "縮放"
 
 #: tfrmviewer.actzoomin.caption
-#, fuzzy
 msgctxt "tfrmviewer.actzoomin.caption"
 msgid "Zoom In"
 msgstr "放大"
@@ -9857,10 +9998,9 @@ msgstr "放大"
 #: tfrmviewer.actzoomin.hint
 msgctxt "tfrmviewer.actzoomin.hint"
 msgid "Zoom In"
-msgstr ""
+msgstr "放大"
 
 #: tfrmviewer.actzoomout.caption
-#, fuzzy
 msgctxt "tfrmviewer.actzoomout.caption"
 msgid "Zoom Out"
 msgstr "縮小"
@@ -9868,10 +10008,9 @@ msgstr "縮小"
 #: tfrmviewer.actzoomout.hint
 msgctxt "tfrmviewer.actzoomout.hint"
 msgid "Zoom Out"
-msgstr ""
+msgstr "縮小"
 
 #: tfrmviewer.btncuttuimage.hint
-#, fuzzy
 msgid "Crop"
 msgstr "裁剪"
 
@@ -9899,7 +10038,6 @@ msgid "Paint"
 msgstr "繪圖"
 
 #: tfrmviewer.btnpenwidth.caption
-#, fuzzy
 msgctxt "tfrmviewer.btnpenwidth.caption"
 msgid "1"
 msgstr "1"
@@ -9917,7 +10055,6 @@ msgid "Resize"
 msgstr "調整大小"
 
 #: tfrmviewer.btnslideshow.caption
-#, fuzzy
 msgctxt "tfrmviewer.btnslideshow.caption"
 msgid "Slide Show"
 msgstr "投影片放映"
@@ -9956,7 +10093,6 @@ msgid "&Image"
 msgstr "圖片(&I)"
 
 #: tfrmviewer.mipen.caption
-#, fuzzy
 msgctxt "tfrmviewer.mipen.caption"
 msgid "Pen"
 msgstr "鉛筆"
@@ -9966,7 +10102,6 @@ msgid "Rect"
 msgstr ""
 
 #: tfrmviewer.mirotate.caption
-#, fuzzy
 msgid "Rotate"
 msgstr "旋轉"
 
@@ -9986,7 +10121,6 @@ msgid "Plugins"
 msgstr "插件"
 
 #: tfrmviewoperations.btnstartpause.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.btnstartpause.caption"
 msgid "&Start"
 msgstr "開始 (&S)"
@@ -9996,7 +10130,6 @@ msgid "S&top"
 msgstr ""
 
 #: tfrmviewoperations.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.caption"
 msgid "File operations"
 msgstr "檔案操作"
@@ -10010,19 +10143,16 @@ msgid "&Use \"drag && drop\" to move operations between queues"
 msgstr ""
 
 #: tfrmviewoperations.mnucanceloperation.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnucanceloperation.caption"
 msgid "Cancel"
 msgstr "取消"
 
 #: tfrmviewoperations.mnucancelqueue.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnucancelqueue.caption"
 msgid "Cancel"
 msgstr "取消"
 
 #: tfrmviewoperations.mnunewqueue.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnunewqueue.caption"
 msgid "New queue"
 msgstr "新增佇列"
@@ -10041,7 +10171,6 @@ msgid "Put last in queue"
 msgstr ""
 
 #: tfrmviewoperations.mnuqueue.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnuqueue.caption"
 msgid "Queue"
 msgstr "佇列"
@@ -10051,31 +10180,26 @@ msgid "Out of queue"
 msgstr ""
 
 #: tfrmviewoperations.mnuqueue1.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnuqueue1.caption"
 msgid "Queue 1"
 msgstr "佇列 1"
 
 #: tfrmviewoperations.mnuqueue2.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnuqueue2.caption"
 msgid "Queue 2"
 msgstr "佇列 2"
 
 #: tfrmviewoperations.mnuqueue3.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnuqueue3.caption"
 msgid "Queue 3"
 msgstr "佇列 3"
 
 #: tfrmviewoperations.mnuqueue4.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnuqueue4.caption"
 msgid "Queue 4"
 msgstr "佇列 4"
 
 #: tfrmviewoperations.mnuqueue5.caption
-#, fuzzy
 msgctxt "tfrmviewoperations.mnuqueue5.caption"
 msgid "Queue 5"
 msgstr "佇列 5"
@@ -10090,19 +10214,16 @@ msgid "&Pause all"
 msgstr ""
 
 #: tgiocopymoveoperationoptionsui.cbfollowlinks.caption
-#, fuzzy
 msgctxt "tgiocopymoveoperationoptionsui.cbfollowlinks.caption"
 msgid "Fo&llow links"
 msgstr "允許連結 (&L)"
 
 #: tgiocopymoveoperationoptionsui.lbldirectoryexists.caption
-#, fuzzy
 msgctxt "tgiocopymoveoperationoptionsui.lbldirectoryexists.caption"
 msgid "When dir&ectory exists"
 msgstr "當資料夾存在時 (&E)"
 
 #: tgiocopymoveoperationoptionsui.lblfileexists.caption
-#, fuzzy
 msgctxt "tgiocopymoveoperationoptionsui.lblfileexists.caption"
 msgid "When file exists"
 msgstr "當檔案存在時"
@@ -10113,13 +10234,11 @@ msgid "When file exists"
 msgstr "當檔案存在時"
 
 #: ttfrmconfirmcommandline.btncancel.caption
-#, fuzzy
 msgctxt "ttfrmconfirmcommandline.btncancel.caption"
 msgid "&Cancel"
 msgstr "取消 (&C)"
 
 #: ttfrmconfirmcommandline.btnok.caption
-#, fuzzy
 msgctxt "ttfrmconfirmcommandline.btnok.caption"
 msgid "&OK"
 msgstr "確定 (&O)"
@@ -10129,7 +10248,6 @@ msgid "Command line:"
 msgstr ""
 
 #: ttfrmconfirmcommandline.lbleparameters.editlabel.caption
-#, fuzzy
 msgctxt "ttfrmconfirmcommandline.lbleparameters.editlabel.caption"
 msgid "Parameters:"
 msgstr "參數:"
@@ -10139,13 +10257,11 @@ msgid "Start path:"
 msgstr ""
 
 #: twcxarchivecopyoperationoptionsui.btnconfig.caption
-#, fuzzy
 msgctxt "twcxarchivecopyoperationoptionsui.btnconfig.caption"
 msgid "Con&figure"
 msgstr "設置 (&F)"
 
 #: twcxarchivecopyoperationoptionsui.cbencrypt.caption
-#, fuzzy
 msgctxt "twcxarchivecopyoperationoptionsui.cbencrypt.caption"
 msgid "Encr&ypt"
 msgstr "加密 (&Y)"
@@ -10156,7 +10272,6 @@ msgid "When file exists"
 msgstr "當檔案存在時"
 
 #: twfxplugincopymoveoperationoptionsui.cbcopytime.caption
-#, fuzzy
 msgctxt "twfxplugincopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "複製日期/時間 (&A)"
@@ -10166,18 +10281,9 @@ msgid "Work in background (separate connection)"
 msgstr "執行在背景模式 (單獨連接)"
 
 #: twfxplugincopymoveoperationoptionsui.lblfileexists.caption
-#, fuzzy
 msgctxt "TWFXPLUGINCOPYMOVEOPERATIONOPTIONSUI.LBLFILEEXISTS.CAPTION"
 msgid "When file exists"
 msgstr "當檔案存在時"
-
-#: uaccentsutils.rsstraccents
-msgid "á;â;à;å;ã;ä;ç;é;ê;è;ë;í;î;ì;ï;ñ;ó;ô;ò;ø;õ;ö;ú;û;ù;ü;ÿ;Á;Â;À;Å;Ã;Ä;Ç;É;Ê;È;Ë;Í;Í;Ì;Ï;Ñ;Ó;Ô;Ø;Õ;Ö;ß;Ú;Û;Ù;Ü;Ÿ;¿;¡;œ;æ;Æ;Œ"
-msgstr ""
-
-#: uaccentsutils.rsstraccentsstripped
-msgid "a;a;a;a;a;a;c;e;e;e;e;i;i;i;i;n;o;o;o;o;o;o;u;u;u;u;y;A;A;A;A;A;A;C;E;E;E;E;I;I;I;I;N;O;O;O;O;O;B;U;U;U;U;Y;?;!;oe;ae;AE;OE"
-msgstr ""
 
 #: uadministrator.rselevationrequired
 msgid "You need to provide administrator permission"
@@ -10224,13 +10330,11 @@ msgid "Date taken"
 msgstr ""
 
 #: uexifreader.rsimageheight
-#, fuzzy
 msgctxt "uexifreader.rsimageheight"
 msgid "Height"
 msgstr "高度"
 
 #: uexifreader.rsimagewidth
-#, fuzzy
 msgctxt "uexifreader.rsimagewidth"
 msgid "Width"
 msgstr "寬度"
@@ -10300,7 +10404,7 @@ msgstr ""
 #: ulng.rschecksumverifysuccess
 msgctxt "ulng.rschecksumverifysuccess"
 msgid "Success:"
-msgstr ""
+msgstr "成功:"
 
 #: ulng.rschecksumverifytext
 msgid "Enter checksum and select algorithm:"
@@ -10328,7 +10432,7 @@ msgstr ""
 
 #: ulng.rscmdkindofsort
 msgid "Legacy sorted;A-Z sorted"
-msgstr ""
+msgstr "傳承排序;A-Z 排序"
 
 #: ulng.rscolattr
 msgid "Attr"
@@ -10399,11 +10503,11 @@ msgstr "複製 (%d) %s"
 
 #: ulng.rsdarkmode
 msgid "Dark mode"
-msgstr ""
+msgstr "深色模式"
 
 #: ulng.rsdarkmodeoptions
 msgid "Auto;Enabled;Disabled"
-msgstr ""
+msgstr "自動;啟用;停用"
 
 #: ulng.rsdefaultimporteddctoolbarhint
 msgid "Imported DC toolbar"
@@ -10427,6 +10531,7 @@ msgid "KB"
 msgstr ""
 
 #: ulng.rsdefaultpersonalizedabbrevmega
+msgctxt "ulng.rsdefaultpersonalizedabbrevmega"
 msgid "MB"
 msgstr ""
 
@@ -10482,8 +10587,12 @@ msgstr ""
 msgid " Modifies: "
 msgstr ""
 
+#: ulng.rsdiffshow
+msgctxt "ulng.rsdiffshow"
+msgid "&Show"
+msgstr "顯示 (&S)"
+
 #: ulng.rsdifftextdifferenceencoding
-#, fuzzy
 msgctxt "ulng.rsdifftextdifferenceencoding"
 msgid "Encoding"
 msgstr "編碼"
@@ -10537,16 +10646,12 @@ msgid "&Continue"
 msgstr "繼續 (&C)"
 
 #: ulng.rsdlgbuttoncopyinto
-#, fuzzy
-#| msgid "Copy &Into"
 msgid "&Merge"
-msgstr "複製進去 (&I)"
+msgstr "合併 (&M)"
 
 #: ulng.rsdlgbuttoncopyintoall
-#, fuzzy
-#| msgid "Copy Into &All"
 msgid "Mer&ge All"
-msgstr "全部複製進去 (&A)"
+msgstr "全部合併 (&G)"
 
 #: ulng.rsdlgbuttonexitprogram
 msgid "E&xit program"
@@ -10587,7 +10692,7 @@ msgstr "覆蓋全部 (&A)"
 
 #: ulng.rsdlgbuttonoverwritelarger
 msgid "Overwrite All &Larger"
-msgstr ""
+msgstr "覆蓋全部更大的 (&L)"
 
 #: ulng.rsdlgbuttonoverwriteolder
 msgid "Overwrite All Ol&der"
@@ -10595,11 +10700,9 @@ msgstr "覆蓋全部舊檔 (&D)"
 
 #: ulng.rsdlgbuttonoverwritesmaller
 msgid "Overwrite All S&maller"
-msgstr ""
+msgstr "覆蓋全部更小的 (&M)"
 
 #: ulng.rsdlgbuttonrename
-#, fuzzy
-#| msgid "Rename"
 msgctxt "ulng.rsdlgbuttonrename"
 msgid "R&ename"
 msgstr "重新命名 (&E)"
@@ -10696,6 +10799,22 @@ msgctxt "ulng.rseditgotolinetitle"
 msgid "Goto Line"
 msgstr "跳轉到指定行"
 
+#: ulng.rsedithintcursorpos
+msgid "Cursor Position"
+msgstr "遊標位置"
+
+#: ulng.rsedithintinsertmode
+msgid "Insert Mode"
+msgstr "插入模式"
+
+#: ulng.rsedithintmodified
+msgid "Modified"
+msgstr "已修改"
+
+#: ulng.rsedithintselectionmode
+msgid "Selection Mode"
+msgstr "選擇方式"
+
 #: ulng.rseditnewfile
 msgid "new.txt"
 msgstr "new.txt"
@@ -10726,28 +10845,48 @@ msgctxt "ulng.rseditsearchreplace"
 msgid "Replace"
 msgstr "取代"
 
+#: ulng.rseditstatinsertmodeins
+msgid "INS"
+msgstr "插入"
+
+#: ulng.rseditstatinsertmodeovr
+msgid "OVR"
+msgstr "覆蓋"
+
+#: ulng.rseditstatselmodecol
+msgid "COL"
+msgstr "欄"
+
+#: ulng.rseditstatselmodeline
+msgid "LINE"
+msgstr "行"
+
+#: ulng.rseditstatselmodenorm
+msgid "NORM"
+msgstr "常規"
+
 #: ulng.rseditwithexternaleditor
 msgid "with external editor"
-msgstr ""
+msgstr "使用外部編輯器"
 
 #: ulng.rseditwithinternaleditor
 msgid "with internal editor"
-msgstr ""
+msgstr "使用內部編輯器"
 
 #: ulng.rsexecuteviashell
 msgctxt "ulng.rsexecuteviashell"
 msgid "Execute via shell"
-msgstr ""
+msgstr "透過 shell 執行"
 
 #: ulng.rsexecuteviaterminalclose
 msgctxt "ulng.rsexecuteviaterminalclose"
 msgid "Execute via terminal and close"
-msgstr ""
+msgstr "透過終端執行並關閉"
 
 #: ulng.rsexecuteviaterminalstayopen
 msgctxt "ulng.rsexecuteviaterminalstayopen"
 msgid "Execute via terminal and stay open"
-msgstr ""
+msgstr "透過終端執行並保持開啟狀態"
 
 #: ulng.rsextsclosedbracketnofound
 #, object-pascal-format
@@ -10776,10 +10915,8 @@ msgid "Ask;Overwrite;Skip"
 msgstr ""
 
 #: ulng.rsfileopdirectoryexistsoptions
-#, fuzzy
-#| msgid "Ask;Overwrite;Copy into;Skip"
 msgid "Ask;Merge;Skip"
-msgstr "詢問;覆蓋;複製進去;略過"
+msgstr "詢問;合併;略過"
 
 #: ulng.rsfileopfileexistsoptions
 msgid "Ask;Overwrite;Overwrite Older;Skip"
@@ -10846,6 +10983,11 @@ msgstr ""
 msgid ".xml Config files"
 msgstr ""
 
+#: ulng.rsfindconfirmafteraddtostash
+#, object-pascal-format
+msgid "%d files/directories have been added. Close the search window and open %s now?"
+msgstr "已經新增%d個檔案/資料夾，是否關閉搜尋並開啟%s？"
+
 #: ulng.rsfinddefinetemplate
 msgid "Define template"
 msgstr "定義範本"
@@ -10895,9 +11037,13 @@ msgctxt "ulng.rsfindsearchfiles"
 msgid "Find files"
 msgstr "尋找檔案"
 
+#: ulng.rsfindselectdrives
+msgid "Select drives"
+msgstr "選擇磁碟"
+
 #: ulng.rsfindtimeofscan
 msgid "Time of scan: "
-msgstr ""
+msgstr "掃描時間: "
 
 #: ulng.rsfindwherebeg
 msgid "Begin at"
@@ -10905,7 +11051,7 @@ msgstr "開始"
 
 #: ulng.rsfontusageconsole
 msgid "&Console Font"
-msgstr ""
+msgstr "終端機字型 (&C)"
 
 #: ulng.rsfontusageeditor
 msgid "&Editor Font"
@@ -10949,12 +11095,12 @@ msgid "Viewer&Book Font"
 msgstr "檢視器閱讀模式字型 (&B)"
 
 #: ulng.rsfreemsg
-#, object-pascal-format, fuzzy
+#, object-pascal-format
 msgid "%s of %s free"
-msgstr "可用 %s，容量 %s"
+msgstr "可用 %s，總容量 %s"
 
 #: ulng.rsfreemsgshort
-#, object-pascal-format, fuzzy
+#, object-pascal-format
 msgid "%s free"
 msgstr "%s 可用"
 
@@ -11063,13 +11209,11 @@ msgid "Edit Comment Dialog"
 msgstr ""
 
 #: ulng.rshotkeycategoryeditor
-#, fuzzy
 msgctxt "ulng.rshotkeycategoryeditor"
 msgid "Editor"
 msgstr "編輯器"
 
 #: ulng.rshotkeycategoryfindfiles
-#, fuzzy
 msgctxt "ulng.rshotkeycategoryfindfiles"
 msgid "Find files"
 msgstr "尋找檔案"
@@ -11139,6 +11283,16 @@ msgstr ""
 msgid "By command name;By shortcut key (grouped);By shortcut key (one per row)"
 msgstr ""
 
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgmessage
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgmessage"
+msgid "It is recommended to download the files first. Otherwise, what is copied is not the content of the files, but the corresponding placeholder files, which will result in hidden files with the .iCloud extension."
+msgstr "建議先完成档案下載後再操作。否則，複製的不是档案本身的內容，而是對應的佔位符档案，這只會複製以.iCloud為擴展名的隱藏档案。"
+
+#: ulng.rsiclouddrivecopyseedfileconfirmdlgtitle
+msgctxt "ulng.rsiclouddrivecopyseedfileconfirmdlgtitle"
+msgid "The operation may contain files that were not downloaded, continue anyway?"
+msgstr "操作可能包含未下載的档案，仍然繼續嗎？"
+
 #: ulng.rsimporttoolbarproblem
 msgid "Cannot find reference to default bar file"
 msgstr ""
@@ -11166,6 +11320,25 @@ msgstr ""
 
 #: ulng.rslistoffindfileswindows
 msgid "List of \"Find files\" windows"
+msgstr ""
+
+#: ulng.rsmacosassignfindertagstomultiitems
+#, object-pascal-format
+msgid "Assign tags to %d items"
+msgstr "將標籤分配給%d個項目"
+
+#: ulng.rsmacosconnectserverprompt
+msgid ""
+"URL:\n"
+"(eg. smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+msgstr ""
+"URL:\n"
+"(範例：smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+
+#: ulng.rsmacosconnectservertitle
+msgid "SMB / Samba / WebDAV / NFS ..."
 msgstr ""
 
 #: ulng.rsmarkminus
@@ -11199,7 +11372,7 @@ msgstr ""
 #: ulng.rsmenumacosaddfindertag
 #, object-pascal-format
 msgid "Add \"%s\""
-msgstr "添加“%s”"
+msgstr "添加「%s」"
 
 #: ulng.rsmenumacoseditfindertags
 msgctxt "ulng.rsmenumacoseditfindertags"
@@ -11213,7 +11386,7 @@ msgstr "授予「完全磁盤訪問」權限以支持「訪達」標籤..."
 #: ulng.rsmenumacosremovefindertag
 #, object-pascal-format
 msgid "Remove \"%s\""
-msgstr "移除“%s”"
+msgstr "移除「%s」"
 
 #: ulng.rsmenumacosshare
 msgid "Share..."
@@ -11277,11 +11450,31 @@ msgstr "編輯"
 
 #: ulng.rsmfstbifinderrevealtips
 msgid "Reveal in Finder"
-msgstr "在「訪達」中訪問文件"
+msgstr "在「訪達」中訪問档案"
 
 #: ulng.rsmfstbifinderrevealtitle
 msgid "Finder"
 msgstr "訪達"
+
+#: ulng.rsmfstbigobackwardtips
+msgctxt "ulng.rsmfstbigobackwardtips"
+msgid "Backward"
+msgstr "向後"
+
+#: ulng.rsmfstbigobackwardtitle
+msgctxt "ulng.rsmfstbigobackwardtitle"
+msgid "Backward"
+msgstr "向後"
+
+#: ulng.rsmfstbigoforwardtips
+msgctxt "ulng.rsmfstbigoforwardtips"
+msgid "Forward"
+msgstr "前進"
+
+#: ulng.rsmfstbigoforwardtitle
+msgctxt "ulng.rsmfstbigoforwardtitle"
+msgid "Forward"
+msgstr "前進"
 
 #: ulng.rsmfstbigotips
 msgctxt "ulng.rsmfstbigotips"
@@ -11301,9 +11494,37 @@ msgstr "切換水平/垂直分隔顯示模式"
 msgid "HorzSplit"
 msgstr "水平分隔"
 
+#: ulng.rsmfstbiiclouddrivetips
+msgctxt "ulng.rsmfstbiiclouddrivetips"
+msgid "iCloud Drive"
+msgstr "iCloud雲碟"
+
+#: ulng.rsmfstbiiclouddrivetitle
+msgctxt "ulng.rsmfstbiiclouddrivetitle"
+msgid "iCloud Drive"
+msgstr "iCloud雲碟"
+
+#: ulng.rsmfstbinetworktips
+msgctxt "ulng.rsmfstbinetworktips"
+msgid "network"
+msgstr "網路連接"
+
+#: ulng.rsmfstbinetworktitle
+msgctxt "ulng.rsmfstbinetworktitle"
+msgid "network"
+msgstr "網路連接"
+
 #: ulng.rsmfstbiprivilegetips
 msgid "As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add \"Double Commander.app\" to the \"Full Disk Access\" list to complete the authorization."
-msgstr "Double Command作為档案管理器，需要獲得完全磁盤訪問特權。點擊此按鈕將彈出macOS系統設置頁，請添加“Double Commander.app”到“完全磁盤訪問特權”列表中完成授權。"
+msgstr "Double Command作為档案管理器，需要獲得完全磁盤訪問特權。點擊此按鈕將彈出macOS系統設置頁，請添加「Double Commander.app」到「完全磁盤訪問特權」列表中完成授權。"
+
+#: ulng.rsmfstbiprivilegetips2
+msgid "If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete."
+msgstr "如果你能看到我，說明DC仍未獲得授權。DC會在成功授權後隱藏我。"
+
+#: ulng.rsmfstbiprivilegetips3
+msgid "You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work."
+msgstr "每次安裝DC的新版本，你都必須重新進行授權。這種情況你需要先將DC從列表中移除，再重新將DC加入到列表中。因為新版本有不同的指紋，單純啓用復選框是無效的。"
 
 #: ulng.rsmfstbiprivilegetitle
 msgid "Privilege"
@@ -11437,6 +11658,16 @@ msgstr "退出"
 msgid "Extract here..."
 msgstr "解壓縮到此處..."
 
+#: ulng.rsmnuiclouddrivedownloadnow
+msgctxt "ulng.rsmnuiclouddrivedownloadnow"
+msgid "Download Now"
+msgstr "現在下載"
+
+#: ulng.rsmnuiclouddriveremovedownload
+msgctxt "ulng.rsmnuiclouddriveremovedownload"
+msgid "Remove Download"
+msgstr "移除下載項"
+
 #: ulng.rsmnumount
 msgid "Mount"
 msgstr "掛載"
@@ -11474,7 +11705,6 @@ msgid "Pack here..."
 msgstr "壓縮此處..."
 
 #: ulng.rsmnurestore
-#, fuzzy
 msgctxt "ulng.rsmnurestore"
 msgid "Restore"
 msgstr "還原"
@@ -11491,6 +11721,24 @@ msgstr "卸載"
 msgctxt "ulng.rsmnuview"
 msgid "View"
 msgstr "檢視"
+
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgmessage
+msgid ""
+"Some virtual filesystem contain specific directory structures. When copying from it to a compressed archive, only one directory can be selected at a time, unless the actual locations of the selected directories are all located under the same parent directory.\n"
+"\n"
+"For example, for iCloud Drive, when copying directory from the root to a compressed archive, maybe only one directory should be selected.\n"
+"\n"
+"It is recommended that you follow your usual practice and try to select only one directory when you receive this prompt."
+msgstr ""
+"某些虛擬档案系統，內部包含異構的目錄結構。從中複製到壓縮檔案時，一次只能選中一個目錄。除非選中的目錄對應的實際位置，都位於相同的父目錄下。\n"
+"\n"
+"例如對於iCloud雲盤，在根目錄下複製目錄到壓縮檔案時，就有可能一次只能選中一個目錄。\n"
+"\n"
+"建議先按照您的習慣操作，在收到這個提示時，才嘗試一次只選中一個目錄。"
+
+#: ulng.rsmountedfilesourcecopymultifilestowcxdlgtitle
+msgid "The operation is not supported"
+msgstr "不支持該操作"
 
 #: ulng.rsmsgaccount
 msgid "Account:"
@@ -11526,10 +11774,14 @@ msgstr ""
 msgid "Are you sure that you want to cancel this operation?"
 msgstr ""
 
+#: ulng.rsmsgcannotchangetarget
+msgid "You cannot change a target location!"
+msgstr "無法更改目標位置！"
+
 #: ulng.rsmsgcannotcopymoveitself
 #, object-pascal-format
 msgid "You can not copy/move a file \"%s\" to itself!"
-msgstr "你不能複製/移動檔案【%s】到相同目錄"
+msgstr "你不能複製/移動檔案「%s」到相同目錄"
 
 #: ulng.rsmsgcannotcopyspecialfile
 #, object-pascal-format
@@ -11539,7 +11791,7 @@ msgstr ""
 #: ulng.rsmsgcannotdeletedirectory
 #, object-pascal-format
 msgid "Cannot delete directory %s"
-msgstr "無法刪除資料夾【%s】"
+msgstr "無法刪除資料夾「%s」"
 
 #: ulng.rsmsgcannotoverwritedirectory
 #, object-pascal-format
@@ -11549,7 +11801,7 @@ msgstr ""
 #: ulng.rsmsgchdirfailed
 #, object-pascal-format
 msgid "Change current directory to \"%s\" failed!"
-msgstr "變更目錄到資料夾【%s】失敗!"
+msgstr "變更目錄到資料夾「%s」失敗!"
 
 #: ulng.rsmsgcloseallinactivetabs
 msgid "Remove all inactive tabs?"
@@ -11558,7 +11810,7 @@ msgstr "你確定要關閉所有非現用的分頁嗎?"
 #: ulng.rsmsgcloselockedtab
 #, object-pascal-format
 msgid "This tab (%s) is locked! Close anyway?"
-msgstr "這個分頁【%s】已鎖定! 仍要關閉嗎?"
+msgstr "這個分頁「%s」已鎖定! 仍要關閉嗎?"
 
 #: ulng.rsmsgcofirmuserparam
 msgid "Confirmation of parameter"
@@ -11590,7 +11842,7 @@ msgstr "你確定要複製這 %d 個被選擇的檔案/資料夾嗎?"
 #: ulng.rsmsgcpsel
 #, object-pascal-format
 msgid "Copy selected \"%s\"?"
-msgstr "你確定要複製所選擇的【%s】嗎?"
+msgstr "你確定要複製所選擇的「%s」嗎?"
 
 #: ulng.rsmsgcreateanewfiletype
 #, object-pascal-format
@@ -11622,17 +11874,17 @@ msgstr "你確定要刪除這 %d 個被選擇的檔案/資料夾到資源回收�
 #: ulng.rsmsgdelsel
 #, object-pascal-format
 msgid "Delete selected \"%s\"?"
-msgstr "你確定要刪除所選擇的【%s】嗎?"
+msgstr "你確定要刪除所選擇的「%s」嗎?"
 
 #: ulng.rsmsgdelselt
 #, object-pascal-format
 msgid "Delete selected \"%s\" into trash can?"
-msgstr "你確定要刪除所選擇的【%s】到資源回收筒嗎?"
+msgstr "你確定要刪除所選擇的「%s」到資源回收筒嗎?"
 
 #: ulng.rsmsgdeltotrashforce
 #, object-pascal-format
 msgid "Can not delete \"%s\" to trash! Delete directly?"
-msgstr "無法刪除【%s】到資源回收筒! 要直接刪除嗎?"
+msgstr "無法刪除「%s」到資源回收筒! 要直接刪除嗎?"
 
 #: ulng.rsmsgdisknotavail
 msgid "Disk is not available"
@@ -11666,7 +11918,7 @@ msgstr "資料損壞"
 #: ulng.rsmsgerrcannotconnect
 #, object-pascal-format
 msgid "Can not connect to server: \"%s\""
-msgstr "無法連接到伺服器:【%s】"
+msgstr "無法連接到伺服器:「%s」"
 
 #: ulng.rsmsgerrcannotcopyfile
 #, object-pascal-format
@@ -11676,17 +11928,17 @@ msgstr "無法複製檔案 %s 到 %s"
 #: ulng.rsmsgerrcannotmovedirectory
 #, object-pascal-format
 msgid "Cannot move directory %s"
-msgstr ""
+msgstr "無法移動資料夾 %s"
 
 #: ulng.rsmsgerrcannotmovefile
 #, object-pascal-format
 msgid "Cannot move file %s"
-msgstr ""
+msgstr "無法移動檔案 %s"
 
 #: ulng.rsmsgerrcreatefiledirectoryexists
 #, object-pascal-format
 msgid "There already exists a directory named \"%s\"."
-msgstr "目標已存在名稱為【%s】的資料夾。"
+msgstr "目標已存在名稱為「%s」的資料夾。"
 
 #: ulng.rsmsgerrdatenotsupported
 #, object-pascal-format
@@ -11775,27 +12027,27 @@ msgstr "無法儲存檔案"
 #: ulng.rsmsgerrsetattribute
 #, object-pascal-format
 msgid "Can not set attributes for \"%s\""
-msgstr "無法替【%s】設置屬性"
+msgstr "無法替「%s」設置屬性"
 
 #: ulng.rsmsgerrsetdatetime
 #, object-pascal-format
 msgid "Can not set date/time for \"%s\""
-msgstr "無法替【%s】設置日期/時間"
+msgstr "無法替「%s」設置日期/時間"
 
 #: ulng.rsmsgerrsetownership
 #, object-pascal-format
 msgid "Can not set owner/group for \"%s\""
-msgstr "無法替【%s】設置擁有者/群組"
+msgstr "無法替「%s」設置擁有者/群組"
 
 #: ulng.rsmsgerrsetpermissions
 #, object-pascal-format
 msgid "Can not set permissions for \"%s\""
-msgstr ""
+msgstr "無法替「%s」設置權限"
 
 #: ulng.rsmsgerrsetxattribute
 #, object-pascal-format
 msgid "Can not set extended attributes for \"%s\""
-msgstr ""
+msgstr "無法替「%s」設置擴展屬性"
 
 #: ulng.rsmsgerrsmallbuf
 msgid "Buffer too small"
@@ -11828,11 +12080,11 @@ msgstr ""
 
 #: ulng.rsmsgfavoritetabsentername
 msgid "Enter a name for this new Favorite Tabs entry:"
-msgstr ""
+msgstr "輸入「我的最愛」分页名稱"
 
 #: ulng.rsmsgfavoritetabsenternametitle
 msgid "Saving a new Favorite Tabs entry"
-msgstr ""
+msgstr "保存新的「我的最愛」分页"
 
 #: ulng.rsmsgfavoritetabsexportedsuccessfully
 #, object-pascal-format
@@ -11887,11 +12139,11 @@ msgstr "檔案 %s 已變更, 是否要儲存?"
 #: ulng.rsmsgfileexistsfileinfo
 #, object-pascal-format
 msgid "%s bytes, %s"
-msgstr ""
+msgstr "%s 位元組, %s"
 
 #: ulng.rsmsgfileexistsoverwrite
 msgid "Overwrite:"
-msgstr ""
+msgstr "覆蓋:"
 
 #: ulng.rsmsgfileexistsrwrt
 #, object-pascal-format
@@ -11900,12 +12152,12 @@ msgstr "檔案 %s 已存在, 是否要覆蓋?"
 
 #: ulng.rsmsgfileexistswithfile
 msgid "With file:"
-msgstr ""
+msgstr "为:"
 
 #: ulng.rsmsgfilenotfound
 #, object-pascal-format
 msgid "File \"%s\" not found."
-msgstr ""
+msgstr "檔案不存在「%s」。"
 
 #: ulng.rsmsgfileoperationsactive
 msgid "File operations active"
@@ -11924,10 +12176,9 @@ msgid ""
 msgstr ""
 
 #: ulng.rsmsgfilereadonly
-#, object-pascal-format, fuzzy
-#| msgid "File %s is marked as read-only. Delete it?"
+#, object-pascal-format
 msgid "File %s is marked as read-only/hidden/system. Delete it?"
-msgstr "檔案 %s 是唯讀檔。仍要刪除嗎？"
+msgstr "檔案 %s 是唯讀/隱藏/系統檔。仍要刪除嗎？"
 
 #: ulng.rsmsgfilereloadwarning
 msgid "Are you sure you want to reload the current file and lose the changes?"
@@ -11936,18 +12187,17 @@ msgstr ""
 #: ulng.rsmsgfilesizetoobig
 #, object-pascal-format
 msgid "The file size of \"%s\" is too big for destination file system!"
-msgstr "這個檔案【%s】的容量對於目標檔案系統來說太大!"
+msgstr "這個檔案「%s」的容量對於目標檔案系統來說太大!"
 
 #: ulng.rsmsgfolderexistsrwrt
-#, object-pascal-format, fuzzy
-#| msgid "Folder %s exists, overwrite?"
+#, object-pascal-format
 msgid "Folder %s exists, merge?"
-msgstr "資料夾 %s 已存在, 是否要覆蓋?"
+msgstr "資料夾 %s 已存在, 是否要合併?"
 
 #: ulng.rsmsgfollowsymlink
 #, object-pascal-format
 msgid "Follow symlink \"%s\"?"
-msgstr "你確定要允許符號連結【%s】嗎?"
+msgstr "你確定要允許符號連結「%s」嗎?"
 
 #: ulng.rsmsgfortextformattoimport
 msgid "Select the text format to import"
@@ -12020,7 +12270,6 @@ msgid "Export selected"
 msgstr ""
 
 #: ulng.rsmsghotdirimportall
-#, fuzzy
 msgctxt "ulng.rsmsghotdirimportall"
 msgid "Import all!"
 msgstr "全部導入！"
@@ -12030,7 +12279,6 @@ msgid "Import Directory Hotlist - Select the entries you want to import"
 msgstr ""
 
 #: ulng.rsmsghotdirimportsel
-#, fuzzy
 msgctxt "ulng.rsmsghotdirimportsel"
 msgid "Import selected"
 msgstr "導入所選"
@@ -12074,7 +12322,6 @@ msgid "Enter location and filename of Directory Hotlist to restore"
 msgstr ""
 
 #: ulng.rsmsghotdirsimplecommand
-#, fuzzy
 msgctxt "ulng.rsmsghotdirsimplecommand"
 msgid "Command:"
 msgstr "指令:"
@@ -12202,6 +12449,16 @@ msgstr "無效的引用"
 msgid "Invalid selection."
 msgstr "無效的選擇"
 
+#: ulng.rsmsgkeytransformerror
+#, object-pascal-format
+msgid "The key transformation failed (error code %d)!"
+msgstr ""
+
+#: ulng.rsmsgkeytransformtime
+#, object-pascal-format
+msgid "The key transformation took %f seconds."
+msgstr ""
+
 #: ulng.rsmsgloadingfilelist
 msgid "Loading file list..."
 msgstr "載入檔案清單..."
@@ -12303,11 +12560,12 @@ msgid "Wipe directory %s"
 msgstr ""
 
 #: ulng.rsmsgmasterpassword
-msgid "Master Password"
+msgctxt "ulng.rsmsgmasterpassword"
+msgid "Main Password"
 msgstr "主要密碼"
 
 #: ulng.rsmsgmasterpasswordenter
-msgid "Please enter the master password:"
+msgid "Please enter the main password:"
 msgstr "請輸入主要密碼:"
 
 #: ulng.rsmsgnewfile
@@ -12354,7 +12612,7 @@ msgstr ""
 #: ulng.rsmsgpanelpreview
 msgctxt "ulng.rsmsgpanelpreview"
 msgid "Below is a preview. You may move cursor and select files to get immediately an actual look and feel of the various settings."
-msgstr ""
+msgstr "以下是預覽，您可以移動指標並選擇檔案，立即體驗各種設定的實際效果"
 
 #: ulng.rsmsgpassword
 msgctxt "ulng.rsmsgpassword"
@@ -12380,22 +12638,22 @@ msgstr "請再次輸入密碼來驗證"
 #: ulng.rsmsgpopuphotdelete
 #, object-pascal-format
 msgid "&Delete %s"
-msgstr "移除【%s】(&D)"
+msgstr "移除「%s」(&D)"
 
 #: ulng.rsmsgpresetalreadyexists
 #, object-pascal-format
 msgid "Preset \"%s\" already exists. Overwrite?"
-msgstr "預先配置檔【%s】已存在。是否要覆蓋?"
+msgstr "預先配置檔「%s」已存在。是否要覆蓋?"
 
 #: ulng.rsmsgpresetconfigdelete
 #, object-pascal-format
 msgid "Are you sure you want to delete preset \"%s\"?"
-msgstr ""
+msgstr "您確定要刪除預設「%s」嗎？"
 
 #: ulng.rsmsgproblemexecutingcommand
 #, object-pascal-format
 msgid "Problem executing command (%s)"
-msgstr ""
+msgstr "執行指令「%s」時出錯"
 
 #: ulng.rsmsgprocessid
 #, object-pascal-format
@@ -12408,15 +12666,15 @@ msgstr ""
 
 #: ulng.rsmsgprovidethisfile
 msgid "Please, make this file available. Retry?"
-msgstr ""
+msgstr "請確認此檔案可用。重試？"
 
 #: ulng.rsmsgrenamefavtabs
 msgid "Enter new friendly name for this Favorite Tabs"
-msgstr ""
+msgstr "為此「我的最愛」輸入新的友善名稱"
 
 #: ulng.rsmsgrenamefavtabsmenu
 msgid "Enter new name for this menu"
-msgstr ""
+msgstr "為此選單輸入新名稱"
 
 #: ulng.rsmsgrenfldr
 #, object-pascal-format
@@ -12426,11 +12684,11 @@ msgstr "你確定要重新命名/移動這 %d 個被選擇的檔案/資料夾嗎
 #: ulng.rsmsgrensel
 #, object-pascal-format
 msgid "Rename/move selected \"%s\"?"
-msgstr "你確定要重新命名/移動所選擇的【%s】嗎?"
+msgstr "你確定要重新命名/移動所選擇的「%s」嗎?"
 
 #: ulng.rsmsgreplacethistext
 msgid "Do you want to replace this text?"
-msgstr ""
+msgstr "你確定要替換這些文字？"
 
 #: ulng.rsmsgrestartforapplychanges
 msgid "Please, restart Double Commander in order to apply changes"
@@ -12439,12 +12697,12 @@ msgstr "請重新啟動 Double Commander 以套用變更"
 #: ulng.rsmsgscriptcantfindlibrary
 #, object-pascal-format
 msgid "ERROR: Problem loading Lua library file \"%s\""
-msgstr ""
+msgstr "錯誤：載入 Lua 庫檔案「%s」時出錯"
 
 #: ulng.rsmsgsekectfiletype
 #, object-pascal-format
 msgid "Select to which file type to add extension \"%s\""
-msgstr ""
+msgstr "選擇要新增副檔名「%s」的檔案類型"
 
 #: ulng.rsmsgselectedinfo
 #, object-pascal-format
@@ -12453,13 +12711,11 @@ msgstr "選擇: %s / %sB  |  檔案: %d / %d  |  資料夾: %d / %d"
 
 #: ulng.rsmsgselectexecutablefile
 msgid "Select executable file for"
-msgstr ""
+msgstr "選擇可執行檔案"
 
 #: ulng.rsmsgselectonlychecksumfiles
-#, fuzzy
-#| msgid "Please select only check sum files!"
 msgid "Please select only checksum files!"
-msgstr "請僅選擇驗證碼檔案!"
+msgstr "請僅選擇校驗碼檔案!"
 
 #: ulng.rsmsgsellocnextvol
 msgid "Please select location of next volume"
@@ -12646,7 +12902,6 @@ msgid "ERROR: Unexpected Tree View Menu usage!"
 msgstr ""
 
 #: ulng.rsmsgurl
-#, fuzzy
 msgid "URL:"
 msgstr "網址:"
 
@@ -12699,7 +12954,7 @@ msgstr "你確定要抹除這 %d 個被選擇的檔案/資料夾嗎?"
 #: ulng.rsmsgwipesel
 #, object-pascal-format
 msgid "Wipe selected \"%s\"?"
-msgstr "你確定要抹除所選擇的【%s】嗎?"
+msgstr "你確定要抹除所選擇的「%s」嗎?"
 
 #: ulng.rsmsgwithactionwith
 msgid "with"
@@ -12761,8 +13016,6 @@ msgid "Name"
 msgstr "名稱"
 
 #: ulng.rsmulrenfilenamestylelist
-#, fuzzy
-#| msgid "No change;UPPERCASE;lowercase;First Char Big;"
 msgid "No change;UPPERCASE;lowercase;First char uppercase;First Char Of Every Word Uppercase;"
 msgstr "不變更;大寫;小寫;首字大寫;每個單字首字大寫;"
 
@@ -12810,11 +13063,11 @@ msgstr "日 (2位數)"
 
 #: ulng.rsmulrenmaskdowabrev
 msgid "Day of the week (short, e.g., \"mon\")"
-msgstr "每週日數 (縮寫, 例: \"mon\")"
+msgstr "每週日數 (縮寫, 例:「mon」)"
 
 #: ulng.rsmulrenmaskdowcomplete
 msgid "Day of the week (long, e.g., \"monday\")"
-msgstr "每週日數 (整字, 例: \"monday\")"
+msgstr "每週日數 (整字, 例:「monday」)"
 
 #: ulng.rsmulrenmaskextension
 msgctxt "ulng.rsmulrenmaskextension"
@@ -12859,11 +13112,11 @@ msgstr "月 (2位數)"
 
 #: ulng.rsmulrenmaskmonthabrev
 msgid "Month name (short, e.g., \"jan\")"
-msgstr "月份名稱 (縮寫, 例: \"jan\")"
+msgstr "月份名稱 (縮寫, 例:「jan」)"
 
 #: ulng.rsmulrenmaskmonthcomplete
 msgid "Month name (long, e.g., \"january\")"
-msgstr "月份名稱 (整字, 例: \"january\")"
+msgstr "月份名稱 (整字, 例:「january」)"
 
 #: ulng.rsmulrenmaskname
 msgctxt "ulng.rsmulrenmaskname"
@@ -12965,7 +13218,6 @@ msgid "Games"
 msgstr ""
 
 #: ulng.rsopenwithgraphics
-#, fuzzy
 msgctxt "ulng.rsopenwithgraphics"
 msgid "Graphics"
 msgstr "圖像"
@@ -12979,7 +13231,6 @@ msgid "Multimedia"
 msgstr ""
 
 #: ulng.rsopenwithnetwork
-#, fuzzy
 msgctxt "ulng.rsopenwithnetwork"
 msgid "Network"
 msgstr "網路"
@@ -12989,7 +13240,6 @@ msgid "Office"
 msgstr ""
 
 #: ulng.rsopenwithother
-#, fuzzy
 msgctxt "ulng.rsopenwithother"
 msgid "Other"
 msgstr "其他"
@@ -13003,7 +13253,6 @@ msgid "Settings"
 msgstr ""
 
 #: ulng.rsopenwithsystem
-#, fuzzy
 msgctxt "ulng.rsopenwithsystem"
 msgid "System"
 msgstr "系統"
@@ -13017,22 +13266,18 @@ msgid "Aborted"
 msgstr "已放棄"
 
 #: ulng.rsopercalculatingchecksum
-#, fuzzy
-#| msgid "Calculating check sum"
 msgid "Calculating checksum"
-msgstr "正在計算驗證碼"
+msgstr "正在計算校驗碼"
 
 #: ulng.rsopercalculatingchecksumin
-#, object-pascal-format, fuzzy
-#| msgid "Calculating check sum in \"%s\""
+#, object-pascal-format
 msgid "Calculating checksum in \"%s\""
-msgstr "正在【%s】計算驗證碼"
+msgstr "正在「%s」計算校驗碼"
 
 #: ulng.rsopercalculatingchecksumof
-#, object-pascal-format, fuzzy
-#| msgid "Calculating check sum of \"%s\""
+#, object-pascal-format
 msgid "Calculating checksum of \"%s\""
-msgstr "正在計算【%s】的驗證碼"
+msgstr "正在計算「%s」的校驗碼"
 
 #: ulng.rsopercalculatingstatictics
 msgctxt "ulng.rsopercalculatingstatictics"
@@ -13042,7 +13287,7 @@ msgstr "正在計算"
 #: ulng.rsopercalculatingstatisticsin
 #, object-pascal-format
 msgid "Calculating \"%s\""
-msgstr "正在計算【%s】"
+msgstr "正在計算「%s」"
 
 #: ulng.rsopercombining
 msgid "Joining"
@@ -13051,7 +13296,7 @@ msgstr "正在合併"
 #: ulng.rsopercombiningfromto
 #, object-pascal-format
 msgid "Joining files in \"%s\" to \"%s\""
-msgstr "正在【%s】合併檔案到【%s】"
+msgstr "正在「%s」合併檔案到「%s」"
 
 #: ulng.rsopercopying
 msgid "Copying"
@@ -13060,12 +13305,12 @@ msgstr "正在複製"
 #: ulng.rsopercopyingfromto
 #, object-pascal-format
 msgid "Copying from \"%s\" to \"%s\""
-msgstr "正在從【%s】複製到【%s】"
+msgstr "正在從「%s」複製到「%s」"
 
 #: ulng.rsopercopyingsomethingto
 #, object-pascal-format
 msgid "Copying \"%s\" to \"%s\""
-msgstr "正在複製【%s】到【%s】"
+msgstr "正在複製「%s」到「%s」"
 
 #: ulng.rsopercreatingdirectory
 msgid "Creating directory"
@@ -13074,7 +13319,7 @@ msgstr "正在建立資料夾"
 #: ulng.rsopercreatingsomedirectory
 #, object-pascal-format
 msgid "Creating directory \"%s\""
-msgstr "正在建立資料夾【%s】"
+msgstr "正在建立資料夾「%s」"
 
 #: ulng.rsoperdeleting
 msgctxt "ulng.rsoperdeleting"
@@ -13084,12 +13329,12 @@ msgstr "正在刪除"
 #: ulng.rsoperdeletingin
 #, object-pascal-format
 msgid "Deleting in \"%s\""
-msgstr "正在【%s】刪除"
+msgstr "正在「%s」刪除"
 
 #: ulng.rsoperdeletingsomething
 #, object-pascal-format
 msgid "Deleting \"%s\""
-msgstr "正在刪除【%s】"
+msgstr "正在刪除「%s」"
 
 #: ulng.rsoperexecuting
 msgid "Executing"
@@ -13098,7 +13343,7 @@ msgstr "正在執行"
 #: ulng.rsoperexecutingsomething
 #, object-pascal-format
 msgid "Executing \"%s\""
-msgstr "正在執行【%s】"
+msgstr "正在執行「%s」"
 
 #: ulng.rsoperextracting
 msgid "Extracting"
@@ -13107,7 +13352,7 @@ msgstr "正在解壓縮"
 #: ulng.rsoperextractingfromto
 #, object-pascal-format
 msgid "Extracting from \"%s\" to \"%s\""
-msgstr "正在從【%s】解壓縮到【%s】"
+msgstr "正在從「%s」解壓縮到「%s」"
 
 #: ulng.rsoperfinished
 msgid "Finished"
@@ -13115,12 +13360,12 @@ msgstr "已完成"
 
 #: ulng.rsoperlisting
 msgid "Listing"
-msgstr "正在列表"
+msgstr "正在讀取資料夾"
 
 #: ulng.rsoperlistingin
 #, object-pascal-format
 msgid "Listing \"%s\""
-msgstr "正在列表【%s】"
+msgstr "正在讀取資料夾「%s」"
 
 #: ulng.rsopermoving
 msgid "Moving"
@@ -13129,12 +13374,12 @@ msgstr "正在移動"
 #: ulng.rsopermovingfromto
 #, object-pascal-format
 msgid "Moving from \"%s\" to \"%s\""
-msgstr "正在從【%s】移動到【%s】"
+msgstr "正在從「%s」移動到「%s」"
 
 #: ulng.rsopermovingsomethingto
 #, object-pascal-format
 msgid "Moving \"%s\" to \"%s\""
-msgstr "正在移動【%s】到【%s】"
+msgstr "正在移動「%s」到「%s」"
 
 #: ulng.rsopernotstarted
 msgid "Not started"
@@ -13147,12 +13392,12 @@ msgstr "正在壓縮"
 #: ulng.rsoperpackingfromto
 #, object-pascal-format
 msgid "Packing from \"%s\" to \"%s\""
-msgstr "正在從【%s】壓縮到【%s】"
+msgstr "正在從「%s」壓縮到「%s」"
 
 #: ulng.rsoperpackingsomethingto
 #, object-pascal-format
 msgid "Packing \"%s\" to \"%s\""
-msgstr "正在壓縮【%s】到【%s】"
+msgstr "正在壓縮「%s」到「%s」"
 
 #: ulng.rsoperpaused
 msgid "Paused"
@@ -13173,12 +13418,12 @@ msgstr "正在設置內容"
 #: ulng.rsopersettingpropertyin
 #, object-pascal-format
 msgid "Setting property in \"%s\""
-msgstr "正在【%s】設置內容"
+msgstr "正在「%s」設置內容"
 
 #: ulng.rsopersettingpropertyof
 #, object-pascal-format
 msgid "Setting property of \"%s\""
-msgstr "正在設置【%s】的內容"
+msgstr "正在設置「%s」的內容"
 
 #: ulng.rsopersplitting
 msgid "Splitting"
@@ -13187,7 +13432,7 @@ msgstr "正在分離"
 #: ulng.rsopersplittingfromto
 #, object-pascal-format
 msgid "Splitting \"%s\" to \"%s\""
-msgstr "正在分離【%s】到【%s】"
+msgstr "正在分離「%s」到「%s」"
 
 #: ulng.rsoperstarting
 msgid "Starting"
@@ -13208,30 +13453,26 @@ msgstr "正在測試"
 #: ulng.rsopertestingin
 #, object-pascal-format
 msgid "Testing in \"%s\""
-msgstr "正在【%s】測試"
+msgstr "正在「%s」測試"
 
 #: ulng.rsopertestingsomething
 #, object-pascal-format
 msgid "Testing \"%s\""
-msgstr "正在測試【%s】"
+msgstr "正在測試「%s」"
 
 #: ulng.rsoperverifyingchecksum
-#, fuzzy
-#| msgid "Verifying check sum"
 msgid "Verifying checksum"
-msgstr "正在校驗驗證碼"
+msgstr "正在核實校驗碼"
 
 #: ulng.rsoperverifyingchecksumin
-#, object-pascal-format, fuzzy
-#| msgid "Verifying check sum in \"%s\""
+#, object-pascal-format
 msgid "Verifying checksum in \"%s\""
-msgstr "正在【%s】校驗驗證碼"
+msgstr "正在「%s」核實校驗碼"
 
 #: ulng.rsoperverifyingchecksumof
-#, object-pascal-format, fuzzy
-#| msgid "Verifying check sum of \"%s\""
+#, object-pascal-format
 msgid "Verifying checksum of \"%s\""
-msgstr "正在校驗【%s】的驗證碼"
+msgstr "正在核實「%s」的校驗碼"
 
 #: ulng.rsoperwaitingforconnection
 msgid "Waiting for access to file source"
@@ -13248,12 +13489,12 @@ msgstr "正在抹除"
 #: ulng.rsoperwipingin
 #, object-pascal-format
 msgid "Wiping in \"%s\""
-msgstr "正在【%s】抹除"
+msgstr "正在「%s」抹除"
 
 #: ulng.rsoperwipingsomething
 #, object-pascal-format
 msgid "Wiping \"%s\""
-msgstr "正在抹除【%s】"
+msgstr "正在抹除「%s」"
 
 #: ulng.rsoperworking
 msgid "Working"
@@ -13402,7 +13643,7 @@ msgstr "壓縮類型名稱:"
 #: ulng.rsoptassocpluginwith
 #, object-pascal-format
 msgid "Associate plugin \"%s\" with:"
-msgstr "【%s】插件關聯:"
+msgstr "「%s」插件關聯:"
 
 #: ulng.rsoptautosizecolumn
 msgid "First;Last;"
@@ -13614,7 +13855,6 @@ msgid "File associations"
 msgstr "檔案關聯"
 
 #: ulng.rsoptionseditorfilenewfiletypes
-#, fuzzy
 msgctxt "ulng.rsoptionseditorfilenewfiletypes"
 msgid "New"
 msgstr "新增"
@@ -13692,7 +13932,7 @@ msgstr "語言"
 #: ulng.rsoptionseditorlayout
 msgctxt "ulng.rsoptionseditorlayout"
 msgid "Layout"
-msgstr "佈置"
+msgstr "佈局"
 
 #: ulng.rsoptionseditorlog
 msgctxt "ulng.rsoptionseditorlog"
@@ -13725,6 +13965,26 @@ msgstr ""
 msgctxt "ulng.rsoptionseditorplugins"
 msgid "Plugins"
 msgstr "插件"
+
+#: ulng.rsoptionseditorpluginsdsx
+msgid "Search plugins"
+msgstr "搜尋插件"
+
+#: ulng.rsoptionseditorpluginswcx
+msgid "Packer plugins"
+msgstr "壓縮插件"
+
+#: ulng.rsoptionseditorpluginswdx
+msgid "Content plugins"
+msgstr "內容插件"
+
+#: ulng.rsoptionseditorpluginswfx
+msgid "File system plugins"
+msgstr "檔案系統插件"
+
+#: ulng.rsoptionseditorpluginswlx
+msgid "Viewer plugins"
+msgstr "檢視器插件"
 
 #: ulng.rsoptionseditorquicksearch
 msgctxt "ulng.rsoptionseditorquicksearch"
@@ -13851,10 +14111,8 @@ msgid "&Files;Di&rectories;Files a&nd Directories"
 msgstr "檔案 (&F);資料夾 (&R);檔案及資料夾 (&N)"
 
 #: ulng.rsoptsearchopt
-#, fuzzy
-#| msgid "&Hide filter panel when not focused"
-msgid "&Hide filter panel when not focused;Keep saving setting modifications for next session"
-msgstr "當不在焦點時隱藏篩選面板 (&H)"
+msgid "Ignore &diacritics and ligatures;&Hide filter panel when not focused;Keep saving setting modifications for next session"
+msgstr "忽略變音和連字 (&D);當不在焦點時隱藏篩選面板 (&H);保持設定以供下次會話使用"
 
 #: ulng.rsoptsortcasesens
 msgid "not case sensitive;according to locale settings (aAbBcC);first upper then lower case (ABCabc)"
@@ -13865,10 +14123,8 @@ msgid "sort by name and show first;sort like files and show first;sort like file
 msgstr "依名稱排序並優先顯示;依類似檔案排序並優先顯示;依類似檔案排序"
 
 #: ulng.rsoptsortmethod
-#, fuzzy
-#| msgid "Alphabetical, considering accents;Natural sorting: alphabetical and numbers"
 msgid "Alphabetical, considering accents;Alphabetical with special characters sort;Natural sorting: alphabetical and numbers;Natural with special characters sort"
-msgstr "依字母順序排序, 考慮重音;依自然順序排序, 考慮字母和數字"
+msgstr "按字母順序：考慮重音;按字母順序：考慮特殊字符;按自然順序排序：考慮字母和數字;按自然順序排序：考慮特殊字符"
 
 #: ulng.rsopttabsposition
 msgid "Top;Bottom;"
@@ -13945,7 +14201,7 @@ msgstr ""
 
 #: ulng.rsopttypeofduplicatedrename
 msgid "DC legacy - Copy (x) filename.ext;Windows - filename (x).ext;Other - filename(x).ext"
-msgstr ""
+msgstr "DC 傳統格式 - 複製 (x) 檔案名稱.副檔名;Windows - 檔案名稱 (x).副檔名;其他 - 檔案名稱(x).副檔名"
 
 #: ulng.rsoptupdatedfilesposition
 msgid "don't change position;use the same setting as for new files;to sorted position"
@@ -14021,12 +14277,12 @@ msgstr "檔案: %d, 資料夾: %d"
 #: ulng.rspropserrchmod
 #, object-pascal-format
 msgid "Can not change access rights for \"%s\""
-msgstr "無法變更【%s】的存取權限"
+msgstr "無法變更「%s」的存取權限"
 
 #: ulng.rspropserrchown
 #, object-pascal-format
 msgid "Can not change owner for \"%s\""
-msgstr "無法變更【%s】的擁有者"
+msgstr "無法變更「%s」的擁有者"
 
 #: ulng.rspropsfile
 msgctxt "ulng.rspropsfile"
@@ -14115,14 +14371,13 @@ msgstr "全部"
 #: ulng.rssimplewordcategory
 msgctxt "ulng.rssimplewordcategory"
 msgid "Category"
-msgstr ""
+msgstr "類別"
 
 #: ulng.rssimplewordcolumnsingular
 msgid "Column"
 msgstr ""
 
 #: ulng.rssimplewordcommand
-#, fuzzy
 msgctxt "ulng.rssimplewordcommand"
 msgid "Command"
 msgstr "指令"
@@ -14142,7 +14397,7 @@ msgstr ""
 #: ulng.rssimplewordfilename
 msgctxt "ulng.rssimplewordfilename"
 msgid "Filename"
-msgstr ""
+msgstr "檔案名稱"
 
 #: ulng.rssimplewordfiles
 msgid "files"
@@ -14178,26 +14433,26 @@ msgstr ""
 
 #: ulng.rssizeunitbytes
 msgid "Bytes"
-msgstr "Bytes"
+msgstr "位元組"
 
 #: ulng.rssizeunitgbytes
 msgctxt "ulng.rssizeunitgbytes"
 msgid "Gigabytes"
-msgstr "Gigabytes"
+msgstr "千兆位元組"
 
 #: ulng.rssizeunitkbytes
 msgctxt "ulng.rssizeunitkbytes"
 msgid "Kilobytes"
-msgstr "Kilobytes"
+msgstr "千位元組"
 
 #: ulng.rssizeunitmbytes
 msgctxt "ulng.rssizeunitmbytes"
 msgid "Megabytes"
-msgstr "Megabytes"
+msgstr "百萬位元組"
 
 #: ulng.rssizeunittbytes
 msgid "Terabytes"
-msgstr "Terabytes"
+msgstr "太位元組"
 
 #: ulng.rsspacemsg
 #, object-pascal-format
@@ -14227,6 +14482,10 @@ msgstr ""
 #: ulng.rssplitseldir
 msgid "Select directory:"
 msgstr "選擇資料夾:"
+
+#: ulng.rsstashname
+msgid "Stash"
+msgstr "暫存區"
 
 #: ulng.rsstrpreviewjustpreview
 msgid "Just preview"
@@ -14446,7 +14705,7 @@ msgstr ""
 
 #: ulng.rsvarleftpanel
 msgid "Left panel"
-msgstr ""
+msgstr "左面板"
 
 #: ulng.rsvarlistfilename
 msgid "Temporary filename of list of filenames"
@@ -14518,7 +14777,7 @@ msgstr ""
 
 #: ulng.rsvarrightpanel
 msgid "Right panel"
-msgstr ""
+msgstr "右面板"
 
 #: ulng.rsvarsecondelementrightpanel
 msgid "Full path of second selected file in right panel"
@@ -14537,12 +14796,14 @@ msgid "Will show a simple message"
 msgstr ""
 
 #: ulng.rsvarsourcepanel
+msgctxt "ulng.rsvarsourcepanel"
 msgid "Active panel (source)"
-msgstr ""
+msgstr "現用面板（來源）"
 
 #: ulng.rsvartargetpanel
+msgctxt "ulng.rsvartargetpanel"
 msgid "Inactive panel (target)"
-msgstr ""
+msgstr "非現用面板（目標）"
 
 #: ulng.rsvarwillbequoted
 msgid "Filenames will be quoted from here (default)"
@@ -14575,7 +14836,7 @@ msgstr "網路"
 
 #: ulng.rsvfsrecyclebin
 msgid "Recycle Bin"
-msgstr ""
+msgstr "資源回收筒"
 
 #: ulng.rsviewabouttext
 msgid "Internal Viewer of Double Commander."
@@ -14583,7 +14844,7 @@ msgstr "Double Commander 內部檢視器"
 
 #: ulng.rsviewbadquality
 msgid "Bad Quality"
-msgstr ""
+msgstr "品質差"
 
 #: ulng.rsviewencoding
 msgctxt "ulng.rsviewencoding"
@@ -14592,10 +14853,9 @@ msgstr "正在編碼"
 
 #: ulng.rsviewimagetype
 msgid "Image Type"
-msgstr ""
+msgstr "圖片類型"
 
 #: ulng.rsviewnewsize
-#, fuzzy
 msgctxt "ulng.rsviewnewsize"
 msgid "New Size"
 msgstr "新的大小"
@@ -14607,27 +14867,27 @@ msgstr "沒有找到 %s!"
 
 #: ulng.rsviewpainttoolslist
 msgid "Pen;Rect;Ellipse"
-msgstr ""
+msgstr "筆;矩形;橢圓"
 
 #: ulng.rsviewwithexternalviewer
 msgid "with external viewer"
-msgstr ""
+msgstr "使用外部檢視器"
 
 #: ulng.rsviewwithinternalviewer
 msgid "with internal viewer"
-msgstr ""
+msgstr "使用內部檢視器"
 
 #: ulng.rsxreplacements
 #, object-pascal-format
 msgid "Number of replacement: %d"
-msgstr ""
+msgstr "替換次數：%d"
 
 #: ulng.rszeroreplacement
 msgid "No replacement took place."
-msgstr ""
+msgstr "沒有進行替換。"
 
 #: umaincommands.rsfavoritetabs_setupnotexist
 #, object-pascal-format
 msgid "No setup named \"%s\""
-msgstr ""
+msgstr "沒有名為「%s」的設定"
 

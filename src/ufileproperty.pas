@@ -29,7 +29,7 @@ type
     fpLink = 9,
     fpType = 10,
     fpComment = 11,
-    fpMacOSFinderTag = 12,
+    fpMacOSSpecific = 12,
     fpInvalid = 13,
     fpVariant = 128,
     fpMaximum = 255
@@ -85,6 +85,9 @@ type
   }
   //end
   ;
+
+  // only used by fpMacOSSpecific now
+  TFilePropertyLazyLoader = function (const path: String; const propertyType: TFilePropertyType): TFileProperty;
 
   // -- Concrete properties ---------------------------------------------------
 
@@ -156,6 +159,7 @@ type
   private
     FIsValid: Boolean;
     FDateTime: TDateTime;
+    procedure SetDateTime(AValue: TDateTime);
 
   public
     constructor Create; override;
@@ -171,7 +175,7 @@ type
     function GetMaximumValue: TDateTime;
 
     property IsValid: Boolean read FIsValid write FIsValid;
-    property Value: TDateTime read FDateTime write FDateTime;
+    property Value: TDateTime read FDateTime write SetDateTime;
   end;
 
   TFileModificationDateTimeProperty = class(TFileDateTimeProperty)
@@ -252,6 +256,8 @@ type
     // Is it a symbolic link.
     function IsLink: Boolean; virtual;
 
+    function IsReadOnly: Boolean; virtual;
+
     // Retrieves raw attributes.
     function GetAttributes: TFileAttrs; virtual;
 
@@ -279,7 +285,8 @@ type
     // Is it a symbolic link.
     function IsLink: Boolean; override;
 
-    function IsReadOnly: Boolean;
+    function IsReadOnly: Boolean; override;
+
     function IsHidden: Boolean;
 
     class function GetDescription: String; override;
@@ -301,6 +308,8 @@ type
 
     // Is it a symbolic link.
     function IsLink: Boolean; override;
+
+    function IsReadOnly: Boolean; override;
 
     function IsOwnerRead: Boolean;
     function IsOwnerWrite: Boolean;
@@ -432,17 +441,24 @@ type
       1: (indexes: array [0..2] of int8);
   end;
 
-  { TFileFinderTagProperty }
+  {$scopedEnums ON}
+  TFileMacOSTrait = ( isiCloudSeedFile, isPackage );
+  TFileMacOSTraits = set of TFileMacOSTrait;
 
-  TFileFinderTagProperty = class(TFileProperty)
+  { TFileMacOSSpecificProperty }
+
+  TFileMacOSSpecificProperty = class(TFileProperty)
 
   private
-    FColors: TFileFinderTagPrimaryColors;
+    FFinderTagPrimaryColors: TFileFinderTagPrimaryColors;
+    FTraits: TFileMacOSTraits;
 
+    function GetIsiCloudSeedFile: Boolean; inline;
+    function GetIsPackage: Boolean; inline;
   public
     constructor Create; override;
 
-    function Clone: TFileFinderTagProperty; override;
+    function Clone: TFileMacOSSpecificProperty; override;
     procedure CloneTo(FileProperty: TFileProperty); override;
 
     class function GetDescription: String; override;
@@ -452,8 +468,10 @@ type
 
     function Format({%H-}Formatter: IFilePropertyFormatter): String; override;
 
-    property Colors: TFileFinderTagPrimaryColors read FColors write FColors;
-
+    property FinderTagPrimaryColors: TFileFinderTagPrimaryColors read FFinderTagPrimaryColors write FFinderTagPrimaryColors;
+    property Traits: TFileMacOSTraits read FTraits write FTraits;
+    property IsiCloudSeedFile: Boolean read GetIsiCloudSeedFile;
+    property IsPackage: Boolean read GetIsPackage;
   end;
   {$ENDIF}
 
@@ -688,6 +706,12 @@ end;
 
 // ----------------------------------------------------------------------------
 
+procedure TFileDateTimeProperty.SetDateTime(AValue: TDateTime);
+begin
+  FDateTime:= AValue;
+  FIsValid := (FDateTime <= SysUtils.MaxDateTime);
+end;
+
 constructor TFileDateTimeProperty.Create;
 begin
   Self.Create(SysUtils.Now);
@@ -702,7 +726,6 @@ constructor TFileDateTimeProperty.Create(DateTime: TDateTime);
 begin
   inherited Create;
   Value := DateTime;
-  FIsValid := True;
 end;
 
 procedure TFileDateTimeProperty.CloneTo(FileProperty: TFileProperty);
@@ -933,6 +956,11 @@ begin
   Result := fpS_ISLNK(FAttributes);
 end;
 
+function TFileAttributesProperty.IsReadOnly: Boolean;
+begin
+  Result:= False;
+end;
+
 // ----------------------------------------------------------------------------
 
 function TNtfsFileAttributesProperty.Clone: TNtfsFileAttributesProperty;
@@ -966,7 +994,7 @@ end;
 
 function TNtfsFileAttributesProperty.IsReadOnly: Boolean;
 begin
-  Result := (FAttributes and FILE_ATTRIBUTE_READONLY) <> 0;
+  Result := (FAttributes and (FILE_ATTRIBUTE_READONLY or FILE_ATTRIBUTE_HIDDEN or FILE_ATTRIBUTE_SYSTEM)) <> 0;
 end;
 
 function TNtfsFileAttributesProperty.IsHidden: Boolean;
@@ -1005,6 +1033,11 @@ end;
 function TUnixFileAttributesProperty.IsLink: Boolean;
 begin
   Result:= ((FAttributes and S_IFMT) = S_IFLNK);
+end;
+
+function TUnixFileAttributesProperty.IsReadOnly: Boolean;
+begin
+  Result:= (((FAttributes and S_IRUGO) <> 0) and ((FAttributes and S_IWUGO) = 0));
 end;
 
 function TUnixFileAttributesProperty.IsOwnerRead: Boolean;
@@ -1243,52 +1276,64 @@ end;
 
 {$IFDEF DARWIN}
 
-{ TFileFinderTagProperty }
+{ TFileMacOSSpecificProperty }
 
-constructor TFileFinderTagProperty.Create;
+function TFileMacOSSpecificProperty.GetIsiCloudSeedFile: Boolean;
 begin
-  inherited Create;
-  FColors.intValue:= -1;
+  Result:= TFileMacOSTrait.isiCloudSeedFile in FTraits;
 end;
 
-function TFileFinderTagProperty.Clone: TFileFinderTagProperty;
+function TFileMacOSSpecificProperty.GetIsPackage: Boolean;
 begin
-  Result := TFileFinderTagProperty.Create;
+  Result:= TFileMacOSTrait.isPackage in FTraits;
+end;
+
+constructor TFileMacOSSpecificProperty.Create;
+begin
+  inherited Create;
+  FFinderTagPrimaryColors.intValue:= -1;
+end;
+
+function TFileMacOSSpecificProperty.Clone: TFileMacOSSpecificProperty;
+begin
+  Result := TFileMacOSSpecificProperty.Create;
   CloneTo(Result);
 end;
 
-procedure TFileFinderTagProperty.CloneTo(FileProperty: TFileProperty);
+procedure TFileMacOSSpecificProperty.CloneTo(FileProperty: TFileProperty);
 begin
   if Assigned(FileProperty) then
   begin
     inherited CloneTo(FileProperty);
 
-    with FileProperty as TFileFinderTagProperty do
+    with FileProperty as TFileMacOSSpecificProperty do
     begin
-      FColors := Self.FColors;
+      FFinderTagPrimaryColors := Self.FFinderTagPrimaryColors;
+      FTraits := Self.FTraits;
     end;
   end;
 end;
 
-class function TFileFinderTagProperty.GetDescription: String;
+class function TFileMacOSSpecificProperty.GetDescription: String;
 begin
   Result:= '';
 end;
 
-class function TFileFinderTagProperty.GetID: TFilePropertyType;
+class function TFileMacOSSpecificProperty.GetID: TFilePropertyType;
 begin
-  Result := fpMacOSFinderTag;
+  Result := fpMacOSSpecific;
 end;
 
-function TFileFinderTagProperty.Equals(p: TObject): Boolean;
+function TFileMacOSSpecificProperty.Equals(p: TObject): Boolean;
 begin
   Result:= false;
-  if not (p is TFileFinderTagProperty) then exit;
-  if self.FColors.intValue <> TFileFinderTagProperty(p).FColors.intValue then exit;
+  if not (p is TFileMacOSSpecificProperty) then exit;
+  if self.FFinderTagPrimaryColors.intValue <> TFileMacOSSpecificProperty(p).FFinderTagPrimaryColors.intValue then exit;
+  if self.FTraits <> TFileMacOSSpecificProperty(p).FTraits then Exit;
   Result:= true;
 end;
 
-function TFileFinderTagProperty.Format(Formatter: IFilePropertyFormatter): String;
+function TFileMacOSSpecificProperty.Format(Formatter: IFilePropertyFormatter): String;
 begin
   Result:= '';
 end;

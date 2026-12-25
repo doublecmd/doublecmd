@@ -71,7 +71,8 @@ type
                          tb_close_on_doubleclick, tb_show_drive_letter,
                          tb_reusing_tab_when_possible,
                          tb_confirm_close_locked_tab,
-                         tb_keep_renamed_when_back_normal);
+                         tb_keep_renamed_when_back_normal,
+                         tb_show_unavailable_marker);
 
   TTabsOptionsDoubleClick = (tadc_Nothing, tadc_CloseTab, tadc_FavoriteTabs, tadc_TabsPopup);
 
@@ -90,7 +91,10 @@ type
   { How initially progress is shown for file operations }
   TFileOperationsProgressKind = (fopkSeparateWindow, fopkSeparateWindowMinimized, fopkOperationsPanel);
   { Operations with confirmation }
-  TFileOperationsConfirmation = (focCopy, focMove, focDelete, focDeleteToTrash, focVerifyChecksum, focTestArchive);
+  TFileOperationsConfirmation = (
+    focCopy, focMove,
+    focDelete, focDeleteToTrash, focDeleteReadOnly, focDeleteHiddenSystem,
+    focVerifyChecksum, focTestArchive);
   TFileOperationsConfirmations = set of TFileOperationsConfirmation;
 
   { Multi-Rename }
@@ -171,9 +175,30 @@ type
   tHotDirPathModifierElement = (hdpmSource, hdpmTarget);
   tHotDirPathModifierElements = set of tHotDirPathModifierElement;
 
+function g1KBase: UInt64; inline;
+procedure SetGlob1KBase(const value: UInt64);
+
 const
   { Default hotkey list version number }
-  hkVersion = 64;
+  hkVersion = 73;
+  // 72 - In "Viewer" and "Editor" context, for macOS, added:
+  //      "Cmd+G" for Find Next
+  //      "Cmd+L" for Goto Line
+  // 71 - In "Differ" context, for macOS, added:
+  //      Base ShortCut for Edit
+  // 70 - In "Main" context, for macOS, added:
+  //      "Cmd+W" for "cm_CloseTab"
+  // 69 - In "Main" context, for macOS, added:
+  //      "Cmd+[" for "cm_ViewHistoryPrev"
+  //      "Cmd+]" for "cm_ViewHistoryNext"
+  // 68 - In "Main" context, for macOS, added:
+  //      "Shift+Cmd+." for "cm_ShowSysFiles"
+  //      "Cmd+," for "cm_Options"
+  //      "Cmd+Down" for "cm_Open"
+  //      "Cmd+Up," for "cm_ChangeDirToParent"
+  // 67 - In "Editor" context, for macOS, added the "Cmd+=" for "cm_ZoomIn", "Cmd+-" for "cm_ZoomOut"
+  // 66 - In "Viewer" context, for macOS, added the "Cmd+=" for "cm_ZoomIn", "Cmd+-" for "cm_ZoomOut"
+  // 65 - In "Files Panel", for macOS, added the "Cmd+=" for "cm_MainFontZoomIn", "Cmd+-" for "cm_MainFontZoomOut"
   // 54 - In "Viewer" context, added the "W" for "cm_WrapText", "4" for "cm_ShowAsDec", "8" for "cm_ShowOffice".
   // 53 - In "Main" context, change shortcut "Alt+`" to "Alt+0" for the "cm_ActivateTabByIndex".
   // 52 - In "Main" context, add shortcut "Ctrl+Shift+B" for "cm_FlatViewSel".
@@ -213,7 +238,14 @@ const
   // 13 -  Replace Configuration/UseConfigInProgramDir by doublecmd.inf
   // 14 -  Move some colors to colors.json
   // 15 -  Move custom columns colors to colors.json
-  ConfigVersion = 15;
+  // 16 -  Move DirectoryHotList to localconfig.xml
+  // 17 -  add focDeleteReadOnly/focDeleteHiddenSystem to gFileOperationsConfirmations, and they need to be enabled by default
+  // 18 -  fixed terminal parameters
+  ConfigVersion = 18;
+
+  twmSingle = 0;
+  twmPerPanel = 1;
+  twmPerTab = 2;
 
   COLORS_JSON = 'colors.json';
 
@@ -269,6 +301,7 @@ var
   gDriveBar1,
   gDriveBar2,
   gDriveBarFlat,
+  gDriveBarFreeSpace,
   gDriveBarSyncWidth,
   gDrivesListButton,
   gDirectoryTabs,
@@ -290,6 +323,13 @@ var
   gShortFormatDriveInfo: Boolean;
   gDrivesListButtonOptions: TDrivesListButtonOptions;
   gSeparateTree: Boolean;
+  // 0 = Detach, 1 = Sync Panel->Terminal, 2 = Sync Terminal->Panel
+  gTermSyncModeLeft: Integer;
+  gTermSyncModeRight: Integer;
+  gTermSyncDirLeft: Integer;
+  gTermSyncDirRight: Integer;
+
+  gTermWindowMode: Integer;
 
   { Toolbar }
   gMiddleToolBarFlat,
@@ -322,6 +362,7 @@ var
   gNewFilesPosition: TNewFilesPosition;
   gUpdatedFilesPosition: TUpdatedFilesPosition;
   gLynxLike:Boolean;
+  gForceFunctionKey:Boolean;
   gFirstTextSearch: Boolean;
 
   { File views page }
@@ -357,6 +398,7 @@ var
   glsDirHistory:TStringListEx;
   glsCmdLineHistory: TStringListEx;
   glsMaskHistory : TStringListEx;
+  glsSyncMaskHistory : TStringListEx;
   glsSearchHistory : TStringListEx;
   glsSearchPathHistory : TStringListEx;
   glsReplaceHistory : TStringListEx;
@@ -376,6 +418,7 @@ var
   gSpaceMovesDown: Boolean;
   gScrollMode: TScrollMode;
   gWheelScrollLines: Integer;
+  gZoomWithCtrlWheel: Boolean;
   gAlwaysShowTrayIcon: Boolean;
   gMinimizeToTray: Boolean;
   gConfirmQuit: Boolean;
@@ -388,6 +431,8 @@ var
   gFooterDigits: Integer;
   gOperationSizeDigits: Integer;
   gSizeDisplayUnits: array[LOW(TFileSizeFormat) .. HIGH(TFileSizeFormat)] of string;
+  gFileSizeBases: array[LOW(TFileSizeFormat) .. HIGH(TFileSizeFormat)] of UInt64;
+
   gDateTimeFormat : String;
   gDriveBlackList: String;
   gDriveBlackListUnmounted: Boolean; // Automatically black list unmounted devices
@@ -490,6 +535,7 @@ var
   gDragAndDropAskFormatEachTime: Boolean;
   gDragAndDropTextAutoFilename: Boolean;
   gDragAndDropSaveUnicodeTextInUFT8: Boolean;
+  gAutoCopyBackward: Boolean;
   gNtfsHourTimeDelay: Boolean;
   gAutoExtractOpenMask: String;
   gFileOperationsProgressKind: TFileOperationsProgressKind;
@@ -599,6 +645,7 @@ var
 
   {Extract dialog options}
   gExtractOverwrite: Boolean;
+  gExtractQuarantine: Boolean;
 
   gSetNewestFileTime: Boolean;
 
@@ -638,10 +685,12 @@ var
   { Editor }
   gEditWaitTime: Integer;
   gEditorSynEditOptions: TSynEditorOptions;
+  gEditorSynEditSpecialChars: TSynVisibleSpecialChars;
   gEditorSynEditTabWidth,
   gEditorSynEditRightEdge,
   gEditorSynEditBlockIndent: Integer;
   gEditorFindWordAtCursor: Boolean;
+  gEditorWordWrap: Boolean;
 
   { Differ }
   gDifferIgnoreCase,
@@ -652,6 +701,7 @@ var
   gDifferIgnoreWhiteSpace: Boolean;
 
   {SyncDirs}
+  gSyncDirsEmptyDirs,
   gSyncDirsSubdirs,
   gSyncDirsByContent,
   gSyncDirsAsymmetric,
@@ -743,7 +793,7 @@ uses
    uGlobsPaths, uLng, uShowMsg, uFileProcs, uOSUtils, uFindFiles, uEarlyConfig,
    dmHigh, uDCUtils, fMultiRename, uDCVersion, uDebug, uFileFunctions,
    uDefaultPlugins, Lua, uKeyboard, DCOSUtils, DCStrUtils, uPixMapManager,
-   FileUtil, uSynDiffControls
+   FileUtil, uSynDiffControls, InterfaceBase, LazLogger
    {$IF DEFINED(MSWINDOWS)}
     , ShlObj
    {$ENDIF}
@@ -760,11 +810,16 @@ type
   TLoadConfigProc = function(var ErrorMessage: String): Boolean;
 
 var
+  // Plugins list version
+  PluginsVersion: Integer;
   // Double Commander version
   // loaded from configuration file
   gPreviousVersion: String = '';
   FInitList: array of TProcedure;
   CustomDecimalSeparator: String = #$EF#$BF#$BD;
+
+var
+  _g1KBase: UInt64;
 
 function LoadConfigCheckErrors(LoadConfigProc: TLoadConfigProc;
                                ConfigFileName: String;
@@ -844,14 +899,30 @@ begin
 end;
 
 function AskUserOnError(var ErrorMessage: String): Boolean;
+var
+  Button: TDialogButton;
+  Buttons: TDialogButtons;
 begin
   // Show error messages.
   if ErrorMessage <> EmptyStr then
   begin
-    Result := QuestionDlg(Application.Title + ' - ' + rsMsgErrorLoadingConfiguration,
-                          ErrorMessage, mtWarning,
-                          [1, rsDlgButtonContinue, 'isdefault',
-                           2, rsDlgButtonExitProgram], 0) = 1;
+    Buttons:= TDialogButtons.Create(TDialogButton);
+    try
+      Button:= Buttons.Add;
+      Button.Default:= True;
+      Button.ModalResult:= mrOK;
+      Button.Caption:= rsDlgButtonContinue;
+
+      Button:= Buttons.Add;
+      Button.Cancel:= True;
+      Button.ModalResult:= mrAbort;
+      Button.Caption:= rsDlgButtonExitProgram;
+
+      Result := DefaultQuestionDialog(Application.Title + ' - ' + rsMsgErrorLoadingConfiguration,
+                                      ErrorMessage, idDialogWarning, Buttons, 0) = mrOK;
+    finally
+      Buttons.Free;
+    end;
     // Reset error message.
     ErrorMessage := '';
   end
@@ -906,6 +977,7 @@ var
   procedure LoadHistory(const NodeName: String; HistoryList: TStrings; LoadObj: Boolean = False);
   var
     Idx: Integer;
+    AValue: String;
     Node: TXmlNode;
   begin
     Node := History.FindNode(Root, NodeName);
@@ -917,7 +989,11 @@ var
       begin
         if Node.CompareName('Item') = 0 then
         begin
-          Idx:= HistoryList.Add(History.GetContent(Node));
+          if not History.TryGetAttr(Node, 'Value', AValue) then
+          begin
+            AValue:= History.GetContent(Node);
+          end;
+          Idx:= HistoryList.Add(AValue);
           if LoadObj then begin
             HistoryList.Objects[Idx]:= TObject(UIntPtr(History.GetAttr(Node, 'Tag', 0)));
           end;
@@ -939,6 +1015,7 @@ begin
       LoadHistory('CommandLine', glsCmdLineHistory);
       LoadHistory('VolumeSize', glsVolumeSizeHistory);
       LoadHistory('FileMask', glsMaskHistory);
+      LoadHistory('SyncDirsMask', glsSyncMaskHistory);
       LoadHistory('SearchText', glsSearchHistory, True);
       LoadHistory('SearchTextPath', glsSearchPathHistory);
       LoadHistory('ReplaceText', glsReplaceHistory);
@@ -956,6 +1033,33 @@ begin
   end;
 end;
 
+function LoadLocalConfig(var {%H-}ErrorMessage: String): Boolean;
+var
+  Root: TXmlNode;
+  LocalConfig: TXmlConfig;
+  LocalConfigFileName: String;
+begin
+  LocalConfigFileName := gpCfgDir + gcfLocalConfig;
+
+  if mbFileExists(LocalConfigFileName) then
+  begin
+    LocalConfig:= TXmlConfig.Create(LocalConfigFileName);
+    try
+      LocalConfig.Load;
+      Root:= LocalConfig.RootNode;
+      if Assigned(LocalConfig.FindNode(Root, cSectionOfHotDir)) then
+      begin
+        gDirectoryHotlist.LoadFromXml(LocalConfig, Root);
+        Exit(True);
+      end;
+    finally
+      LocalConfig.Free;
+    end;
+  end;
+
+  Result:= True;
+end;
+
 procedure SaveHistoryConfig;
 var
   Root: TXmlNode;
@@ -971,7 +1075,7 @@ var
     for I:= 0 to HistoryList.Count - 1 do
     begin
       SubNode := History.AddNode(Node, 'Item');
-      History.SetContent(SubNode, HistoryList[I]);
+      History.SetAttr(SubNode, 'Value', HistoryList[I]);
       if SaveObj then begin
         History.SetAttr(SubNode, 'Tag', UInt32(UIntPtr(HistoryList.Objects[I])));
       end;
@@ -986,6 +1090,7 @@ begin
     if gSaveDirHistory then SaveHistory('Navigation', glsDirHistory);
     if gSaveCmdLineHistory then SaveHistory('CommandLine', glsCmdLineHistory);
     if gSaveFileMaskHistory then SaveHistory('FileMask', glsMaskHistory);
+    if gSaveFileMaskHistory then SaveHistory('SyncDirsMask', glsSyncMaskHistory);
     if gSaveVolumeSizeHistory then SaveHistory('VolumeSize', glsVolumeSizeHistory);
     if gSaveCreateDirectoriesHistory then begin
       SaveHistory('CreateDirectories', glsCreateDirectoriesHistory, True);
@@ -1005,6 +1110,23 @@ begin
     History.Save;
   finally
     History.Free;
+  end;
+end;
+
+procedure SaveLocalConfig;
+var
+  Root: TXmlNode;
+  LocalConfig: TXmlConfig;
+  LocalConfigFileName: String;
+begin
+  LocalConfigFileName := gpCfgDir + gcfLocalConfig;
+  LocalConfig:= TXmlConfig.Create(LocalConfigFileName);
+  try
+    Root:= LocalConfig.RootNode;
+    gDirectoryHotlist.SaveToXml(LocalConfig, Root, True);
+    LocalConfig.Save;
+  finally
+    LocalConfig.Free;
   end;
 end;
 
@@ -1057,6 +1179,14 @@ begin
       begin
         HMHotKey:= FindByCommand('cm_View');
         if Assigned(HMHotKey) and HMHotKey.SameShortcuts(['F3']) then
+        begin
+          Remove(HMHotKey);
+        end;
+      end;
+      if HotMan.Version < 73 then
+      begin
+        HMHotKey:= FindByCommand('cm_CopyFullNamesToClip');
+        if Assigned(HMHotKey) and HMHotKey.SameShortcuts(['Ctrl+Shift+C']) then
         begin
           Remove(HMHotKey);
         end;
@@ -1124,7 +1254,6 @@ begin
       AddIfNotExists(['Ctrl+Alt+Enter'],[],'cm_ShellExecute');
       AddIfNotExists(['Ctrl+Shift+A'],[],'cm_ShowTabsList');
       AddIfNotExists(['Ctrl+Shift+B'],[],'cm_FlatViewSel');
-      AddIfNotExists(['Ctrl+Shift+C'],[],'cm_CopyFullNamesToClip');
       AddIfNotExists(['Ctrl+Shift+D'],[],'cm_ConfigDirHotList');
       AddIfNotExists(['Ctrl+Shift+H'],[],'cm_HorizontalFilePanels');
       AddIfNotExists(['Ctrl+Shift+X'],[],'cm_CopyNamesToClip');
@@ -1181,6 +1310,16 @@ begin
         'Ctrl+9','','index=9',''],
       'cm_OpenDriveByIndex');
 
+      {$IFDEF DARWIN}
+      AddIfNotExists(['Shift+Cmd+.'],'cm_ShowSysFiles',['Ctrl+.'],[]);
+      AddIfNotExists(['Cmd+,'],[],'cm_Options');
+      AddIfNotExists(['Cmd+Down'],[],'cm_Open');
+      AddIfNotExists(['Cmd+Up'],'cm_ChangeDirToParent',['Ctrl+PgUp'],[]);
+      AddIfNotExists(['Cmd+['],'cm_ViewHistoryPrev',['Alt+Left'],[]);
+      AddIfNotExists(['Cmd+]'],'cm_ViewHistoryNext',['Alt+Right'],[]);
+      AddIfNotExists(['Cmd+W'],'cm_CloseTab',['Ctrl+W'],[]);
+      {$ENDIF}
+
       if HotMan.Version < 38 then
       begin
         HMHotKey:= FindByCommand('cm_EditComment');
@@ -1208,6 +1347,7 @@ begin
       AddIfNotExists(['Ctrl+Shift+Home'],[],'cm_ChangeDirToHome');
       AddIfNotExists(['Ctrl+Left'],[],'cm_TransferLeft');
       AddIfNotExists(['Ctrl+Right'],[],'cm_TransferRight');
+      AddIfNotExists(['Ctrl+Shift+C'],[],'cm_CopyFullNamesToClip');
 
       if HotMan.Version < 46 then
       begin
@@ -1218,6 +1358,11 @@ begin
       AddIfNotExists(VK_C, [ssModifier], 'cm_CopyToClipboard');
       AddIfNotExists(VK_V, [ssModifier], 'cm_PasteFromClipboard');
       AddIfNotExists(VK_X, [ssModifier], 'cm_CutToClipboard');
+
+      {$IFDEF DARWIN}
+      AddIfNotExists(['Cmd+='],[],'cm_MainFontZoomIn');
+      AddIfNotExists(['Cmd+-'],[],'cm_MainFontZoomOut');
+      {$ENDIF}
     end;
 
   HMForm := HotMan.Forms.FindOrCreate('Viewer');
@@ -1290,6 +1435,14 @@ begin
 
       AddIfNotExists(['Num+'],[],'cm_ZoomIn');
       AddIfNotExists(['Num-'],[],'cm_ZoomOut');
+      {$IFnDEF DARWIN}
+      AddIfNotExists(VK_G, [ssModifier], 'cm_GotoLine');
+      {$ELSE}
+      AddIfNotExists(['Cmd+L'],[],'cm_GotoLine');
+      AddIfNotExists(['Cmd+G'],'cm_FindNext',['F3'],[]);
+      AddIfNotExists(['Cmd+='],'cm_ZoomIn',['Num+'],[]);
+      AddIfNotExists(['Cmd+-'],'cm_ZoomOut',['Num-'],[]);
+      {$ENDIF}
 
       AddIfNotExists(['Alt+Enter'],[],'cm_Fullscreen');
 
@@ -1297,7 +1450,6 @@ begin
       //AddIfNotExists(['Down'],[],'cm_Rotate90');
 
       AddIfNotExists(VK_P, [ssModifier], 'cm_Print');
-      AddIfNotExists(VK_G, [ssModifier], 'cm_GotoLine');
       AddIfNotExists(VK_A, [ssModifier], 'cm_SelectAll');
       AddIfNotExists(VK_C, [ssModifier], 'cm_CopyToClipboard');
       AddIfNotExists(VK_Z, [ssModifier], 'cm_Undo');
@@ -1312,12 +1464,11 @@ begin
   HMForm := HotMan.Forms.FindOrCreate('Differ');
   with HMForm.Hotkeys do
     begin
-      AddIfNotExists(['Ctrl+R'],[],'cm_Reload');
+      AddIfNotExists(VK_R, [ssModifier], 'cm_Reload');
       AddIfNotExists([SmkcSuper + 'F' ,'','',
                       'F7'            ,'',''],'cm_Find');
       AddIfNotExists(['F3'],[],'cm_FindNext');
       AddIfNotExists(['Shift+F3'],[],'cm_FindPrev');
-      AddIfNotExists(VK_G, [ssModifier], 'cm_GotoLine');
       AddIfNotExists(['Alt+Down'],[],'cm_NextDifference');
       AddIfNotExists(['Alt+Up'],[],'cm_PrevDifference');
       AddIfNotExists(['Alt+Home'],[],'cm_FirstDifference');
@@ -1325,6 +1476,18 @@ begin
       AddIfNotExists(['Alt+X'],[],'cm_Exit');
       AddIfNotExists(['Alt+Left'],[],'cm_CopyRightToLeft');
       AddIfNotExists(['Alt+Right'],[],'cm_CopyLeftToRight');
+
+      AddIfNotExists(VK_X, [ssModifier], 'cm_EditCut');
+      AddIfNotExists(VK_C, [ssModifier], 'cm_EditCopy');
+      AddIfNotExists(VK_Z, [ssModifier], 'cm_EditUndo');
+      AddIfNotExists(VK_V, [ssModifier], 'cm_EditPaste');
+      AddIfNotExists(VK_A, [ssModifier], 'cm_EditSelectAll');
+      AddIfNotExists(VK_Z, [ssModifier, ssShift], 'cm_EditRedo');
+      AddIfNotExists(VK_L, [ssModifier], 'cm_GotoLine');
+
+      {$IFDEF DARWIN}
+      AddIfNotExists(['Cmd+G'],'cm_FindNext',['F3'],[]);
+      {$ENDIF}
     end;
 
   HMForm := HotMan.Forms.FindOrCreate('Confirmation');
@@ -1391,7 +1554,15 @@ begin
       AddIfNotExists(VK_V, [ssModifier], 'cm_EditPaste');
       AddIfNotExists(VK_A, [ssModifier], 'cm_EditSelectAll');
       AddIfNotExists(VK_Z, [ssModifier, ssShift], 'cm_EditRedo');
+
+      {$IFnDEF DARWIN}
       AddIfNotExists(VK_G, [ssModifier], 'cm_EditGotoLine');
+      {$ELSE}
+      AddIfNotExists(['Cmd+L'],[],'cm_EditGotoLine');
+      AddIfNotExists(['Cmd+G'],'cm_EditFindNext',['F3'],[]);
+      AddIfNotExists(['Cmd+='],[],'cm_ZoomIn');
+      AddIfNotExists(['Cmd+-'],[],'cm_ZoomOut');
+      {$ENDIF}
     end;
 
 
@@ -1590,6 +1761,7 @@ begin
   glsCmdLineHistory := TStringListEx.Create;
   glsVolumeSizeHistory := TStringListEx.Create;
   glsMaskHistory := TStringListEx.Create;
+  glsSyncMaskHistory := TStringListEx.Create;
   glsSearchHistory := TStringListEx.Create;
   glsSearchPathHistory := TStringListEx.Create;
   glsReplaceHistory := TStringListEx.Create;
@@ -1625,6 +1797,7 @@ begin
   FreeAndNil(gDirectoryHotlist);
   FreeAndNil(gFavoriteTabsList);
   FreeAndNil(glsMaskHistory);
+  FreeAndNil(glsSyncMaskHistory);
   FreeAndNil(glsSearchHistory);
   FreeAndNil(glsSearchPathHistory);
   FreeAndNil(glsReplaceHistory);
@@ -1700,6 +1873,7 @@ begin
   gRunTermParams := RunTermParams;
   gOnlyOneAppInstance := False;
   gLynxLike := True;
+  gForceFunctionKey:= False;
   gSortCaseSensitivity := cstNotSensitive;
   gSortNatural := False;
   gSortSpecial := False;
@@ -1714,6 +1888,7 @@ begin
   gHeaderDigits := 1;
   gFooterDigits := 1;
   gOperationSizeDigits := 1;
+  SetGlob1KBase(1024);
   //NOTES: We're intentionnaly not setting our default memory immediately because language file has not been loaded yet.
   //       We'll set them *after* after language has been loaded since we'll know the correct default to use.
   gConfirmQuit := False;
@@ -1725,6 +1900,7 @@ begin
   gMouseSelectionIconClick := 0;
   gScrollMode := smLineByLine;
   gWheelScrollLines:= Mouse.WheelScrollLines;
+  gZoomWithCtrlWheel:= {$ifdef DARWIN}False{$else}True{$endif};
   gAutoFillColumns := False;
   gAutoSizeColumn := 1;
   gColumnsLongInStatus := False;
@@ -1746,7 +1922,7 @@ begin
   gDriveBlackListUnmounted := False;
 
   { File views page }
-  gExtraLineSpan := 2;
+  gExtraLineSpan := {$IFnDEF DARWIN}2{$ELSE}8{$ENDIF};
   gFolderPrefix := '[';
   gFolderPostfix := ']';
   gRenameConfirmMouse := False;
@@ -1855,7 +2031,7 @@ begin
 
   { Layout page }
   gMainMenu := True;
-  gButtonBar := True;
+  gButtonBar := {$IFnDEF DARWIN}True{$ELSE}False{$ENDIF};
   gToolBarFlat := True;
   gMiddleToolBar := False;
   gToolBarButtonSize := 24;
@@ -1877,6 +2053,7 @@ begin
   gDriveBar2 := True;
   gDriveBarFlat := True;
   gDrivesListButton := True;
+  gDriveBarFreeSpace := False;
   gDriveBarSyncWidth := False;
   gDirectoryTabs := True;
   gCurDir := True;
@@ -1885,6 +2062,11 @@ begin
   gCmdLine := True;
   gLogWindow := False;
   gTermWindow := False;
+  gTermWindowMode := twmSingle;
+  gTermSyncModeLeft := 0; // Detach
+  gTermSyncModeRight := 0; // Detach
+  gTermSyncDirLeft := 1;
+  gTermSyncDirRight := 1;
   gKeyButtons := True;
   gInterfaceFlat := True;
   gDriveInd := False;
@@ -1933,10 +2115,11 @@ begin
   gDragAndDropAskFormatEachTime := False;
   gDragAndDropTextAutoFilename := False;
   gDragAndDropSaveUnicodeTextInUFT8 := True;
+  gAutoCopyBackward := True;
   gNtfsHourTimeDelay := False;
   gAutoExtractOpenMask := EmptyStr;
   gFileOperationsProgressKind := fopkSeparateWindow;
-  gFileOperationsConfirmations := [focCopy, focMove, focDelete, focDeleteToTrash];
+  gFileOperationsConfirmations := [focCopy, focMove, focDelete, focDeleteToTrash, focDeleteReadOnly, focDeleteHiddenSystem];
   gFileOperationDuration := -1;
 
   { Multi-Rename }
@@ -1969,6 +2152,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
+  gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
 
   // Pack
   gSetNewestFileTime := False;
@@ -1980,7 +2164,8 @@ begin
                      tb_activate_panel_on_click,
                      tb_close_on_doubleclick,
                      tb_reusing_tab_when_possible,
-                     tb_confirm_close_locked_tab];
+                     tb_confirm_close_locked_tab,
+                     tb_show_unavailable_marker];
   gDirTabActionOnDoubleClick := tadc_FavoriteTabs;
   gDirTabLimit := 32;
   gDirTabPosition := tbpos_top;
@@ -2021,6 +2206,7 @@ begin
   gWCXConfigViewMode := wcvmByPlugin;
 
   { Quick Search/Filter page }
+  gQuickSearchOptions.Diacritics := True;
   gQuickSearchOptions.Match := [qsmBeginning, qsmEnding];
   gQuickSearchOptions.Items := qsiFilesAndDirectories;
   gQuickSearchOptions.SearchCase := qscInsensitive;
@@ -2067,12 +2253,12 @@ begin
   { Icons page }
   gShowIcons := sim_all_and_exe;
   gShowIconsNew := gShowIcons;
-  gIconOverlays := {$IFDEF UNIX}True{$ELSE}False{$ENDIF};
+  gIconOverlays := False;
   gIconsSize := 32;
   gIconsSizeNew := gIconsSize;
   gDiskIconsSize := 16;
   gDiskIconsAlpha := 50;
-  gToolIconsSize := 24;
+  gToolIconsSize := {$IFnDEF DARWIN}24{$ELSE}16{$ENDIF};  // Theme icons lack precision on Retina displays
   gIconsExclude := False;
   gIconsExcludeDirs := EmptyStr;
   gPixelsPerInch := 96;
@@ -2120,10 +2306,12 @@ begin
   { Editor }
   gEditWaitTime := 2000;
   gEditorSynEditOptions := SYNEDIT_DEFAULT_OPTIONS;
+  gEditorSynEditSpecialChars := [vscSpace, vscTabAtLast];
   gEditorSynEditTabWidth := 8;
   gEditorSynEditRightEdge := 80;
   gEditorSynEditBlockIndent := 2;
   gEditorFindWordAtCursor := True;
+  gEditorWordWrap:= False;
 
   { Differ }
   gDifferIgnoreCase := False;
@@ -2134,6 +2322,7 @@ begin
   gDifferIgnoreWhiteSpace := False;
 
   {SyncDirs}
+  gSyncDirsEmptyDirs := False;
   gSyncDirsSubdirs := False;
   gSyncDirsByContent := False;
   gSyncDirsAsymmetric := False;
@@ -2231,6 +2420,7 @@ begin
   gFavoriteTabsList.Clear;
   glsDirHistory.Clear;
   glsMaskHistory.Clear;
+  glsSyncMaskHistory.Clear;
   glsSearchHistory.Clear;
   glsSearchPathHistory.Clear;
   glsReplaceHistory.Clear;
@@ -2275,8 +2465,11 @@ begin
       begin
         if mbFileAccess(gpGlobalCfgDir + 'doublecmd.xml', fmOpenRead or fmShareDenyWrite) then
         begin
-          LoadConfigCheckErrors(@LoadGlobalConfig, gpGlobalCfgDir + 'doublecmd.xml', ErrorMessage);
-          if gConfig.TryGetValue(gConfig.RootNode, 'Configuration/UseConfigInProgramDir', gUseConfigInProgramDir) then
+          if not LoadConfigCheckErrors(@LoadGlobalConfig, gpGlobalCfgDir + 'doublecmd.xml', ErrorMessage) then
+          begin
+            if not gUseConfigInProgramDir then ErrorMessage := EmptyStr;
+          end
+          else if gConfig.TryGetValue(gConfig.RootNode, 'Configuration/UseConfigInProgramDir', gUseConfigInProgramDir) then
           begin
             gConfig.DeleteNode(gConfig.RootNode, 'Configuration/UseConfigInProgramDir');
             if not gUseConfigInProgramDir then
@@ -2381,8 +2574,8 @@ begin
   { Favorite Tabs }
   gFavoriteTabsList.LoadAllListFromXml;
 
-  // Update plugins if DC version is changed
-  if (gPreviousVersion <> dcVersion) then UpdatePlugins;
+  // Update plugins if default plugins list version is changed
+  if (PluginsVersion <> pdVersion) then UpdatePlugins;
 
   // Adjust icons size
   gIconsSize:= AdjustIconSize(gIconsSize, gPixelsPerInch);
@@ -2395,6 +2588,9 @@ begin
   gIconsInMenusSizeNew := gIconsInMenusSize;
 
   CopySettingsFiles;
+
+  { Local machine-specific configuration }
+  LoadConfigCheckErrors(@LoadLocalConfig, gpCfgDir + gcfLocalConfig, ErrorMessage);
 
   { Internal associations }
   // "LoadExtsConfig" checks itself if file is present or not
@@ -2473,6 +2669,7 @@ begin
   begin
     SaveWithCheck(@SaveEarlyConfig, 'early config', ErrMsg);
     SaveWithCheck(@SaveCfgIgnoreList, 'ignore list', ErrMsg);
+    SaveWithCheck(@SaveLocalConfig, 'local configuration', ErrMsg);
     SaveWithCheck(@SaveCfgMainConfig, 'main configuration', ErrMsg);
     SaveWithCheck(@SaveHighlightersConfig, 'highlighters config', ErrMsg);
     SaveWithCheck(@SaveHistoryConfig, 'various history', ErrMsg);
@@ -2548,6 +2745,7 @@ procedure LoadXmlConfig;
     end;
   end;
 var
+  ATemp: UInt32;
   DecimalSeparator: String;
   Root, Node, SubNode: TXmlNode;
   LoadedConfigVersion, iIndexContextMode: Integer;
@@ -2576,6 +2774,12 @@ begin
     if (LoadedConfigVersion < 13) then
     begin
       DeleteNode(Root, 'Configuration/UseConfigInProgramDir');
+    end;
+
+    if (LoadedConfigVersion < 16) then
+    begin
+      gDirectoryHotlist.LoadFromXML(gConfig, Root);
+      DeleteNode(Root, cSectionOfHotDir);
     end;
 
     { Language page }
@@ -2625,8 +2829,17 @@ begin
       gRunInTermStayOpenCmd := GetValue(Node, 'RunInTerminalStayOpenCmd', RunInTermStayOpenCmd);
       gRunInTermStayOpenParams := GetValue(Node, 'RunInTerminalStayOpenParams', RunInTermStayOpenParams);
 
+      if LoadedConfigVersion < 18 then
+      begin
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '''{command}''', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '''{command}''', '{command}', [rfIgnoreCase]);
+      end;
+
       gOnlyOneAppInstance := GetValue(Node, 'OnlyOneAppInstance', gOnlyOneAppInstance);
       gLynxLike := GetValue(Node, 'LynxLike', gLynxLike);
+      gForceFunctionKey := GetValue(Node, 'ForceFunctionKey', gForceFunctionKey);
       if LoadedConfigVersion < 5 then
       begin
         if GetValue(Node, 'SortCaseSensitive', False) = False then
@@ -2662,6 +2875,7 @@ begin
       gOperationSizeFormat := TFileSizeFormat(GetValue(Node, 'OperationSizeFormat', Ord(gOperationSizeFormat)));
       gFileSizeDigits := GetValue(Node, 'FileSizeDigits', gFileSizeDigits);
       gOperationSizeDigits := GetValue(Node, 'OperationSizeDigits', gOperationSizeDigits);
+      SetGlob1KBase( GetValue(Node, 'KBase', Int64(_g1KBase)) );
       gSizeDisplayUnits[fsfPersonalizedByte] := Trim(GetValue(Node, 'PersonalizedByte', gSizeDisplayUnits[fsfPersonalizedByte]));
       if gSizeDisplayUnits[fsfPersonalizedByte]<>'' then gSizeDisplayUnits[fsfPersonalizedByte] := ' ' + gSizeDisplayUnits[fsfPersonalizedByte];
       gSizeDisplayUnits[fsfPersonalizedKilo] := ' ' + Trim(GetValue(Node, 'PersonalizedKilo', gSizeDisplayUnits[fsfPersonalizedKilo]));
@@ -2677,6 +2891,7 @@ begin
       gMouseSelectionIconClick := GetValue(Node, 'Mouse/Selection/IconClick', gMouseSelectionIconClick);
       gScrollMode := TScrollMode(GetValue(Node, 'Mouse/ScrollMode', Integer(gScrollMode)));
       gWheelScrollLines:= GetValue(Node, 'Mouse/WheelScrollLines', gWheelScrollLines);
+      gZoomWithCtrlWheel:= GetValue(Node, 'Mouse/ZoomWithCtrlWheel', gZoomWithCtrlWheel);
       gAutoFillColumns := GetValue(Node, 'AutoFillColumns', gAutoFillColumns);
       gAutoSizeColumn := GetValue(Node, 'AutoSizeColumn', gAutoSizeColumn);
       gDateTimeFormat := GetValidDateTimeFormat(GetValue(Node, 'DateTimeFormat', gDateTimeFormat), DefaultDateTimeFormat);
@@ -2783,6 +2998,7 @@ begin
       gDriveBar1 := GetValue(Node, 'DriveBar1', gDriveBar1);
       gDriveBar2 := GetValue(Node, 'DriveBar2', gDriveBar2);
       gDriveBarFlat := GetValue(Node, 'DriveBarFlat', gDriveBarFlat);
+      gDriveBarFreeSpace := GetValue(Node, 'DriveBarFreeSpace', gDriveBarFreeSpace);
       if LoadedConfigVersion < 3 then
         gDrivesListButton := GetValue(Node, 'DriveMenuButton', gDrivesListButton)
       else
@@ -2804,6 +3020,14 @@ begin
       gCmdLine := GetValue(Node, 'CmdLine', gCmdLine);
       gLogWindow := GetValue(Node, 'LogWindow', gLogWindow);
       gTermWindow := GetValue(Node, 'TermWindow', gTermWindow);
+      if GetValue(Node, 'TermWindowSplit', False) then
+        gTermWindowMode := twmPerPanel
+      else
+        gTermWindowMode := GetValue(Node, 'TermWindowMode', gTermWindowMode);
+      gTermSyncModeLeft := GetValue(Node, 'TermSyncModeLeft', gTermSyncModeLeft);
+      gTermSyncModeRight := GetValue(Node, 'TermSyncModeRight', gTermSyncModeRight);
+      gTermSyncDirLeft := GetValue(Node, 'TermSyncDirLeft', gTermSyncDirLeft);
+      gTermSyncDirRight := GetValue(Node, 'TermSyncDirRight', gTermSyncDirRight);
       gKeyButtons := GetValue(Node, 'KeyButtons', gKeyButtons);
       gInterfaceFlat := GetValue(Node, 'InterfaceFlat', gInterfaceFlat);
       gDriveFreeSpace := GetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
@@ -2897,11 +3121,22 @@ begin
       gDragAndDropAskFormatEachTime := GetValue(Node,'DragAndDropAskFormatEachTime', gDragAndDropAskFormatEachTime);
       gDragAndDropTextAutoFilename := GetValue(Node, 'DragAndDropTextAutoFilename', gDragAndDropTextAutoFilename);
       gDragAndDropSaveUnicodeTextInUFT8 := GetValue(Node, 'DragAndDropSaveUnicodeTextInUFT8', gDragAndDropSaveUnicodeTextInUFT8);
+      gAutoCopyBackward := GetValue(Node, 'AutoCopyBackward', gAutoCopyBackward);
       gNtfsHourTimeDelay := GetValue(Node, 'NtfsHourTimeDelay', gNtfsHourTimeDelay);
       gAutoExtractOpenMask := GetValue(Node, 'AutoExtractOpenMask', gAutoExtractOpenMask);
       gSearchDefaultTemplate := GetValue(Node, 'SearchDefaultTemplate', gSearchDefaultTemplate);
       gFileOperationsProgressKind := TFileOperationsProgressKind(GetValue(Node, 'ProgressKind', Integer(gFileOperationsProgressKind)));
       gFileOperationsConfirmations := TFileOperationsConfirmations(GetValue(Node, 'Confirmations', Integer(gFileOperationsConfirmations)));
+      if (LoadedConfigVersion < 17) then
+      begin
+        // Enumeration order has been changed
+        ATemp:= UInt32(gFileOperationsConfirmations);
+        ATemp:= (ATemp and $0F) or ((ATemp and $30) << 2);
+        gFileOperationsConfirmations:= TFileOperationsConfirmations(ATemp);
+        Include(gFileOperationsConfirmations, focDeleteReadOnly);
+        Include(gFileOperationsConfirmations, focDeleteHiddenSystem);
+      end;
+
       // Operations sounds
       SubNode := Node.FindNode('Sounds');
       if Assigned(SubNode) then
@@ -2939,6 +3174,7 @@ begin
       if Assigned(SubNode) then
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
+        gExtractQuarantine := GetValue(SubNode, 'Quarantine', gExtractQuarantine);
       end;
 
       // Multi-Rename
@@ -3118,7 +3354,14 @@ begin
       end;
       gCustomIcons := TCustomIconsMode(GetValue(Node, 'CustomIcons', Integer(gCustomIcons)));
       gIconsInMenus := GetAttr(Node, 'ShowInMenus/Enabled', gIconsInMenus);
+      // Qt bindings support only 16px icons for menu items
+{$IF NOT (DEFINED(LCLQT5) OR DEFINED(LCLQT6))}
       gIconsInMenusSize := GetValue(Node, 'ShowInMenus/Size', gIconsInMenusSize);
+{$ENDIF}
+      if gIconsInMenus then
+        Application.ShowMenuGlyphs:= sbgAlways
+      else
+        Application.ShowMenuGlyphs:= sbgNever;
       Application.ShowButtonGlyphs := TApplicationShowGlyphs(GetValue(Node, 'ShowButtonGlyphs', Integer(Application.ShowButtonGlyphs)));
     end;
 
@@ -3129,9 +3372,6 @@ begin
       gIgnoreListFileEnabled:= GetAttr(Node, 'Enabled', gIgnoreListFileEnabled);
       gIgnoreListFile:= GetValue(Node, 'IgnoreListFile', gIgnoreListFile);
     end;
-
-    { Directories HotList }
-    gDirectoryHotlist.LoadFromXML(gConfig, Root);
 
     { Viewer }
     Node := Root.FindNode('Viewer');
@@ -3177,10 +3417,12 @@ begin
     begin
       gEditWaitTime := GetValue(Node, 'EditWaitTime', gEditWaitTime);
       gEditorSynEditOptions := TSynEditorOptions(GetValue(Node, 'SynEditOptions', Integer(gEditorSynEditOptions)));
+      gEditorSynEditSpecialChars := TSynVisibleSpecialChars(GetValue(Node, 'SynEditSpecialChars', Integer(gEditorSynEditSpecialChars)));
       gEditorSynEditTabWidth := GetValue(Node, 'SynEditTabWidth', gEditorSynEditTabWidth);
       gEditorSynEditRightEdge := GetValue(Node, 'SynEditRightEdge', gEditorSynEditRightEdge);
       gEditorSynEditBlockIndent := GetValue(Node, 'SynEditBlockIndent', gEditorSynEditBlockIndent);
       gEditorFindWordAtCursor := GetValue(Node, 'FindWordAtCursor', gEditorFindWordAtCursor);
+      gEditorWordWrap := GetValue(Node, 'WordWrap', gEditorWordWrap);
     end;
 
     { Differ }
@@ -3199,6 +3441,7 @@ begin
     Node := Root.FindNode('SyncDirs');
     if Assigned(Node) then
     begin
+      gSyncDirsEmptyDirs := GetValue(Node, 'EmptyDirs', gSyncDirsEmptyDirs);
       gSyncDirsSubdirs := GetValue(Node, 'Subdirs', gSyncDirsSubdirs);
       gSyncDirsByContent := GetValue(Node, 'ByContent', gSyncDirsByContent);
       gSyncDirsAsymmetric := GetValue(Node, 'Asymmetric', gSyncDirsAsymmetric);
@@ -3316,6 +3559,7 @@ begin
   Node := gConfig.FindNode(Root, 'Plugins');
   if Assigned(Node) then
   begin
+    PluginsVersion:= gConfig.GetAttr(Node, 'Version', 0);
     gDSXPlugins.Load(gConfig, Node);
     gWCXPlugins.Load(gConfig, Node);
     gWDXPlugins.Load(gConfig, Node);
@@ -3386,6 +3630,7 @@ begin
 
     SetValue(Node, 'OnlyOneAppInstance', gOnlyOneAppInstance);
     SetValue(Node, 'LynxLike', gLynxLike);
+    SetValue(Node, 'ForceFunctionKey', gForceFunctionKey);
     SetValue(Node, 'FileSizeFormat', Ord(gFileSizeFormat));
     SetValue(Node, 'OperationSizeFormat', Ord(gOperationSizeFormat));
     SetValue(Node, 'HeaderSizeFormat', Ord(gHeaderSizeFormat));
@@ -3394,6 +3639,7 @@ begin
     SetValue(Node, 'HeaderDigits', gHeaderDigits);
     SetValue(Node, 'FooterDigits', gFooterDigits);
     SetValue(Node, 'OperationSizeDigits', gOperationSizeDigits);
+    SetValue(Node, 'KBase', Int64(_g1KBase));
     SetValue(Node, 'PersonalizedByte', Trim(gSizeDisplayUnits[fsfPersonalizedByte]));
     SetValue(Node, 'PersonalizedKilo', Trim(gSizeDisplayUnits[fsfPersonalizedKilo]));
     SetValue(Node, 'PersonalizedMega', Trim(gSizeDisplayUnits[fsfPersonalizedMega]));
@@ -3409,6 +3655,7 @@ begin
     SetValue(SubNode, 'Selection/IconClick', gMouseSelectionIconClick);
     SetValue(SubNode, 'ScrollMode', Integer(gScrollMode));
     SetValue(SubNode, 'WheelScrollLines', gWheelScrollLines);
+    SetValue(SubNode, 'ZoomWithCtrlWheel', gZoomWithCtrlWheel);
     SetValue(Node, 'AutoFillColumns', gAutoFillColumns);
     SetValue(Node, 'AutoSizeColumn', gAutoSizeColumn);
     SetValue(Node, 'CustomColumnsChangeAllColumns', gCustomColumnsChangeAllColumns);
@@ -3499,6 +3746,7 @@ begin
     SetValue(Node, 'DriveBar1', gDriveBar1);
     SetValue(Node, 'DriveBar2', gDriveBar2);
     SetValue(Node, 'DriveBarFlat', gDriveBarFlat);
+    SetValue(Node, 'DriveBarFreeSpace', gDriveBarFreeSpace);
     SubNode := FindNode(Node, 'DrivesListButton', True);
     SetAttr(SubNode, 'Enabled', gDrivesListButton);
     SetValue(SubNode, 'ShowLabel', dlbShowLabel in gDrivesListButtonOptions);
@@ -3512,6 +3760,11 @@ begin
     SetValue(Node, 'CmdLine', gCmdLine);
     SetValue(Node, 'LogWindow', gLogWindow);
     SetValue(Node, 'TermWindow', gTermWindow);
+    SetValue(Node, 'TermWindowMode', gTermWindowMode);
+    SetValue(Node, 'TermSyncModeLeft', gTermSyncModeLeft);
+    SetValue(Node, 'TermSyncModeRight', gTermSyncModeRight);
+    SetValue(Node, 'TermSyncDirLeft', gTermSyncDirLeft);
+    SetValue(Node, 'TermSyncDirRight', gTermSyncDirRight);
     SetValue(Node, 'KeyButtons', gKeyButtons);
     SetValue(Node, 'InterfaceFlat', gInterfaceFlat);
     SetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
@@ -3581,6 +3834,7 @@ begin
     SetValue(Node, 'DragAndDropAskFormatEachTime', gDragAndDropAskFormatEachTime);
     SetValue(Node, 'DragAndDropTextAutoFilename', gDragAndDropTextAutoFilename);
     SetValue(Node, 'DragAndDropSaveUnicodeTextInUFT8', gDragAndDropSaveUnicodeTextInUFT8);
+    SetValue(Node, 'AutoCopyBackward', gAutoCopyBackward);
     SetValue(Node, 'NtfsHourTimeDelay', gNtfsHourTimeDelay);
     SetValue(Node, 'AutoExtractOpenMask', gAutoExtractOpenMask);
     SetValue(Node, 'SearchDefaultTemplate', gSearchDefaultTemplate);
@@ -3608,6 +3862,7 @@ begin
     if Assigned(SubNode) then
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
+      SetValue(SubNode, 'Quarantine', gExtractQuarantine);
     end;
 
     // Multi-Rename
@@ -3728,9 +3983,6 @@ begin
     SetAttr(Node, 'Enabled', gIgnoreListFileEnabled);
     SetValue(Node, 'IgnoreListFile', gIgnoreListFile);
 
-    { Directories HotList }
-    gDirectoryHotlist.SaveToXml(gConfig, Root, TRUE);
-
     { Viewer }
     Node := FindNode(Root, 'Viewer',True);
     SetValue(Node, 'PreviewVisible',gPreviewVisible);
@@ -3767,10 +4019,12 @@ begin
     Node := FindNode(Root, 'Editor',True);
     SetValue(Node, 'EditWaitTime', gEditWaitTime);
     SetValue(Node, 'SynEditOptions', Integer(gEditorSynEditOptions));
+    SetValue(Node, 'SynEditSpecialChars', Integer(gEditorSynEditSpecialChars));
     SetValue(Node, 'SynEditTabWidth', gEditorSynEditTabWidth);
     SetValue(Node, 'SynEditRightEdge', gEditorSynEditRightEdge);
     SetValue(Node, 'SynEditBlockIndent', gEditorSynEditBlockIndent);
     SetValue(Node, 'FindWordAtCursor', gEditorFindWordAtCursor);
+    SetValue(Node, 'WordWrap', gEditorWordWrap);
 
     { Differ }
     Node := FindNode(Root, 'Differ',True);
@@ -3783,6 +4037,7 @@ begin
 
     { SyncDirs }
     Node := FindNode(Root, 'SyncDirs', True);
+    SetValue(Node, 'EmptyDirs', gSyncDirsEmptyDirs);
     SetValue(Node, 'Subdirs', gSyncDirsSubdirs);
     SetValue(Node, 'ByContent', gSyncDirsByContent);
     SetValue(Node, 'Asymmetric', gSyncDirsAsymmetric and gSyncDirsAsymmetricSave);
@@ -3885,6 +4140,7 @@ begin
 
   { Plugins }
   Node := gConfig.FindNode(Root, 'Plugins', True);
+  gConfig.SetAttr(Node, 'Version', pdVersion);
   gDSXPlugins.Save(gConfig, Node);
   gWCXPlugins.Save(gConfig, Node);
   gWDXPlugins.Save(gConfig, Node);
@@ -3899,6 +4155,28 @@ begin
   gConfig.SetValue(Node, 'WCXConfigViewMode', Integer(gWCXConfigViewMode));
   gConfig.SetValue(Node, 'PluginFilenameStyle', ord(gPluginFilenameStyle));
   gConfig.SetValue(Node,'PluginPathToBeRelativeTo', gPluginPathToBeRelativeTo);  
+end;
+
+function g1KBase: UInt64;
+begin
+  Result:= _g1KBase;
+end;
+
+procedure SetGlob1KBase(const value: UInt64);
+begin
+  _g1KBase:= value;
+  gFileSizeBases[fsfFloat]:= 1;
+  gFileSizeBases[fsfByte]:= 1;
+  gFileSizeBases[fsfKilo]:= g1KBase;
+  gFileSizeBases[fsfMega]:= gFileSizeBases[fsfKilo] * g1KBase;
+  gFileSizeBases[fsfGiga]:= gFileSizeBases[fsfMega] * g1KBase;
+  gFileSizeBases[fsfTera]:= gFileSizeBases[fsfGiga] * g1KBase;
+  gFileSizeBases[fsfPersonalizedFloat]:= gFileSizeBases[fsfFloat];
+  gFileSizeBases[fsfPersonalizedByte]:= gFileSizeBases[fsfByte];
+  gFileSizeBases[fsfPersonalizedKilo]:= gFileSizeBases[fsfKilo];
+  gFileSizeBases[fsfPersonalizedMega]:= gFileSizeBases[fsfMega];
+  gFileSizeBases[fsfPersonalizedGiga]:= gFileSizeBases[fsfGiga];
+  gFileSizeBases[fsfPersonalizedTera]:= gFileSizeBases[fsfTera];
 end;
 
 function LoadConfig: Boolean;

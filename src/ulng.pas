@@ -43,6 +43,7 @@ resourcestring
   rsMsgFileExistsRwrt = 'File %s exists, overwrite?';
   rsMsgFileChangedSave = 'File %s changed, save?';
   rsMsgReplaceThisText = 'Do you want to replace this text?';
+  rsMsgCannotChangeTarget = 'You cannot change a target location!';
   rsMsgCancelOperation = 'Are you sure that you want to cancel this operation?';
   rsMsgFileReloadWarning = 'Are you sure you want to reload the current file and lose the changes?';
   rsMsgFolderExistsRwrt = 'Folder %s exists, merge?';
@@ -185,12 +186,14 @@ resourcestring
   rsOptToolTipFileTypeExportCaption = 'Export tooltip file type configuration';
   rsOptToolTipFileTypeExportDone = 'Exportation of %d elements to file "%s" completed.';
 
-  rsMsgMasterPassword = 'Master Password';
-  rsMsgMasterPasswordEnter = 'Please enter the master password:';
+  rsMsgMasterPassword = 'Main Password';
+  rsMsgMasterPasswordEnter = 'Please enter the main password:';
   rsMsgWrongPasswordTryAgain = 'Wrong password!'#13'Please try again!';
   rsMsgPasswordEnter = 'Please enter the password:';
   rsMsgPasswordVerify = 'Please re-enter the password for verification:';
   rsMsgPasswordDiff = 'Passwords are different!';
+  rsMsgKeyTransformTime = 'The key transformation took %f seconds.';
+  rsMsgKeyTransformError = 'The key transformation failed (error code %d)!';
   rsMsgUserName = 'User name:';
   rsMsgPassword = 'Password:';
   rsMsgAccount = 'Account:';
@@ -362,6 +365,8 @@ resourcestring
   rsMnuOpen = 'Open';
   rsMnuView = 'View';
   rsMnuEdit = 'Edit';
+  rsMnuiCloudDriveDownloadNow = 'Download Now';
+  rsMnuiCloudDriveRemoveDownload = 'Remove Download';
   rsMnuOpenWith = 'Open with';
   rsMnuOpenWithOther = 'Other...';
   rsMenuMacOSShare = 'Share...';
@@ -410,6 +415,9 @@ resourcestring
   // Vfs
   rsVfsNetwork = 'Network';
   rsVfsRecycleBin = 'Recycle Bin';
+
+  // Stash
+  rsStashName = 'Stash';
 
   // Buttons.
   rsDlgButtonOK = '&OK';
@@ -498,8 +506,17 @@ resourcestring
   rsViewPaintToolsList = 'Pen;Rect;Ellipse';
 
   // Editor
+  rsEditStatSelModeCol = 'COL';
+  rsEditStatSelModeLine = 'LINE';
+  rsEditStatSelModeNorm = 'NORM';
+  rsEditStatInsertModeIns = 'INS';
+  rsEditStatInsertModeOvr = 'OVR';
   rsEditGotoLineTitle = 'Goto Line';
   rsEditGotoLineQuery = 'Goto line:';
+  rsEditHintModified = 'Modified';
+  rsEditHintCursorPos = 'Cursor Position';
+  rsEditHintInsertMode = 'Insert Mode';
+  rsEditHintSelectionMode = 'Selection Mode';
   rsEditAboutText = 'Internal Editor of Double Commander.';
   // Editor Highlighters
   rsSynLangPlainText = 'Plain text';
@@ -583,6 +600,7 @@ resourcestring
   rsPropsErrChMod = 'Can not change access rights for "%s"';
   rsPropsErrChOwn = 'Can not change owner for "%s"';
   // Compare by content Dialog
+  rsDiffShow = '&Show';
   rsDiffMatches = ' Matches: ';
   rsDiffModifies = ' Modifies: ';
   rsDiffAdds = ' Adds: ';
@@ -594,6 +612,7 @@ resourcestring
   rsDiffTextDifferenceEncoding = 'Encoding';
   rsDiffTextDifferenceLineEnding = 'Line-endings';
   // Find files dialog
+  rsFindConfirmAfterAddtoStash = '%d files/directories have been added. Close the search window and open %s now?';
   rsFindSearchFiles = 'Find files';
   rsFindDefineTemplate = 'Define template';
   rsFindScanning = 'Scanning';
@@ -605,6 +624,7 @@ resourcestring
   rsFindDepthAll = 'all (unlimited depth)';
   rsFindDepthCurDir = 'current dir only';
   rsFindDepth = '%s level(s)';
+  rsFindSelectDrives = 'Select drives';
   rsFindSaveTemplateCaption = 'Save search template';
   rsFindSaveTemplateTitle = 'Template name:';
   rsSearchTemplateUnnamed = '<unnamed template>';
@@ -791,6 +811,11 @@ resourcestring
   rsOptionsEditorMiscellaneous = 'Miscellaneous';
   rsOptionsEditorMouse = 'Mouse';
   rsOptionsEditorPlugins = 'Plugins';
+  rsOptionsEditorPluginsDsx = 'Search plugins';
+  rsOptionsEditorPluginsWcx = 'Packer plugins';
+  rsOptionsEditorPluginsWlx = 'Viewer plugins';
+  rsOptionsEditorPluginsWdx = 'Content plugins';
+  rsOptionsEditorPluginsWfx = 'File system plugins';
   rsOptionsEditorQuickSearch = 'Quick search/filter';
   rsOptionsEditorTerminal = 'Terminal';
   rsOptionsEditorToolbar = 'Toolbar';
@@ -982,7 +1007,7 @@ resourcestring
   // Quick Search/Filter
   rsOptSearchItems = '&Files;Di&rectories;Files a&nd Directories';
   rsOptSearchCase = '&Sensitive;&Insensitive';
-  rsOptSearchOpt = '&Hide filter panel when not focused;Keep saving setting modifications for next session';
+  rsOptSearchOpt = 'Ignore &diacritics and ligatures;&Hide filter panel when not focused;Keep saving setting modifications for next session';
 
   // Toolbar
   rsOptToolbarButtonType = 'S&eparator;Inte&rnal command;E&xternal command;Men&u';
@@ -999,13 +1024,24 @@ resourcestring
   rsMsgTCisRunning = 'Error! TC is still running but it should be closed for this operation.'+#$0A+'Close it and press OK or press CANCEL to abort.';
   rsMsgAllDCIntCmds = 'All Double Commander internal commands';
 
-  // macOS Modernn Form Sytle
+  // macOS Modern Form Sytle
   rsMFSTBITreeViewTitle = 'TreeView';
   rsMFSTBITreeViewTips = 'Show Tree View Panel';
   rsMFSTBIHorzSplitTitle = 'HorzSplit';
   rsMFSTBIHorzSplitTips = 'Toggle Horizontal Split Mode';
   rsMFSTBISwapPanelsTitle = 'SwapPanels';
   rsMFSTBISwapPanelsTips = 'Swap Panels';
+  rsMFSTBIGoBackwardTitle = 'Backward';
+  rsMFSTBIGoBackwardTips = 'Backward';
+  rsMFSTBIGoForwardTitle = 'Forward';
+  rsMFSTBIGoForwardTips = 'Forward';
+
+  rsMFSTBIiCloudDriveTitle = 'iCloud Drive';
+  rsMFSTBIiCloudDriveTips = 'iCloud Drive';
+
+  rsMFSTBINetworkTitle = 'network';
+  rsMFSTBINetworkTips = 'network';
+
   rsMFSTBIShowModeTitle = 'ShowMode';
   rsMFSTBIShowModeTips = 'Show as Brief, Full or Thumbnails';
   rsMFSTBIShowBriefTitle = 'as Brief';
@@ -1039,6 +1075,8 @@ resourcestring
   rsMFSTBITerminalTips  = 'Open in Terminal';
   rsMFSTBIPrivilegeTitle = 'Privilege';
   rsMFSTBIPrivilegeTips = 'As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add "Double Commander.app" to the "Full Disk Access" list to complete the authorization.';
+  rsMFSTBIPrivilegeTips2 = 'If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete.';
+  rsMFSTBIPrivilegeTips3 = 'You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work.';
 
   rsMFSTBIRefreshTitle = 'Refresh';
   rsMFSTBIRefreshTips = 'Refresh File List';
@@ -1050,6 +1088,16 @@ resourcestring
 
   rsMFSTBIEditTitle = 'Edit';
   rsMFSTBIEditTips = 'Edit...';
+
+  rsMountedFileSourceCopyMultiFilesToWcxDlgTitle = 'The operation is not supported';
+  rsMountedFileSourceCopyMultiFilesToWcxDlgMessage = 'Some virtual filesystem contain specific directory structures. When copying from it to a compressed archive, only one directory can be selected at a time, unless the actual locations of the selected directories are all located under the same parent directory.'#13#13'For example, for iCloud Drive, when copying directory from the root to a compressed archive, maybe only one directory should be selected.'#13#13'It is recommended that you follow your usual practice and try to select only one directory when you receive this prompt.';
+
+  // macOS
+  rsiCloudDriveCopySeedFileConfirmDlgTitle = 'The operation may contain files that were not downloaded, continue anyway?';
+  rsiCloudDriveCopySeedFileConfirmDlgMessage = 'It is recommended to download the files first. Otherwise, what is copied is not the content of the files, but the corresponding placeholder files, which will result in hidden files with the .iCloud extension.';
+  rsMacOSAssignFinderTagsToMultiItems = 'Assign tags to %d items';
+  rsMacOSConnectServerTitle = 'SMB / Samba / WebDAV / NFS ...';
+  rsMacOSConnectServerPrompt = 'URL:'#10'(eg. smb://server/share; https://dav.server.com; nfs://server/path)'#10' ';
 
   //Columns Menu
   rsMenuConfigureCustomColumns= 'Configure custom columns';

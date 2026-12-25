@@ -24,10 +24,8 @@ type
     FProperties: TFileProperties;
     FVariantProperties: TFileVariantProperties;
     FSupportedProperties: TFilePropertiesTypes;
+    FPropertyLazyLoader: TFilePropertyLazyLoader;
 
-    procedure SplitIntoNameAndExtension(const FileName: string;
-                                        var aFileNameOnly: string;
-                                        var aExtension: string);
     procedure UpdateNameAndExtension(const FileName: string);
 
   protected
@@ -90,13 +88,15 @@ type
     function GetCommentProperty: TFileCommentProperty;
     procedure SetCommentProperty(NewValue: TFileCommentProperty);
     {$IFDEF DARWIN}
-    function GetFinderTagProperty: TFileFinderTagProperty;
-    procedure SetFinderTagProperty(NewValue: TFileFinderTagProperty);
+    function GetMacOSSpecificProperty: TFileMacOSSpecificProperty;
+    procedure SetMacOSSpecificProperty(NewValue: TFileMacOSSpecificProperty);
     {$ENDIF}
   public
     constructor Create(const APath: String);
     constructor CreateForCloning;
     destructor Destroy; override;
+
+    procedure SetPropertyLazyLoader( const loader: TFilePropertyLazyLoader );
 
     {en
        Creates an identical copy of the object (as far as object data is concerned).
@@ -118,6 +118,10 @@ type
        May be extended to include other conditions.
     }
     function IsNameValid: Boolean;
+
+    class procedure SplitIntoNameAndExtension(const FileName: string;
+                                        var aFileNameOnly: string;
+                                        var aExtension: string);
 
     {en
        This list only contains pointers to TFileProperty objects.
@@ -167,7 +171,7 @@ type
     property TypeProperty: TFileTypeProperty read GetTypeProperty write SetTypeProperty;
     property CommentProperty: TFileCommentProperty read GetCommentProperty write SetCommentProperty;
     {$IFDEF DARWIN}
-    property FinderTagProperty: TFileFinderTagProperty read GetFinderTagProperty write SetFinderTagProperty;
+    property MacOSSpecificProperty: TFileMacOSSpecificProperty read GetMacOSSpecificProperty write SetMacOSSpecificProperty;
     {$ENDIF}
 
     { Accessors to each property's value. }
@@ -197,8 +201,6 @@ type
     // These functions should probably be moved from here and should not be methods.
     function IsDirectory: Boolean;
     function IsSpecial: Boolean;
-    function IsSysFile: Boolean;
-    function IsHidden: Boolean;
     function IsLink: Boolean;
     property IsLinkToDirectory: Boolean read GetIsLinkToDirectory write SetIsLinkToDirectory;
     function IsExecutable: Boolean;   // for ShellExecute
@@ -240,13 +242,17 @@ type
     procedure Delete(AtIndex: Integer);
     procedure Clear;
 
+    procedure sort;
+
+    function allFilesAtSamePath: Boolean;
+    procedure setPathBaseOnAllFiles;
+
     property Count: Integer read GetCount write SetCount;
     property Items[Index: Integer]: TFile read Get write Put; default;
     property List: TFPList read FList;
     property OwnsObjects: Boolean read FOwnsObjects write FOwnsObjects;
     property Path: String read FPath write SetPath;
     property Flat: Boolean read FFlat write FFlat;
-
   end;
 
   {en
@@ -331,6 +337,11 @@ begin
     FVariantProperties[AIndex].Free;
 end;
 
+procedure TFile.SetPropertyLazyLoader(const loader: TFilePropertyLazyLoader);
+begin
+  FPropertyLazyLoader := loader;
+end;
+
 function TFile.Clone: TFile;
 begin
   Result := TFile.CreateForCloning;
@@ -348,6 +359,7 @@ begin
     AFile.FNameNoExt := FNameNoExt;
     AFile.FPath      := FPath;
     AFile.FSupportedProperties := FSupportedProperties;
+    AFile.FPropertyLazyLoader:= FPropertyLazyLoader;
 
     for PropertyType := Low(FProperties) to High(FProperties) do
     begin
@@ -769,14 +781,20 @@ begin
 end;
 
 {$IFDEF DARWIN}
-function TFile.GetFinderTagProperty: TFileFinderTagProperty;
+function TFile.GetMacOSSpecificProperty: TFileMacOSSpecificProperty;
 begin
-  Result := TFileFinderTagProperty(FProperties[fpMacOSFinderTag]);
+  if FProperties[fpMacOSSpecific] = nil then begin
+    if (self.Name<>'..') and (FPropertyLazyLoader<>nil) then
+      FProperties[fpMacOSSpecific] := FPropertyLazyLoader(self.FullPath, fpMacOSSpecific);
+  end;
+  if FProperties[fpMacOSSpecific] = nil then
+    FProperties[fpMacOSSpecific] := TFileMacOSSpecificProperty.Create;
+  Result := TFileMacOSSpecificProperty(FProperties[fpMacOSSpecific]);
 end;
 
-procedure TFile.SetFinderTagProperty(NewValue: TFileFinderTagProperty);
+procedure TFile.SetMacOSSpecificProperty(NewValue: TFileMacOSSpecificProperty);
 begin
-  Properties[fpMacOSFinderTag] := NewValue;
+  Properties[fpMacOSSpecific] := NewValue;
 end;
 {$ENDIF}
 
@@ -832,38 +850,7 @@ begin
     Result := False;
 end;
 
-function TFile.IsSysFile: Boolean;
-begin
-{$IF DEFINED(MSWINDOWS)}
-  if fpAttributes in SupportedProperties then
-    Result := TFileAttributesProperty(Properties[fpAttributes]).IsSysFile
-  else
-    Result := False;
-{$ELSEIF DEFINED(DARWIN)}
-  if (Length(Name) > 1) and (Name[1] = '.') and (Name <> '..') then exit(true);
-  if Name='Icon'#$0D then exit(true);
-  exit(false);
-{$ELSE}
-  // Files beginning with '.' are treated as system/hidden files on Unix.
-  Result := (Length(Name) > 1) and (Name[1] = '.') and (Name <> '..');
-{$ENDIF}
-end;
-
-function TFile.IsHidden: Boolean;
-begin
-  if not (fpAttributes in SupportedProperties) then
-    Result := False
-  else begin
-    if Properties[fpAttributes] is TNtfsFileAttributesProperty then
-      Result := TNtfsFileAttributesProperty(Properties[fpAttributes]).IsHidden
-    else begin
-      // Files beginning with '.' are treated as system/hidden files on Unix.
-      Result := (Length(Name) > 1) and (Name[1] = '.') and (Name <> '..');
-    end;
-  end;
-end;
-
-procedure TFile.SplitIntoNameAndExtension(const FileName: string;
+class procedure TFile.SplitIntoNameAndExtension(const FileName: string;
                                           var aFileNameOnly: string;
                                           var aExtension: string);
 var
@@ -872,7 +859,8 @@ begin
   I := Length(FileName);
   while (I > 0) and (FileName[I] <> ExtensionSeparator) do
     Dec(I);
-  if I > 1 then
+
+  if (I>1) and (FileName<>'.') and (FileName<>'..') then
   begin
     aFileNameOnly := Copy(FileName, 1, I - 1);
     aExtension    := Copy(FileName, I + 1, MaxInt);
@@ -886,11 +874,14 @@ begin
   end;
 end;
 
+// TFile and TDisplayFile each perform their respective functions.
+// in TFile, `Extension` and `NameNoExt` retain their underlying meanings,
+// while display-related adjustments are handled in TDisplayFile.
 procedure TFile.UpdateNameAndExtension(const FileName: string);
 begin
   // Cache Extension and NameNoExt.
 
-  if (FileName = '') or IsDirectory or IsLinkToDirectory or IsSpecial
+  if FileName = ''
   then
   begin
     // For directories there is no extension.
@@ -980,6 +971,46 @@ begin
   end;
 
   FList.Clear;
+end;
+
+function simpleCompare(Item1, Item2: Pointer): Integer;
+var
+  file1: TFile absolute Item1;
+  file2: TFile absolute Item2;
+begin
+  Result:= CompareStr( file1.FullPath, file2.FullPath );
+end;
+
+procedure TFiles.sort;
+begin
+  FList.Sort( @simpleCompare);
+end;
+
+function TFiles.allFilesAtSamePath: Boolean;
+var
+  checkPath: String;
+  i: Integer;
+begin
+  if FList.Count = 0 then
+    Exit( False );
+
+  if FList.Count <= 1 then
+    Exit( True );
+
+  checkPath:= Self[0].Path;
+  for i:=1 to FList.Count-1 do begin
+    if Self[i].Path <> checkPath then
+      Exit( False );
+  end;
+  Result:= True;
+end;
+
+procedure TFiles.setPathBaseOnAllFiles;
+begin
+  if self.allFilesAtSamePath then
+    self.Path:= self[0].Path
+  else
+    self.Path:= EmptyStr;
 end;
 
 function TFiles.Get(Index: Integer): TFile;

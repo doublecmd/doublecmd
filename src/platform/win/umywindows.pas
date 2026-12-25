@@ -3,7 +3,7 @@
     -------------------------------------------------------------------------
     This unit contains specific WINDOWS functions.
 
-    Copyright (C) 2006-2022 Alexander Koblov (alexx2000@mail.ru)
+    Copyright (C) 2006-2026 Alexander Koblov (alexx2000@mail.ru)
 
     This program is free software; you can redistribute it and/or
     modify it under the terms of the GNU General Public License
@@ -26,7 +26,8 @@ unit uMyWindows;
 interface
 
 uses
-  Graphics, Classes, SysUtils, JwaWinType, JwaWinBase, JwaNative, Windows;
+  Graphics, Classes, SysUtils, JwaWinType, JwaWinBase, JwaWinternl, JwaNative,
+  Windows;
 
 const
   // STORAGE_BUS_TYPE
@@ -166,6 +167,10 @@ function IsUserAdmin: TDuplicates;
 }
 function RemoteSession: Boolean;
 {en
+   Get OneDrive folders
+}
+procedure GetOneDriveFolders(AList: TStringList);
+{en
    Creates windows shortcut file (.lnk)
 }
 procedure CreateShortcut(const Target, Shortcut: String);
@@ -176,7 +181,9 @@ procedure CreateShortcut(const Target, Shortcut: String);
 }
 function ExtractFileAttributes(const FindData: TWin32FindDataW): DWORD;
 
-function CheckPhotosVersion: Boolean;
+function GetRemoteProcessCurrentDirectory(hProcess: THandle): String;
+
+function CheckPhotosVersion(ABuild, ARevision: UInt16): Boolean;
 
 procedure UpdateEnvironment;
 
@@ -186,7 +193,8 @@ implementation
 
 uses
   JwaNtStatus, ShellAPI, MMSystem, JwaWinNetWk, JwaWinUser, JwaVista, LazUTF8,
-  SysConst, ActiveX, ShlObj, ComObj, DCWindows, DCConvertEncoding, uShlObjAdditional;
+  SysConst, ActiveX, ShlObj, ComObj, DCWindows, DCConvertEncoding, DCOSUtils,
+  Registry, uShellFolder, uShlObjAdditional;
 
 var
   Wow64DisableWow64FsRedirection: function(OldValue: PPointer): BOOL; stdcall;
@@ -1093,6 +1101,67 @@ begin
   end;
 end;
 
+procedure GetOneDriveFolders(AList: TStringList);
+var
+  APath: String;
+  Index: Integer;
+  Value: UnicodeString;
+  List: TUnicodeStringArray;
+begin
+  AList.CaseSensitive:= FileNameCaseSensitive;
+
+  if GetKnownFolderPath(FOLDERID_SkyDrive, APath) then
+  begin
+    if (Length(APath) > 0) then AList.Add(APath);
+  end;
+  APath:= mbGetEnvironmentVariable('OneDriveConsumer');
+  if (Length(APath) > 0) and (AList.IndexOf(APath) < 0) then
+  begin
+    AList.Add(APath);
+  end;
+  APath:= mbGetEnvironmentVariable('OneDriveCommercial');
+  if (Length(APath) > 0) and (AList.IndexOf(APath) < 0) then
+  begin
+    AList.Add(APath);
+  end;
+
+  with TRegistry.Create(KEY_READ) do
+  try
+    RootKey:= HKEY_CURRENT_USER;
+    if OpenKey('Software\SyncEngines\Providers\OneDrive', False) then
+    begin
+      try
+        List:= GetKeyNames;
+        for Index:= 0 to High(List) do
+        begin
+          if OpenKey(List[Index], False) then
+          begin
+            try
+              Value:= ReadString(UnicodeString('MountPoint'));
+              if Length(Value) > 0 then
+              begin
+                APath:= CeUtf16ToUtf8(Value);
+                if (AList.IndexOf(APath) < 0) then
+                begin
+                  AList.Add(APath);
+                end;
+              end;
+            except
+              // Ignore
+            end;
+            CloseKey;
+          end;
+        end;
+      except
+        // Ignore
+      end;
+      CloseKey;
+    end;
+  finally
+    Free;
+  end;
+end;
+
 procedure CreateShortcut(const Target, Shortcut: String);
 var
   IObject: IUnknown;
@@ -1130,6 +1199,77 @@ begin
     Result:= FindData.dwFileAttributes - FILE_ATTRIBUTE_REPARSE_POINT
   else
     Result:= FindData.dwFileAttributes;
+end;
+
+const
+  ProcessBasicInformation = 0;
+
+{$IFDEF CPU64}
+  PEB_PROCESS_PARAMETERS_OFFSET = $20;
+  PARAMS_CURRENT_DIR_OFFSET     = $38;
+{$ELSE}
+  PEB_PROCESS_PARAMETERS_OFFSET = $10;
+  PARAMS_CURRENT_DIR_OFFSET     = $24;
+{$ENDIF}
+
+type
+  TNtQueryInformationProcess = function(ProcessHandle: THandle; ProcessInformationClass: DWORD;
+                                        ProcessInformation: PVOID; ProcessInformationLength: ULONG;
+                                        ReturnLength: PULONG): NTSTATUS; stdcall;
+
+function GetRemoteProcessCurrentDirectory(hProcess: THandle): String;
+var
+  retLen: ULONG;
+  hNtDll: HMODULE;
+  bytesRead: SIZE_T;
+  pProcParams: PByte;
+  curDirStr: TUnicodeString;
+  wsDirectory: UnicodeString;
+  pbi: TProcessBasicInformation;
+  NtQueryInformationProcess: TNtQueryInformationProcess;
+begin
+  Result:= EmptyStr;
+
+  // 1. Load NtQueryInformationProcess from ntdll.dll
+  hNtDll:= GetModuleHandleW(ntdll);
+  if hNtDll = 0 then Exit;
+
+  Pointer(NtQueryInformationProcess):= GetProcAddress(hNtDll, 'NtQueryInformationProcess');
+  if not Assigned(NtQueryInformationProcess) then Exit;
+
+  // 2. Get the PEB base address of the target process
+  pbi:= Default(TProcessBasicInformation);
+
+  if NtQueryInformationProcess(hProcess, ProcessBasicInformation,
+                        @pbi, SizeOf(pbi), @retLen) <> STATUS_SUCCESS then Exit;
+
+  if pbi.PebBaseAddress = nil then Exit;
+
+  // 3. Read the ProcessParameters pointer from the PEB
+  bytesRead:= 0;
+  pProcParams:= nil;
+
+  if ReadProcessMemory(hProcess, PByte(pbi.PebBaseAddress) + PEB_PROCESS_PARAMETERS_OFFSET,
+                       @pProcParams, SizeOf(pProcParams), bytesRead) and (pProcParams <> nil) then
+  begin
+    // 4. Read the CurrentDirectory.DosPath (UNICODE_STRING) structure
+    curDirStr:= Default(TUnicodeString);
+
+    if ReadProcessMemory(hProcess, pProcParams + PARAMS_CURRENT_DIR_OFFSET,
+                                      @curDirStr, SizeOf(curDirStr), bytesRead) then
+    begin
+      if (curDirStr.Length = 0) or (curDirStr.Buffer = nil) then Exit;
+
+      // 5. Allocate the UnicodeString and read the directory path characters
+      SetLength(wsDirectory, curDirStr.Length div SizeOf(WideChar));
+
+      if ReadProcessMemory(hProcess, curDirStr.Buffer,
+                           PWideChar(wsDirectory), curDirStr.Length, bytesRead) then
+      begin
+        Result:= CeUtf16ToUtf8(wsDirectory);
+      end;
+    end;
+  end;
 end;
 
 procedure UpdateEnvironment;
@@ -1259,7 +1399,7 @@ var
                            bufferLength: PUINT32; buffer: PBYTE; count: PUINT32): LONG; stdcall;
   ClosePackageInfo: function(packageInfoReference: PACKAGE_INFO_REFERENCE): LONG; stdcall;
 
-function CheckPackageVersion(const Package: UnicodeString; Build, Revision: UInt16): Boolean;
+function GetPackageVersion(const Package: UnicodeString; out Build, Revision: UInt16): Boolean;
 var
   Ret: ULONG;
   Count: UINT32 = 0;
@@ -1290,7 +1430,9 @@ begin
           begin
             with PPACKAGE_INFO(@PackageBuffer[0])^.packageId do
             begin
-              Result:= (version.Build > Build) or ((version.Build = Build) and (version.Revision >= Revision));
+              Result:= True;
+              Build:= version.Build;
+              Revision:= version.Revision;
             end;
           end;
         end;
@@ -1300,20 +1442,21 @@ begin
   end;
 end;
 
-function CheckPhotosVersion: Boolean;
+function CheckPhotosVersion(ABuild, ARevision: UInt16): Boolean;
 const
+  Build: UInt16 = 0;
+  Revision: UInt16 = 0;
   PhotosNew: TDuplicates = dupIgnore;
 begin
   if (PhotosNew = dupIgnore) then
   begin
-    // https://blogs.windows.com/windowsdeveloper/2024/06/03/microsoft-photos-migrating-from-uwp-to-windows-app-sdk/
-    if CheckPackageVersion('Microsoft.Windows.Photos_8wekyb3d8bbwe', 2024, 11050) then
+    if GetPackageVersion('Microsoft.Windows.Photos_8wekyb3d8bbwe', Build, Revision) then
       PhotosNew:= dupAccept
     else begin
       PhotosNew:= dupError;
     end;
   end;
-  Result:= (PhotosNew = dupAccept);
+  Result:= (PhotosNew = dupAccept) and ((Build > ABuild) or ((Build = ABuild) and (Revision >= ARevision)));
 end;
 
 var

@@ -295,6 +295,8 @@ begin
   // Workaround: TWinControl.WMSize loop detected
   Constraints.MaxWidth:= Screen.Width;
   Constraints.MaxHeight:= Screen.Height;
+  // Workaround: TControl.InvalidatePreferredSize loop detected
+  pnlButtons.Constraints.MinWidth:= Constraints.MinWidth;
 end;
 
 function TfrmFileOp.GetFirstOperationHandle(QueueIdentifier: TOperationsManagerQueueIdentifier): TOperationHandle;
@@ -744,12 +746,12 @@ end;
 
 procedure TfrmFileOp.SetPauseGlyph;
 begin
-  dmComData.ImageList.GetBitmap(1, btnPauseStart.Glyph);
+  btnPauseStart.ImageIndex:= 11;
 end;
 
 procedure TfrmFileOp.SetPlayGlyph;
 begin
-  dmComData.ImageList.GetBitmap(0, btnPauseStart.Glyph);
+  btnPauseStart.ImageIndex:= 12;
 end;
 
 procedure TfrmFileOp.SetLabelCaption(ALabel: TLabel; const AText: String);
@@ -970,6 +972,7 @@ end;
 
 procedure TfrmFileOp.UpdateCopyOperation(Operation: TFileSourceOperation);
 var
+  Speed: String;
   CopyOperation: TFileSourceCopyOperation;
   CopyStatistics: TFileSourceCopyOperationStatistics;
 begin
@@ -981,15 +984,21 @@ begin
     SetLabelCaption(lblFileNameFrom, CurrentFileFrom);
     SetLabelCaption(lblFileNameTo, CurrentFileTo);
 
+    if (TotalBytes < 0) then
+      Speed:= '?'
+    else begin
+      Speed:= cnvFormatFileSize(BytesPerSecond, uoscOperation);
+    end;
     SetProgressCount(Operation, DoneFiles, TotalFiles);
     SetProgressBytes(Operation, pbCurrent, CurrentFileDoneBytes, CurrentFileTotalBytes);
     SetProgressBytes(Operation, pbTotal, DoneBytes, TotalBytes);
-    SetSpeedAndTime(Operation, RemainingTime, cnvFormatFileSize(BytesPerSecond, uoscOperation));
+    SetSpeedAndTime(Operation, RemainingTime, Speed);
   end;
 end;
 
 procedure TfrmFileOp.UpdateMoveOperation(Operation: TFileSourceOperation);
 var
+  Speed: String;
   MoveOperation: TFileSourceMoveOperation;
   MoveStatistics: TFileSourceMoveOperationStatistics;
 begin
@@ -1001,10 +1010,15 @@ begin
     SetLabelCaption(lblFileNameFrom, CurrentFileFrom);
     SetLabelCaption(lblFileNameTo, CurrentFileTo);
 
+    if (TotalBytes < 0) then
+      Speed:= '?'
+    else begin
+      Speed:= cnvFormatFileSize(BytesPerSecond, uoscOperation);
+    end;
     SetProgressCount(Operation, DoneFiles, TotalFiles);
     SetProgressBytes(Operation, pbCurrent, CurrentFileDoneBytes, CurrentFileTotalBytes);
     SetProgressBytes(Operation, pbTotal, DoneBytes, TotalBytes);
-    SetSpeedAndTime(Operation, RemainingTime, cnvFormatFileSize(BytesPerSecond, uoscOperation));
+    SetSpeedAndTime(Operation, RemainingTime, Speed);
   end;
 end;
 

@@ -18,6 +18,9 @@ type
      Empty placeholder for now, allows to check
      whether a certain file source is local.
   }
+  
+  { TLocalFileSource }
+
   TLocalFileSource = class(TRealFileSource, ILocalFileSource)
   end;
 

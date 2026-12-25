@@ -45,7 +45,8 @@ interface
 
 uses
   SysUtils, Classes, Graphics,
-  SynEditTypes, SynEditHighlighter, SynUniClasses, SynUniRules, Laz2_DOM;
+  SynEditTypes, SynEditHighlighter, SynUniClasses, SynUniRules, Laz2_DOM,
+  LCLVersion;
 
 Const
   _Root = 'Root';
@@ -81,6 +82,9 @@ type
     procedure SetSampleSource(Value: string); override;
     function GetDefaultFilter: string; override;
     procedure SetDefaultFilter(Value: string); override;
+{$if lcl_fullversion >= 4990000}
+    function GetInstanceLanguageName: string; override;
+{$endif}
   public
     class function GetLanguageName: string; override;
   public
@@ -138,12 +142,11 @@ type
 implementation
 
 uses
-  Laz2_XMLRead;
+  CRC, Laz2_XMLRead;
 
 //==== TSynUniSyn ============================================================
 constructor TSynUniSyn.Create(AOwner: TComponent);
 begin
-  inherited Create(AOwner);
   Info := TSynInfo.Create;
   Info.History := TStringList.Create;
   Info.Sample := TStringList.Create;
@@ -157,6 +160,8 @@ begin
   fEol := False;
   fPrEol := False;
   fCurrentRule := MainRules;
+
+  inherited Create(AOwner);
 end;
 
 destructor TSynUniSyn.Destroy;
@@ -175,8 +180,10 @@ function TSynUniSyn.GetHashCode: PtrInt;
   function Update(ACrc: PtrInt; ARule: TSynRule): PtrInt;
   var
     Index: Integer;
+    AValue: Cardinal;
   begin
-    Result:= ACrc xor ARule.Attribs.GetHashCode;
+    AValue:= Cardinal(ARule.Attribs.GetHashCode);
+    Result:= PtrInt(CRC32(Cardinal(ACrc), @AValue, SizeOf(AValue)));
 
     if ARule is TSynRange then
     begin
@@ -443,7 +450,20 @@ end;
 
 procedure TSynUniSyn.SetRange(Value: Pointer);
 //: Set current range
+{$if lcl_fullversion >= 4990000}
+var
+  Index: Integer;
+{$endif}
 begin
+{$if lcl_fullversion >= 4990000}
+  // Workaround, issue #2764
+  if (Value = nil) then
+  begin
+    Index:= LineIndex - 1;
+    PrepareLines(-1, 100);
+    Value:= CurrentRanges[Index];
+  end;
+{$endif}
   fCurrentRule := TSynRange(Value);
 end;
 
@@ -600,6 +620,13 @@ begin
     Info.General.Extensions:= Copy(Result, 1, Length(Result) - 1);
 end;
 
+{$if lcl_fullversion >= 4990000}
+function TSynUniSyn.GetInstanceLanguageName: string;
+begin
+  Result:= Info.General.Name;
+end;
+{$endif}
+
 procedure TSynUniSyn.LoadFromXml(xml: TDOMNode);
 var
   i, J, K: integer;
@@ -700,6 +727,9 @@ begin
       ReadXMLFile(Xml, TargetStream, [xrfPreserveWhiteSpace]);
       try
         LoadFromXml(Xml);
+{$if lcl_fullversion >= 4990000}
+        DefaultFilter:= GetDefaultFilter;
+{$endif}
       finally
         Xml.Free;
       end;
@@ -723,6 +753,9 @@ procedure TSynUniSyn.SaveToStream(Stream: TStream; Rule: TSynRule);
 var
   StreamWriter: TStreamWriter;
 begin
+{$if lcl_fullversion >= 4990000}
+  SetDefaultFilter(DefaultFilter);
+{$endif}
   StreamWriter := TStreamWriter.Create(Stream);
   with StreamWriter do begin
     WriteTag(0, 'UniHighlighter');

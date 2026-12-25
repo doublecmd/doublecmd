@@ -36,7 +36,7 @@ interface
 uses
   Classes, SysUtils, Controls, ComCtrls, LMessages,
   LCLType, Forms,
-  uFileView, uFilePanelSelect, DCXmlConfig;
+  uFileView, uFilePanelSelect, DCXmlConfig, VTEmuCtl, VTEmuPty;
 
 type
 
@@ -61,6 +61,12 @@ type
     FBackupColumnSet: String;
     FOnChangeFileView: TNotifyEvent;
     FBackupViewClass: TFileViewClass;
+    FTerminal: TVirtualTerminal;
+    FPtyDevice: TCustomPtyDevice;
+    FTermInitialized: Boolean;
+    FTermNeedInit: Boolean;
+    FTermSyncMode: Integer;
+    FTermSyncDir: Integer;
 
     procedure AssignPage(OtherPage: TFileViewPage);
     procedure AssignProperties(OtherPage: TFileViewPage);
@@ -82,6 +88,7 @@ type
     procedure DoActivate;
 
   protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure PaintWindow(DC: HDC); override;
 {$IF DEFINED(LCLWIN32)}
     procedure RealSetText(const AValue: TCaption); override;
@@ -90,6 +97,7 @@ type
 
   public
     constructor Create(TheOwner: TComponent); override;
+    destructor Destroy; override;
 
     function IsActive: Boolean;
     procedure MakeActive;
@@ -109,11 +117,19 @@ type
     property BackupColumnSet: String read FBackupColumnSet write FBackupColumnSet;
     property BackupViewClass: TFileViewClass read FBackupViewClass write FBackupViewClass;
     property OnChangeFileView: TNotifyEvent read FOnChangeFileView write FOnChangeFileView;
+    property Terminal: TVirtualTerminal read FTerminal write FTerminal;
+    property PtyDevice: TCustomPtyDevice read FPtyDevice write FPtyDevice;
+    property TermInitialized: Boolean read FTermInitialized write FTermInitialized;
+    property TermNeedInit: Boolean read FTermNeedInit write FTermNeedInit;
+    property TermSyncMode: Integer read FTermSyncMode write FTermSyncMode;
+    property TermSyncDir: Integer read FTermSyncDir write FTermSyncDir;
   end;
 
   { TFileViewNotebook }
 
   TFileViewNotebook = class(TPageControl)
+  protected
+    procedure doNewPageInMainThread(const param: TObject);
   private
     FNotebookSide: TFilePanelSelect;
     FStartDrag: Boolean;
@@ -145,6 +161,7 @@ type
 
 {$IF DEFINED(LCLWIN32)}
     procedure PaintWindow(DC: HDC); override;
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
 {$ENDIF}
 
   public
@@ -163,6 +180,7 @@ type
     function NewEmptyPage: TFileViewPage;
     function NewPage(CloneFromPage: TFileViewPage): TFileViewPage;
     function NewPage(CloneFromView: TFileView): TFileViewPage;
+    function NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
     procedure RemovePage(Index: Integer); reintroduce;
     procedure RemovePage(var aPage: TFileViewPage);
     procedure DestroyAllPages;
@@ -194,10 +212,10 @@ implementation
 uses
   LCLIntf,
   LazUTF8,
-  DCStrUtils,
   uGlobs,
+  uThreadCoordinator,
   uColumnsFileView,
-  uArchiveFileSource
+  uFileSource
   {$IF DEFINED(LCLGTK2)}
   , Glib2, Gtk2
   {$ELSEIF DEFINED(LCLWIN32)}
@@ -206,6 +224,7 @@ uses
   {$ENDIF}
   {$IF DEFINED(MSWINDOWS)}
   , Windows, Messages
+  , uArchiveFileSource
   {$ENDIF}
   ;
 
@@ -230,7 +249,38 @@ constructor TFileViewPage.Create(TheOwner: TComponent);
 begin
   FLockState := tlsNormal;
   FBackupViewClass := TColumnsFileView;
+  FTermSyncMode := 0;
+  FTermSyncDir := 1;
   inherited Create(TheOwner);
+end;
+
+destructor TFileViewPage.Destroy;
+begin
+  // Terminal and PtyDevice may already be freed if their parent panel was
+  // destroyed before us (the Notification override nils the references).
+  if Assigned(FPtyDevice) then
+  begin
+    FPtyDevice.RemoveFreeNotification(Self);
+    FreeAndNil(FPtyDevice);
+  end;
+  if Assigned(FTerminal) then
+  begin
+    FTerminal.RemoveFreeNotification(Self);
+    FreeAndNil(FTerminal);
+  end;
+  inherited Destroy;
+end;
+
+procedure TFileViewPage.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation = opRemove then
+  begin
+    if AComponent = FTerminal then
+      FTerminal := nil
+    else if AComponent = FPtyDevice then
+      FPtyDevice := nil;
+  end;
 end;
 
 {$IF DEFINED(LCLWIN32)}
@@ -305,18 +355,7 @@ begin
     end
     else
     begin
-      if (FileView.FileSource is TArchiveFileSource) and
-         (FileView.FileSource.IsPathAtRoot(FileView.CurrentPath)) then
-        begin
-          with (FileView.FileSource as TArchiveFileSource) do
-            NewCaption := ExtractFileName(ArchiveFileName);
-        end
-      else
-        begin
-          NewCaption := FileView.CurrentPath;
-          if NewCaption <> '' then
-            NewCaption := GetLastDir(NewCaption);
-        end;
+      NewCaption := FileView.FileSource.GetDescriber.tabCaption(FileView.FileSource, FileView.CurrentPath);
       FCurrentTitle := NewCaption;
     end;
 
@@ -333,6 +372,11 @@ begin
     if (FLockState in [tlsPathLocked, tlsPathResets, tlsDirsInNewTab]) and
        (tb_show_asterisk_for_locked in gDirTabOptions) then
       NewCaption := '*' + NewCaption;
+
+    // Mark tabs whose current path is currently unavailable
+    // (e.g. unplugged removable media or disconnected network share).
+    if (not FileView.PathAvailable) and (tb_show_unavailable_marker in gDirTabOptions) then
+      NewCaption := '?' + NewCaption;
 
     if (tb_text_length_limit in gDirTabOptions) and (UTF8Length(NewCaption) > gDirTabLimit) then
       NewCaption := UTF8Copy(NewCaption, 1, gDirTabLimit) + '..';
@@ -365,7 +409,8 @@ begin
   if ComponentCount > 0 then
   begin
     aComponent := Components[0];
-    aComponent.Free;
+    self.RemoveComponent(aComponent);
+    TFileView(aComponent).safeFree;
   end;
 
   if Assigned(aFileView) then
@@ -389,7 +434,7 @@ begin
     begin
       LockPath := FileView.CurrentPath;
       if (FLockState <> tlsNormal) or (Length(FPermanentTitle) = 0) then
-        FPermanentTitle := GetLastDir(LockPath);
+        FPermanentTitle := FileView.FileSource.GetDescriber.tabCaption(FileView.FileSource, LockPath);
     end
   else
     begin
@@ -516,6 +561,30 @@ begin
     Result := nil;
 end;
 
+type
+  TMTNewPageParam = class
+    CloneFromView: TFileView;
+    ret: TFileViewPage;
+  end;
+
+procedure TFileViewNotebook.doNewPageInMainThread(const param: TObject);
+var
+  npParam: TMTNewPageParam absolute param;
+begin
+  npParam.ret:= self.NewPage(npParam.CloneFromView);
+end;
+
+function TFileViewNotebook.NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
+var
+  npParam: TMTNewPageParam;
+begin
+  npParam:= TMTNewPageParam.Create;
+  npParam.CloneFromView:= CloneFromView;
+  TMTCoordinator.ui(@doNewPageInMainThread, npParam);
+  Result:= npParam.ret;
+  npParam.Free;
+end;
+
 procedure TFileViewNotebook.RemovePage(Index: Integer);
 begin
 {$IFDEF LCLGTK2}
@@ -530,7 +599,7 @@ begin
   end;
 {$ENDIF}
 
-  Page[Index].Free;
+  Tabs.Delete(Index);
 
   ShowTabs:= ((PageCount > 1) or (tb_always_visible in gDirTabOptions)) and gDirectoryTabs;
 
@@ -587,6 +656,24 @@ begin
     DrawThemeBackground(TWin32ThemeServices(ThemeServices).Theme[teToolBar], DC, TP_BUTTON, TS_CHECKED, ARect, nil);
   end;
 end;
+
+function TFileViewNotebook.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+begin
+  if (WheelDelta < 0) then
+  begin
+    if PageIndex = PageCount - 1 then
+      PageIndex:= 0
+    else
+      PageIndex:= PageIndex + 1;
+  end
+  else begin
+    if PageIndex = 0 then
+      PageIndex:= PageCount - 1
+    else
+      PageIndex:= PageIndex - 1;
+  end;
+  Result:= inherited DoMouseWheel(Shift, WheelDelta, MousePos);
+end;
 {$ENDIF}
 
 procedure TFileViewNotebook.DestroyAllPages;
@@ -637,14 +724,16 @@ end;
 procedure TFileViewNotebook.TabShowHint(Sender: TObject; HintInfo: PHintInfo);
 var
   ATabIndex: Integer;
+  fs: IFileSource;
 begin
   ATabIndex := IndexOfPageAt( ScreenToClient(Mouse.CursorPos) );
 
   if ATabIndex >= 0 then begin
+    fs:= View[ATabIndex].FileSource;
     if (ATabIndex <> PageIndex) and (Length(Page[ATabIndex].LockPath) <> 0) then
-      HintInfo^.HintStr := '* ' + Page[ATabIndex].LockPath
+      HintInfo^.HintStr := '* ' + fs.GetDescriber.tabHint(fs, Page[ATabIndex].LockPath)
     else
-      HintInfo^.HintStr := View[ATabIndex].CurrentPath;
+      HintInfo^.HintStr := fs.GetDescriber.tabHint(fs, View[ATabIndex].CurrentPath);
   end else begin
     HintInfo^.HintStr := '';
     FHintPos := TPoint.Zero;

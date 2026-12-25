@@ -8,7 +8,19 @@
   This library is free software; you can redistribute it and/or
   modify it under the terms of the GNU Lesser General Public
   License as published by the Free Software Foundation; either
-  version 2.1 of the License, or (at your option) any later version.
+  version 2.1 of the License, or (at your option) any later version
+  with the following modification:
+
+  As a special exception, the copyright holders of this library give you
+  permission to link this library with independent modules to produce an
+  executable, regardless of the license terms of these independent modules,and
+  to copy and distribute the resulting executable under terms of your choice,
+  provided that you also meet, for each linked independent module, the terms
+  and conditions of the license of that module. An independent module is a
+  module which is not derived from or based on this library. If you modify
+  this library, you may extend this exception to your version of the library,
+  but you are not obligated to do so. If you do not wish to do so, delete this
+  exception statement from your version.
 
   This library is distributed in the hope that it will be useful,
   but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -745,6 +757,8 @@ begin
 
   Info.cbSize:= SizeOf(Info);
   Win32Extra.GetComboBoxInfo(Result, @Info);
+  // Mark drop-down list like other controls, so its theme is intercepted too
+  SetWindowLongPtr(Info.hwndList, GWL_EXSTYLE, GetWindowLongPtr(Info.hwndList, GWL_EXSTYLE) or WS_EX_CONTEXTHELP);
   EnableDarkStyle(Info.hwndList);
 
   AllowDarkModeForWindow(Result, True);
@@ -1003,6 +1017,41 @@ begin
          InflateRect(LRect, -1, -1);
          LCanvas.RoundRect(LRect, 6, 6);
        end;
+      finally
+        LCanvas.Handle:= 0;
+        LCanvas.Free;
+      end;
+    end
+    else if iPartId in [TP_SEPARATOR, TP_SEPARATORVERT] then
+    begin
+      LCanvas:= TCanvas.Create;
+      try
+        LRect:= pRect;
+        LCanvas.Handle:= hdc;
+        LCanvas.Brush.Color:= SysColor[COLOR_BTNSHADOW];
+
+        if (iPartId = TP_SEPARATOR) then
+        begin
+          if (LRect.Right - LRect.Left) > 4 then
+          begin
+            LRect.Left := (LRect.Left + LRect.Right) div 2 - 1;
+            LRect.Right := LRect.Left + 1;
+          end;
+          LRect.Top:= LRect.Top + 2;
+          LRect.Bottom:= LRect.Bottom - 2;
+        end
+        else begin
+          if (LRect.Bottom - LRect.Top) > 4 then
+          begin
+            LRect.Top := (LRect.Top + LRect.Bottom) div 2 - 1;
+            LRect.Bottom := LRect.Top + 1;
+          end;
+          LRect.Left:= LRect.Left + 2;
+          LRect.Right:= LRect.Right - 2;
+        end;
+
+        LCanvas.FillRect(LRect);
+
       finally
         LCanvas.Handle:= 0;
         LCanvas.Free;
@@ -1346,6 +1395,7 @@ var
   TrampolineDrawThemeText: function(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; pszText: LPCWSTR; iCharCount: Integer;
                                     dwTextFlags, dwTextFlags2: DWORD; const pRect: TRect): HRESULT; stdcall = nil;
   TrampolineDrawThemeBackground: function(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: Pointer): HRESULT; stdcall =  nil;
+  TrampolineGetThemeColor: function(hTheme: HTHEME; iPartId, iStateId, iPropId: Integer; out pColor: COLORREF): HRESULT; stdcall = nil;
 
 procedure DrawCheckBox(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
@@ -1683,6 +1733,34 @@ begin
   Result:= TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
 end;
 
+{
+  Newer comctl32 versions take the selected list box item colors from the visual
+  style, but the dark style returns a white fill, so the white text is unreadable
+}
+function InterceptGetThemeColor(hTheme: HTHEME; iPartId, iStateId, iPropId: Integer;
+  out pColor: COLORREF): HRESULT; stdcall;
+var
+  ClassName: String;
+begin
+  if (iPartId = LBCP_ITEM) and ThemeClass.TryGetValue(hTheme, ClassName) and
+     SameText(ClassName, VSCLASS_LISTBOX) then
+  begin
+    case iPropId of
+      TMT_FILLCOLOR:
+        begin
+          pColor:= SysColor[COLOR_HIGHLIGHT];
+          Exit(S_OK);
+        end;
+      TMT_TEXTCOLOR:
+        begin
+          pColor:= SysColor[COLOR_HIGHLIGHTTEXT];
+          Exit(S_OK);
+        end;
+    end;
+  end;
+  Result:= TrampolineGetThemeColor(hTheme, iPartId, iStateId, iPropId, pColor);
+end;
+
 function DrawThemeEdgeDark(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pDestRect: TRect; uEdge,
   uFlags: UINT; pContentRect: PRECT): HRESULT; stdcall;
 var
@@ -1842,10 +1920,12 @@ begin
     Pointer(TrampolineOpenThemeData):= GetProcAddress(hUxTheme, 'OpenThemeData');
     Pointer(TrampolineDrawThemeText):= GetProcAddress(hUxTheme, 'DrawThemeText');
     Pointer(TrampolineDrawThemeBackground):= GetProcAddress(hUxTheme, 'DrawThemeBackground');
+    Pointer(TrampolineGetThemeColor):= GetProcAddress(hUxTheme, 'GetThemeColor');
 
     ReplaceDelayImportFunction(hModule, pImpDesc, 'OpenThemeData', @InterceptOpenThemeData);
     ReplaceDelayImportFunction(hModule, pImpDesc, 'DrawThemeText', @InterceptDrawThemeText);
     ReplaceDelayImportFunction(hModule, pImpDesc, 'DrawThemeBackground', @InterceptDrawThemeBackground);
+    ReplaceDelayImportFunction(hModule, pImpDesc, 'GetThemeColor', @InterceptGetThemeColor);
 
     ReplaceDelayImportFunction(hModule, pImpDesc, 'DrawThemeEdge', @DrawThemeEdgeDark);
   end;
@@ -1878,4 +1958,5 @@ initialization
   Initialize;
 
 end.
+
 

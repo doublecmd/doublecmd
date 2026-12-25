@@ -7,8 +7,8 @@ interface
 uses
   Classes, SysUtils,
   uFileSourceListOperation,
-  uFileSource, uMountedFileSource, uFileSystemFileSource,
-  uDCUtils, DCStrUtils;
+  uFileSource, uMountedFileSource, uFileSystemListOperation,
+  DCOSUtils, DCStrUtils;
 
 type
 
@@ -35,7 +35,7 @@ end;
 
 {
   self.Path
-    ///iCloud Drivers/Pages Documents
+    /iCloud Drive/Pages Documents
   logicPath
     /Pages Documents
   realPath
@@ -47,11 +47,23 @@ var
   logicPath: String;
   realPath: String;
 
+  function getFilesByFileSystemListOperation: TFiles;
+  var
+    listOperation: TFileSourceListOperation;
+  begin
+    listOperation:= TFileSystemListOperation.Create( mountedFS, realPath );
+    try
+      listOperation.Execute;
+      Result:= listOperation.ReleaseFiles;
+    finally
+      FreeAndNil( listOperation );
+    end;
+  end;
+
   procedure addMountedPaths;
   var
     mountPoint: TMountPoint;
     mountPointParentPath: String;
-    mountPointName: String;
     mountedPath: String;
     mountedTFile: TFile;
   begin
@@ -61,28 +73,29 @@ var
       if logicPath <> mountPointParentPath then
         continue;
 
-      mountedTFile:= TFileSystemFileSource.CreateFileFromFile( mountedPath );
-      mountPointName:= mountedFS.getDefaultPointForPath( mountedPath );
-      if NOT mountPointName.IsEmpty then
-        mountedTFile.Name:= mountPointName;
+      if NOT mbDirectoryExists(mountedPath) then
+        continue;
+
+      mountedTFile:= mountedFS.CreateFileFromFile( mountedPath );
       FFiles.Add( mountedTFile );
     end;
   end;
 
   procedure addRegularFiles;
-  var
-    realFS: IFileSource;
   begin
-    realFS:= TFileSystemFileSource.Create;
-    FFiles.List.AddList( realFS.GetFiles(realPath).List );
+    FFiles.List.AddList( getFilesByFileSystemListOperation.List );
   end;
 
 begin
+  FFiles.Clear;
+
   mountedFS:= FFileSource as TMountedFileSource;
   logicPath:= self.Path.Substring( FFileSource.GetRootDir.Length - 1 );
   realPath:= mountedFS.getRealPath( self.Path );
 
-  FFiles.Clear;
+  if logicPath.IsEmpty or realPath.IsEmpty then
+    Exit;
+
   addMountedPaths;
   addRegularFiles;
 end;

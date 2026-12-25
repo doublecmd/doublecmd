@@ -8,7 +8,11 @@ uses
   Classes, SysUtils, SynEditHighlighter, SynHighlighterPas, SynHighlighterCPP,
   SynHighlighterHTML, SynHighlighterUNIXShellScript, SynHighlighterPerl,
   SynHighlighterDiff, SynHighlighterPo, SynHighlighterIni, SynHighlighterBat,
-  SynHighlighterTeX, LCLVersion;
+  SynHighlighterTeX, LCLVersion
+{$IF DEFINED(LCL_VER_499)}
+  , LazEditTextAttributes
+{$ENDIF}
+  ;
 
 const
   SYNS_XML_DefaultText = 'Default text';
@@ -34,7 +38,12 @@ type
   TSynDiffSynEx = class(TSynDiffSyn)
   protected
     function GetSampleSource: string; override;
-    function GetDefaultFilter: string; override;
+{$IF DEFINED(LCL_VER_499)}
+    function GetInitialDefaultFileFilterMask: string; override;
+{$ELSE}
+  public
+    constructor Create(AOwner: TComponent); override;
+{$ENDIF}
   end;
 
   { TSynHTMLSynEx }
@@ -49,6 +58,9 @@ type
   TSynIniSynEx = class(TSynIniSyn)
   public
     constructor Create(AOwner: TComponent); override;
+{$IF DEFINED(LCL_VER_499)}
+    function GetInitialDefaultFileFilterMask: string; override;
+{$ENDIF}
   end;
 
   { TSynPasSynEx }
@@ -56,7 +68,12 @@ type
   TSynPasSynEx = class(TSynPasSyn)
   protected
     function GetSampleSource: string; override;
-    function GetDefaultFilter: string; override;
+{$IF DEFINED(LCL_VER_499)}
+    function GetInitialDefaultFileFilterMask: string; override;
+{$ELSE}
+  public
+    constructor Create(AOwner: TComponent); override;
+{$ENDIF}
   end;
 
   { TSynPerlSynEx }
@@ -69,8 +86,10 @@ type
   { TSynPoSynEx }
 
   TSynPoSynEx = class(TSynPoSyn)
+{$IF DEFINED(LCL_VER_499)}
   protected
-    function GetDefaultFilter: string; override;
+    function GetInitialDefaultFileFilterMask: string; override;
+{$ENDIF}
   public
     constructor Create(AOwner: TComponent); override;
   end;
@@ -102,9 +121,20 @@ type
 
   TSynCustomHighlighterHelper = class helper for TSynCustomHighlighter
   public
+{$if lcl_fullversion < 4990000}
     function LanguageName: String;
+{$endif}
     function Other: Boolean;
   end;
+
+{$if lcl_fullversion >= 5990000}
+  TSynLineStyle = TLazTextAttrLineStyle;
+  TSynFrameEdges = TLazTextAttrFrameEdges;
+{$endif}
+
+{$if lcl_fullversion < 4990000}
+  TLazEditTextAttribute = TSynHighlighterAttributes;
+{$endif}
 
   TSynHighlighterAttrFeature =
     ( hafBackColor, hafForeColor, hafFrameColor,
@@ -115,17 +145,39 @@ type
 
   { TSynHighlighterAttributesHelper }
 
-  TSynHighlighterAttributesHelper = class helper for TSynHighlighterAttributes
+  TSynHighlighterAttributesHelper = class helper for TLazEditTextAttribute
   private
     function GetFeatures: TSynHighlighterAttrFeatures;
+{$if lcl_fullversion >= 4990000}
+    function GetName: String;
+    function GetStyleFromInt: Integer;
+    function GetStyleMaskFromInt: Integer;
+    procedure SetStyleFromInt(const Value: Integer);
+    procedure SetStyleMaskFromInt(const Value: Integer);
+{$endif}
   public
     property Features: TSynHighlighterAttrFeatures read GetFeatures;
+{$if lcl_fullversion >= 4990000}
+    property Name: String read GetName;
+    property IntegerStyle: Integer read GetStyleFromInt write SetStyleFromInt;
+    property IntegerStyleMask: Integer read GetStyleMaskFromInt write SetStyleMaskFromInt;
+{$endif}
   end;
 
 implementation
 
 uses
-  SynEditStrConst, SynUniHighlighter, SynUniClasses, uLng;
+  SynEditStrConst, SynUniHighlighter, SynUniClasses, uLng
+{$if lcl_fullversion >= 4990000}
+  , Graphics
+{$endif}
+  ;
+
+const
+  SYNS_FilterPo = 'Po Files (*.po,*.pot)|*.po;*.pot';
+  SYNS_FilterDIFF = 'Difference Files (*.diff,*.patch)|*.diff;*.patch';
+  SYNS_FilterINI = 'INI Files (*.ini;*.desktop;*.service)|*.ini;*.desktop;*.service';
+  SYNS_FilterPascal = 'Pascal Files (*.pas,*.dpr,*.dpk,*.inc,*.pp,*.lpr)|*.pas;*.dpr;*.dpk;*.inc;*.pp;*.lpr';
 
 { TSynBatSynEx }
 
@@ -170,10 +222,18 @@ begin
     '  context'#13#10;
 end;
 
-function TSynDiffSynEx.GetDefaultFilter: string;
+{$IF DEFINED(LCL_VER_499)}
+function TSynDiffSynEx.GetInitialDefaultFileFilterMask: string;
 begin
-  Result:= 'Difference Files (*.diff,*.patch)|*.diff;*.patch';
+  Result:= SYNS_FilterDIFF;
 end;
+{$ELSE}
+constructor TSynDiffSynEx.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  fDefaultFilter:= SYNS_FilterDIFF;
+end;
+{$ENDIF}
 
 { TSynHTMLSynEx }
 
@@ -191,12 +251,17 @@ end;
 
 { TSynIniSynEx }
 
+{$IF DEFINED(LCL_VER_499)}
+function TSynIniSynEx.GetInitialDefaultFileFilterMask: string;
+begin
+  Result:= SYNS_FilterINI;
+end;
+{$ENDIF}
+
 constructor TSynIniSynEx.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-{$IF (LCL_FULLVERSION > 3000002)}
   CommentTypes := [ictSemicolon, ictHash];
-{$ENDIF}
   CommentAttri.StoredName := SYNS_XML_AttrComment;
   TextAttri.StoredName    := SYNS_XML_AttrText;
   SectionAttri.StoredName := SYNS_XML_AttrSection;
@@ -205,6 +270,9 @@ begin
   SpaceAttri.StoredName   := SYNS_XML_AttrSpace;
   StringAttri.StoredName  := SYNS_XML_AttrString;
   SymbolAttri.StoredName  := SYNS_XML_AttrSymbol;
+{$IF NOT DEFINED(LCL_VER_499)}
+  fDefaultFilter          := SYNS_FilterINI;
+{$ENDIF}
 end;
 
 { TSynPasSynEx }
@@ -231,10 +299,18 @@ begin
     'end;'#13 + #13;
 end;
 
-function TSynPasSynEx.GetDefaultFilter: string;
+{$IF DEFINED(LCL_VER_499)}
+function TSynPasSynEx.GetInitialDefaultFileFilterMask: string;
 begin
-  Result:= 'Pascal Files (*.pas,*.dpr,*.dpk,*.inc,*.pp,*.lpr)|*.pas;*.dpr;*.dpk;*.inc;*.pp;*.lpr';
+  Result:= SYNS_FilterPascal;
 end;
+{$ELSE}
+constructor TSynPasSynEx.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  fDefaultFilter:= SYNS_FilterPascal;
+end;
+{$ENDIF}
 
 { TSynPerlSynEx }
 
@@ -249,10 +325,12 @@ end;
 
 { TSynPoSynEx }
 
-function TSynPoSynEx.GetDefaultFilter: string;
+{$IF DEFINED(LCL_VER_499)}
+function TSynPoSynEx.GetInitialDefaultFileFilterMask: string;
 begin
-  Result:= 'Po Files (*.po,*.pot)|*.po;*.pot';
+  Result:= SYNS_FilterPo;
 end;
+{$ENDIF}
 
 constructor TSynPoSynEx.Create(AOwner: TComponent);
 begin
@@ -260,6 +338,9 @@ begin
   CommentAttri.StoredName := SYNS_XML_AttrComment;
   TextAttri.StoredName    := SYNS_XML_AttrText;
   KeyAttri.StoredName     := SYNS_XML_AttrKey;
+{$IF NOT DEFINED(LCL_VER_499)}
+  fDefaultFilter          := SYNS_FilterPo;
+{$ENDIF}
 end;
 
 { TSynTeXSynEx }
@@ -309,6 +390,7 @@ end;
 
 { TSynCustomHighlighterHelper }
 
+{$if lcl_fullversion < 4990000}
 function TSynCustomHighlighterHelper.LanguageName: String;
 begin
   if Self is TSynUniSyn then
@@ -316,6 +398,7 @@ begin
   else
     Result:= Self.GetLanguageName;
 end;
+{$endif}
 
 function TSynCustomHighlighterHelper.Other: Boolean;
 begin
@@ -338,6 +421,46 @@ begin
       Result:= [hafBackColor, hafForeColor, hafFrameColor, hafStyle, hafFrameStyle, hafFrameEdges];
   end;
 end;
+
+{$if lcl_fullversion >= 4990000}
+function TSynHighlighterAttributesHelper.GetName: String;
+begin
+  Result:= Caption^;
+end;
+
+function TSynHighlighterAttributesHelper.GetStyleFromInt: Integer;
+begin
+  if fsBold in Style then Result:= 1 else Result:= 0;
+  if fsItalic in Style then Result:= Result + 2;
+  if fsUnderline in Style then Result:= Result + 4;
+  if fsStrikeout in Style then Result:= Result + 8;
+end;
+
+function TSynHighlighterAttributesHelper.GetStyleMaskFromInt: Integer;
+begin
+  if fsBold in StyleMask then Result:= 1 else Result:= 0;
+  if fsItalic in StyleMask then Result:= Result + 2;
+  if fsUnderline in StyleMask then Result:= Result + 4;
+  if fsStrikeout in StyleMask then Result:= Result + 8;
+end;
+
+procedure TSynHighlighterAttributesHelper.SetStyleFromInt(const Value: Integer);
+begin
+  if Value and $1 = 0 then  Style:= [] else Style:= [fsBold];
+  if Value and $2 <> 0 then Style:= Style + [fsItalic];
+  if Value and $4 <> 0 then Style:= Style + [fsUnderline];
+  if Value and $8 <> 0 then Style:= Style + [fsStrikeout];
+end;
+
+procedure TSynHighlighterAttributesHelper.SetStyleMaskFromInt(
+  const Value: Integer);
+begin
+  if Value and $1 = 0 then  StyleMask:= [] else StyleMask:= [fsBold];
+  if Value and $2 <> 0 then StyleMask:= StyleMask + [fsItalic];
+  if Value and $4 <> 0 then StyleMask:= StyleMask + [fsUnderline];
+  if Value and $8 <> 0 then StyleMask:= StyleMask + [fsStrikeout];
+end;
+{$endif}
 
 end.
 

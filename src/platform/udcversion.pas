@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Version information about DC, building tools and running environment.
 
-   Copyright (C) 2006-2023  Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2006-2025  Alexander Koblov (alexx2000@mail.ru)
    Copyright (C) 2010       Przemyslaw Nagay (cobines@gmail.com)
 
    This program is free software; you can redistribute it and/or modify
@@ -17,8 +17,7 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with this program; if not, write to the Free Software
-   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
 }
 
 unit uDCVersion;
@@ -28,16 +27,16 @@ unit uDCVersion;
 interface
 
 uses
-  Classes, SysUtils, LCLVersion;
+  Classes, SysUtils, LCLVersion, LazVersion;
 
 {$I dcrevision.inc} // Double Commander revision number
 
 const
-  dcBuildDate = {$I %DATE%};
-  lazVersion  = lcl_version;         // Lazarus version (major.minor.micro)
-  fpcVersion  = {$I %FPCVERSION%};   // FPC version (major.minor.micro)
-  TargetCPU   = {$I %FPCTARGETCPU%}; // Target CPU of FPC
-  TargetOS    = {$I %FPCTARGETOS%};  // Target Operating System of FPC
+  dcBuildDate  = {$I %DATE%};
+  dcLazVersion = laz_version;       // Lazarus version (major.minor.micro)
+  fpcVersion   = {$I %FPCVERSION%};   // FPC version (major.minor.micro)
+  TargetCPU    = {$I %FPCTARGETCPU%}; // Target CPU of FPC
+  TargetOS     = {$I %FPCTARGETOS%};  // Target Operating System of FPC
 
 var
   DCVersion,   // Double Commander version
@@ -48,6 +47,7 @@ var
   : String;
 
 procedure InitializeVersionInfo;
+function GetVersionInformation: String;
 
 implementation
 
@@ -55,8 +55,10 @@ uses
   InterfaceBase, FileInfo, VersionConsts
   {$IF DEFINED(UNIX)}
   , BaseUnix, DCOSUtils, uDCUtils, DCClassesUtf8
-    {$IFDEF DARWIN}
+    {$IF DEFINED(DARWIN)}
     , MacOSAll
+    {$ELSEIF NOT DEFINED(HAIKU)}
+    , StrUtils
     {$ENDIF}
   {$ENDIF}
   {$IFDEF LCLQT}
@@ -71,12 +73,13 @@ uses
   {$IFDEF LCLGTK2}
   , gtk2
   {$ENDIF}
+  {$IFDEF LCLGTK3}
+  , LazGtk3
+  {$ENDIF}
   {$IFDEF MSWINDOWS}
   , Windows, JwaNative, JwaNtStatus, JwaWinType, uMyWindows
   {$ENDIF}
-  {$if lcl_fullversion >= 1070000}
   , LCLPlatformDef
-  {$endif}
   ;
 
 {$IF DEFINED(UNIX)}
@@ -202,6 +205,7 @@ begin
     Result := EmptyStr;
 end;
 
+{$IF DEFINED(LINUX)}
 function GetDebianVersion: String;
 var
   s: String;
@@ -249,6 +253,7 @@ begin
   else
     Result := EmptyStr;
 end;
+{$ENDIF}
 
 function GetVersionNumber: String;
 var
@@ -273,7 +278,7 @@ begin
   if (Gestalt(gestaltSystemVersionMajor, versionMajor) <> noErr) then Exit;
   if (Gestalt(gestaltSystemVersionMinor, versionMinor) <> noErr) then Exit;
   if (Gestalt(gestaltSystemVersionBugFix, versionBugFix) <> noErr) then Exit;
-  Result:= Format('Mac OS X %d.%d.%d', [versionMajor, versionMinor, versionBugFix]);
+  Result:= Format('macOS %d.%d.%d', [versionMajor, versionMinor, versionBugFix]);
 end;
 {$ENDIF}
 
@@ -287,7 +292,7 @@ var
   hLib: HANDLE;
   GetNativeSystemInfoProc: TGetNativeSystemInfo;
 begin
-  hLib := LoadLibrary(LPCTSTR('kernel32.dll'));
+  hLib := GetModuleHandleW(Kernel32);
   if hLib <> 0 then
   begin
     try
@@ -309,6 +314,7 @@ procedure InitializeVersionInfo;
 {$IF DEFINED(MSWINDOWS)}
 const
   PROCESSOR_ARCHITECTURE_AMD64 = 9;
+  PROCESSOR_ARCHITECTURE_ARM64 = 12;
   CURRENT_VERSION = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion';
 var
   si: SYSTEM_INFO;
@@ -455,6 +461,8 @@ begin
 
       if si.wProcessorArchitecture in [PROCESSOR_ARCHITECTURE_AMD64] then
         OSVersion := OSVersion + ' x86_64'
+      else if si.wProcessorArchitecture = PROCESSOR_ARCHITECTURE_ARM64 then
+        OSVersion := OSVersion + ' aarch64'
       else
         OSVersion := OSVersion + ' i386';
     end
@@ -465,6 +473,7 @@ begin
   // Try using linux standard base.
   OSVersion := GetOsFromLsbRelease;
 
+  {$IF DEFINED(LINUX)}
   // Try some distribution-specific files.
   if OSVersion = EmptyStr then
     OSVersion := GetDebianVersion;
@@ -474,6 +483,7 @@ begin
     OSVersion := GetSuseVersion;
   if OSVersion = EmptyStr then
     OSVersion := GetMandrakeVersion;
+  {$ENDIF}
 
   {$IFDEF DARWIN}
   if OSVersion = EmptyStr then
@@ -511,18 +521,52 @@ begin
   {$ENDIF}
 
   {$IF DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
-  WSVersion := 'Qt ' + QtVersion + ', libQt' + QtVersion[0] + 'Pas ';
-
-  WSVersion := WSVersion + IntToStr((QT_VERSION shr 16) and 255) + '.' +
-                           IntToStr((QT_VERSION shr  8) and 255) + '.' +
-                           IntToStr((QT_VERSION       ) and 255);
-  {$ENDIF}
-
-  {$IFDEF LCLGTK2}
+  WSVersion := 'Qt ' + QtVersion;
+  {$ELSEIF DEFINED(LCLGTK2)}
   WSVersion := 'GTK ' + IntToStr(gtk_major_version) + '.' +
                         IntToStr(gtk_minor_version) + '.' +
                         IntToStr(gtk_micro_version);
+  {$ELSEIF DEFINED(LCLGTK3)}
+  WSVersion := 'GTK ' + IntToStr(gtk_get_major_version) + '.' +
+                        IntToStr(gtk_get_minor_version) + '.' +
+                        IntToStr(gtk_get_micro_version);
   {$ENDIF}
+end;
+
+function GetVersionInformation: String;
+{$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
+var
+  S: String;
+{$ENDIF}
+begin
+  Result:= Format('Double Commander' + LineEnding +
+                  'Version: %s' + LineEnding +
+                  'Revision: %s' + LineEnding +
+                  'Commit: %s' + LineEnding +
+                  'Build: %s' + LineEnding +
+                  'Lazarus: %s' + LineEnding +
+                  'Free Pascal: %s' + LineEnding +
+                  'Platform: %s' + LineEnding +
+                  'System: %s',
+                  [dcVersion, dcRevision, dcCommit, dcBuildDate,
+                   dcLazVersion, fpcVersion,
+                   TargetCPU + '-' + TargetOS + '-' + TargetWS,
+                   OSVersion
+                  ]);
+{$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
+  S:= GetEnvironmentVariable('XDG_CURRENT_DESKTOP');
+  if (Length(S) > 0) then
+  begin
+    Result += LineEnding + 'Desktop Environment: ' + Copy2Symb(S, ':');
+    S:= GetEnvironmentVariable('XDG_SESSION_TYPE');
+    if (Length(S) > 0) then
+    begin
+      Result += ' (' + S + ')';
+    end;
+  end;
+{$ENDIF}
+  if WSVersion <> EmptyStr then
+    Result += LineEnding + 'Widgetset library: ' + WSVersion;
 end;
 
 procedure Initialize;

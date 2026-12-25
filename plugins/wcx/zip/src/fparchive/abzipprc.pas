@@ -54,11 +54,11 @@ uses
   AbUtils,
   AbDfCryS,
   AbVMStrm,
-  AbDfBase,
   AbZlibPrc,
   AbZipxPrc,
   DCcrc32,
-  DCClassesUtf8;
+  DCClassesUtf8,
+  DCDateTimeUtils;
 
 
 { ========================================================================== }
@@ -81,29 +81,29 @@ begin
     Hlpr.StreamSize := InStream.Size;
 
     { set deflation level desired }
-    Hlpr.PKZipOption := '0';
+    Hlpr.CompressionLevel := clNone;
 
     case Archive.DeflationOption of
       doNormal    : begin
-        Hlpr.PKZipOption := 'n';
+        Hlpr.CompressionLevel := clNormal;
         Item.GeneralPurposeBitFlag :=
           Item.GeneralPurposeBitFlag or DEFLATE_NORMAL_MASK;
       end;
 
       doMaximum   : begin
-        Hlpr.PKZipOption := 'x';
+        Hlpr.CompressionLevel := clMaximum;
         Item.GeneralPurposeBitFlag :=
           Item.GeneralPurposeBitFlag or DEFLATE_MAXIMUM_MASK;
       end;
 
       doFast      : begin
-        Hlpr.PKZipOption := 'f';
+        Hlpr.CompressionLevel := clFast;
         Item.GeneralPurposeBitFlag :=
           Item.GeneralPurposeBitFlag or DEFLATE_FAST_MASK;
       end;
 
       doSuperFast : begin
-        Hlpr.PKZipOption := 's';
+        Hlpr.CompressionLevel := clSuperFast;
         Item.GeneralPurposeBitFlag :=
           Item.GeneralPurposeBitFlag or DEFLATE_SUPERFAST_MASK;
       end;
@@ -282,14 +282,10 @@ end;
 { -------------------------------------------------------------------------- }
 procedure AbZipFromStream(Sender : TAbZipArchive; Item : TAbZipItem;
   OutStream, InStream : TStream);
-var
-  FileTimeStamp : LongInt;
 begin
   // Set item properties for non-file streams
   Item.ExternalFileAttributes := 0;
-  FileTimeStamp := DateTimeToFileDate(SysUtils.Now);
-  Item.LastModFileTime := LongRec(FileTimeStamp).Lo;
-  Item.LastModFileDate := LongRec(FileTimeStamp).Hi;
+  Item.LastWriteTime := DateTimeToWinFileTime(SysUtils.Now);
 
   DoZipFromStream(Sender, Item, OutStream, InStream);
 end;
@@ -298,21 +294,9 @@ procedure AbZip( Sender : TAbZipArchive; Item : TAbZipItem;
                  OutStream : TStream );
 var
   UncompressedStream : TStream;
-  AttrEx : TAbAttrExRec;
 begin
-  if not AbFileGetAttrEx(Item.DiskFileName, AttrEx) then
-    Raise EAbFileNotFound.Create;
-  if ((AttrEx.Attr and faDirectory) <> 0) then
-    UncompressedStream := TMemoryStream.Create
-  else
-    UncompressedStream := TFileStreamEx.Create(Item.DiskFileName, fmOpenRead or fmShareDenyWrite);
+  UncompressedStream := Sender.SymlinkProcessor.getStream(Item);
   try {UncompressedStream}
-    {$IFDEF UNIX}
-    Item.ExternalFileAttributes := LongWord(AttrEx.Mode) shl 16 + LongWord(AttrEx.Attr);
-    {$ELSE}
-    Item.ExternalFileAttributes := AttrEx.Attr;
-    {$ENDIF}
-    Item.LastModTimeAsDateTime := AttrEx.Time;
     DoZipFromStream(Sender, Item, OutStream, UncompressedStream);
   finally {UncompressedStream}
     UncompressedStream.Free;

@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Verify checksum dialog
 
-   Copyright (C) 2009-2022 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2009-2026 Alexander Koblov (alexx2000@mail.ru)
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -26,7 +26,7 @@ unit fCheckSumVerify;
 interface
 
 uses
-  Classes, SysUtils, Forms, Buttons, SynEdit, LMessages, uOSForms,
+  LCLType, Classes, SysUtils, Forms, Buttons, SynEdit, LMessages, uOSForms,
   Graphics, uFileSourceCalcChecksumOperation, DCBasicTypes, Controls;
 
 type
@@ -43,7 +43,7 @@ type
       var Special: boolean; var FG, BG: TColor);
   private
     procedure AddHeader(const aText: String; aCount: Integer; aColor: TColor);
-    procedure ProcessResult(const aResult: TDynamicStringArray;
+    procedure ProcessResult(const aResult: TStringList;
                             const aText: String; aColor: TColor);
   protected
     procedure CMThemeChanged(var Message: TLMessage); message CM_THEMECHANGED;
@@ -69,15 +69,15 @@ begin
     seCheckSumVerify.Lines.BeginUpdate;
     try
       seCheckSumVerify.Lines.AddObject(rsCheckSumVerifyGeneral, TObject(PtrInt(clWindowText)));
-      aTotalCount:= Length(VerifyResult.Success) + Length(VerifyResult.ReadError) +
-                    Length(VerifyResult.Broken) + Length(VerifyResult.Missing);
+      aTotalCount:= VerifyResult.Success.Count + VerifyResult.ReadError.Count +
+                    VerifyResult.Broken.Count + VerifyResult.Missing.Count;
 
       // Add header information
       AddHeader(rsCheckSumVerifyTotal, aTotalCount, clWindowText);
-      AddHeader(rsCheckSumVerifySuccess, Length(VerifyResult.Success), Ord(lmtSuccess));
-      AddHeader(rsCheckSumVerifyMissing, Length(VerifyResult.Missing), Ord(lmtError));
-      AddHeader(rsCheckSumVerifyBroken, Length(VerifyResult.Broken), Ord(lmtError));
-      AddHeader(rsCheckSumVerifyReadError, Length(VerifyResult.ReadError), Ord(lmtError));
+      AddHeader(rsCheckSumVerifySuccess, VerifyResult.Success.Count, Ord(lmtSuccess));
+      AddHeader(rsCheckSumVerifyMissing, VerifyResult.Missing.Count, Ord(lmtError));
+      AddHeader(rsCheckSumVerifyBroken, VerifyResult.Broken.Count, Ord(lmtError));
+      AddHeader(rsCheckSumVerifyReadError, VerifyResult.ReadError.Count, Ord(lmtError));
 
       // Add broken files
       ProcessResult(VerifyResult.Broken, rsCheckSumVerifyBroken, Ord(lmtError));
@@ -105,11 +105,16 @@ end;
 procedure TfrmCheckSumVerify.FormCreate(Sender: TObject);
 begin
   seCheckSumVerify.FixDefaultKeystrokes;
+  FontOptionsToFont(gFonts[dcfLog], seCheckSumVerify.Font);
 end;
 
 procedure TfrmCheckSumVerify.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if Key = 27 then Close;
+  if Key in [VK_RETURN, VK_ESCAPE] then
+  begin
+    Key:= 0;
+    Close;
+  end;
 end;
 
 procedure TfrmCheckSumVerify.seCheckSumVerifySpecialLineColors(Sender: TObject; Line: integer;
@@ -135,16 +140,16 @@ begin
   seCheckSumVerify.Lines.AddObject(#32 + aText + #32 + IntToStr(aCount), TObject(PtrInt(aColor)));
 end;
 
-procedure TfrmCheckSumVerify.ProcessResult(const aResult: TDynamicStringArray;
+procedure TfrmCheckSumVerify.ProcessResult(const aResult: TStringList;
                                            const aText: String; aColor: TColor);
 var
   I: Integer;
 begin
-  if Length(aResult) > 0 then
+  if aResult.Count > 0 then
   begin
     seCheckSumVerify.Lines.Add(EmptyStr);
     seCheckSumVerify.Lines.AddObject(aText, TObject(PtrInt(aColor)));
-    for I:= Low(aResult) to High(aResult) do
+    for I:= 0 to aResult.Count - 1 do
     begin
       seCheckSumVerify.Lines.AddObject(#32 + aResult[I], TObject(PtrInt(aColor)));
     end;

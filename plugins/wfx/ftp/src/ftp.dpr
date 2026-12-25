@@ -6,6 +6,9 @@ library ftp;
 
 uses
 {$IFDEF UNIX}
+  {$IFNDEF HEAPTRC}
+  cmem,
+  {$ENDIF}
   cthreads,
 {$ENDIF}
   DCConvertEncoding, FPCAdds, Classes, FtpFunc, FtpUtils, FtpConfDlg
@@ -37,6 +40,7 @@ exports
   FsSetDefaultParams,
   FsStatusInfoW,
   FsGetBackgroundFlags,
+  FsExtractCustomIconW,
   {
   FsNetworkGetSupportedProtocols,
   FsNetworkGetConnection,

@@ -28,11 +28,7 @@ interface
 
 uses
   Classes, SysUtils, ActnList, uFileView, uFileViewNotebook, uFileSourceOperation,
-  uGlobs, uFileFunctions, uFormCommands, uFileSorting, uShellContextMenu, Menus, ufavoritetabs,ufile
-{$IFDEF DARWIN}
-  , uMyDarwin
-{$ENDIF}
-  ;
+  uGlobs, uFileFunctions, uFormCommands, uFileSorting, uShellContextMenu, Menus, ufavoritetabs,ufile;
 
 type
 
@@ -74,7 +70,7 @@ type
    // - arguments (instead of calling cm_... functions, in which case
    // parameters would have to be converted to and from strings).
    //
-   procedure DoOpenVirtualFileSystemList(Panel: TFileView);
+   procedure DoOpenVirtualFileSystemList(const plugin:String; const Panel: TFileView);
    procedure DoPanelsSplitterPerPos(SplitPos: Integer);
    procedure DoUpdateFileView(AFileView: TFileView; {%H-}UserData: Pointer);
    procedure DoCloseTab(Notebook: TFileViewNotebook; PageIndex: Integer);
@@ -105,6 +101,9 @@ type
    procedure DoActualMarkApplyOnAll(const maoaDispatcher: TMarkApplyOnAllDispatcher; const Params: array of string);
    procedure DoActualMarkUnMark(const Params: array of string; bSelect: boolean);
    procedure DoActualAddToCommandLine(const Params: array of string; sAddedString:string; bAddSpaceAtTheEnd:boolean);
+   procedure DoMainFontZoom( const inc: Integer );
+   function MainFontZoomIn: Boolean;
+   function MainFontZoomOut: Boolean;
 
    //---------------------
 
@@ -266,6 +265,8 @@ type
    procedure cm_DirHotList(const Params: array of string);
    procedure cm_ConfigDirHotList(const {%H-}Params: array of string);
    procedure cm_WorkWithDirectoryHotlist(const Params: array of string);
+   procedure cm_MainFontZoomIn(const {%H-}Params: array of string);
+   procedure cm_MainFontZoomOut(const {%H-}Params: array of string);
    procedure cm_MarkInvert(const Params: array of string);
    procedure cm_MarkMarkAll(const Params: array of string);
    procedure cm_MarkUnmarkAll(const Params: array of string);
@@ -380,6 +381,11 @@ type
    procedure cm_OpenDriveByIndex(const Params: array of string);
    procedure cm_AddPlugin(const Params: array of string);
    procedure cm_LoadList(const Params: array of string);
+   procedure cm_SetSortMode(const Params: array of string);
+   procedure cm_AddToStash(const {%H-}Params: array of string);
+   procedure cm_RemoveFromStash(const {%H-}Params: array of string);
+   procedure cm_EmptyStash(const {%H-}Params: array of string);
+   procedure cm_CallPlatformFunctions(const {%H-}Params: array of string);
 
    // Internal commands
    procedure cm_ExecuteToolbarItem(const Params: array of string);
@@ -395,7 +401,7 @@ uses fOptionsPluginsBase, fOptionsPluginsDSX, fOptionsPluginsWCX,
      fLinker, fSplitter, fDescrEdit, fCheckSumVerify, fCheckSumCalc, fSetFileProperties,
      uLng, uLog, uShowMsg, uOSForms, uOSUtils, uDCUtils, uBriefFileView, fSelectDuplicates,
      uShowForm, uShellExecute, uClipboard, uHash, uDisplayFile, uLuaPas, uSysFolders,
-     uFilePanelSelect, uFileSystemFileSource, uQuickViewPanel, Math, fViewer,
+     uFilePanelSelect, uFileSourceManager, uFileSystemFileSource, uQuickViewPanel, Math, fViewer,
      uOperationsManager, uFileSourceOperationTypes, uWfxPluginFileSource,
      uFileSystemDeleteOperation, uFileSourceExecuteOperation, uSearchResultFileSource,
      uFileSourceOperationMessageBoxesUI, uFileSourceCalcChecksumOperation,
@@ -408,7 +414,12 @@ uses fOptionsPluginsBase, fOptionsPluginsDSX, fOptionsPluginsWCX,
      uHotDir, DCXmlConfig, dmCommonData, fOptionsFrame, foptionsDirectoryHotlist,
      fMainCommandsDlg, uConnectionManager, fOptionsFavoriteTabs, fTreeViewMenu,
      uArchiveFileSource, fOptionsHotKeys, fBenchmark, uAdministrator, uWcxArchiveFileSource,
-     uColumnsFileView
+     uColumnsFileView, uTypes,
+     uStashFileSource, uStashFilesBackend,
+     LCLVersion
+     {$IFDEF DARWIN}
+     , uDarwinApplication, uDarwinPanel, uDarwinFileView
+     {$ENDIF}
      ;
 
 resourcestring
@@ -638,7 +649,8 @@ begin
   end;
 end;
 
-procedure TMainCommands.DoCopySelectedFileNamesToClipboard(FileView: TFileView; TypeOfCopy: TCopyFileNamesToClipboard; const Params : Array of string);
+procedure TMainCommands.DoCopySelectedFileNamesToClipboard(FileView: TFileView;
+  TypeOfCopy: TCopyFileNamesToClipboard; const Params: array of string);
 var
   I: Integer;
   sl: TStringList = nil;
@@ -720,11 +732,11 @@ begin
   TFileViewNotebook(FTabsMenu.PopupComponent).ActivateTabByIndex(MenuItem.Tag);
 end;
 
-procedure TMainCommands.DoOpenVirtualFileSystemList(Panel: TFileView);
+procedure TMainCommands.DoOpenVirtualFileSystemList(const plugin:String; const Panel: TFileView);
 var
   FileSource: IFileSource;
 begin
-  FileSource:= TVfsFileSource.Create(gWFXPlugins);
+  FileSource:= FindVfsPluginFileSource(plugin);
   if Assigned(FileSource) then
   begin
     Panel.AddFileSource(FileSource, FileSource.GetRootDir);
@@ -864,15 +876,15 @@ begin
       if (fspLinksToLocalFiles in SourcePage.FileView.FileSource.GetProperties) and
          (SourcePage.FileView.FileSource.GetLocalName(aFile)) then
         begin
-          if aFile.IsDirectory then
+          if aFile.IsDirectory or aFile.IsLinkToDirectory then
             ChooseFileSource(TargetPage.FileView, aFile.FullPath)
           else if not ChooseFileSource(TargetPage.FileView, TargetPage.FileView.FileSource, aFile) then
             begin
               ChooseFileSource(TargetPage.FileView, aFile.Path);
-              TargetPage.FileView.SetActiveFile(aFile.Name);
+              TargetPage.FileView.SetActiveFilename(aFile.Name);
             end;
         end
-      else if aFile.IsDirectory then
+      else if aFile.IsDirectory or aFile.IsLinkToDirectory then
       begin
         if aFile.Name = '..' then
         begin
@@ -889,6 +901,11 @@ begin
       end
       else
       begin
+        if FileIsLinkToFolder(aFile.FullPath, NewPath) then
+        begin
+          TargetPage.FileView.AddFileSource(SourcePage.FileView.FileSource, NewPath);
+        end
+        else
         // Change file source, if the file under cursor can be opened as another file source.
         try
           if not ChooseFileSource(TargetPage.FileView, SourcePage.FileView.FileSource, aFile) then
@@ -903,7 +920,7 @@ begin
             end;
             TargetPage.FileView.AddFileSource(SourcePage.FileView.FileSource, aFile.Path);
           end;
-          TargetPage.FileView.SetActiveFile(aFile.Name);
+          TargetPage.FileView.SetActiveFilename(aFile.Name);
         except
           on e: EFileSourceException do
             MessageDlg('Error', e.Message, mtError, [mbOK], 0);
@@ -1196,7 +1213,7 @@ begin
           if not mbCompareFileNames(AFileView.CurrentPath, AFile.Path) then
           begin
             AFileView.CurrentPath:= AFile.Path;
-            AFileView.SetActiveFile(AFile.Name);
+            AFileView.SetActiveFilename(AFile.Name);
           end;
         end;
         AFile.Free;
@@ -1237,19 +1254,26 @@ var
   AFile: TFile;
   AFiles: TFiles;
   AFileView: TFileView;
-  AFlatView: ISearchResultFileSource;
+  AFlatView: TFlatViewFileSource;
 begin
   AFileView:= frmMain.ActiveFrame;
   AFileSource:= AFileView.FileSource;
   if AFileView.FlatView then
   begin
     AFileView.FlatView := False;
-    if AFileSource.IsInterface(ISearchResultFileSource) then
+    if AFileSource.IsInterface(IFlatViewFileSource) then
       AFileView.ChangePathToParent(True)
     else
       AFileView.Reload;
     Exit;
   end;
+
+  if not (fspListFlatView in AFileSource.GetProperties) then
+  begin
+    msgWarning(rsMsgErrNotSupported);
+    Exit;
+  end;
+
   AFileList := TFileTree.Create;
   AFiles := AFileView.CloneSelectedFiles;
   for J := 0 to AFiles.Count - 1 do
@@ -1263,7 +1287,7 @@ begin
   AFiles.Free;
 
   // Create search result file source.
-  AFlatView := TFlatViewFileSource.Create;
+  AFlatView := TFlatViewFileSource.Create(AFileView.CurrentPath);
   AFlatView.AddList(AFileList, AFileSource);
 
   AFileView.AddFileSource(AFlatView, AFileView.CurrentPath);
@@ -1285,8 +1309,7 @@ procedure TMainCommands.cm_OpenDirInNewTab(const Params: array of string);
   function OpenTab(const aFullPath: string): TFileViewPage;
   begin
     Result := FrmMain.ActiveNotebook.NewPage(FrmMain.ActiveFrame);
-    // Workaround for Search Result File Source
-    if Result.FileView.FileSource is TSearchResultFileSource then
+    if fspDontChangePath in Result.FileView.FileSource.Properties then
       SetFileSystemPath(Result.FileView, aFullPath)
     else
       Result.FileView.CurrentPath := aFullPath;
@@ -1320,7 +1343,7 @@ begin
       NewPage := OpenArchive(aFile)
     else begin
       NewPage := OpenTab(aFile.Path);
-      NewPage.FileView.SetActiveFile(aFile.Name);
+      NewPage.FileView.SetActiveFilename(aFile.Name);
     end;
   finally
     FreeAndNil(aFile);
@@ -1408,7 +1431,7 @@ begin
       bConfirmation := focTestArchive in gFileOperationsConfirmations;
     end;
 
-    if (bConfirmation = False) or (ShowDeleteDialog(rsMsgTestArchive, ActiveFrame.FileSource, QueueId)) then
+    if (bConfirmation = False) or (ShowDeleteDialog(frmMain, rsMsgTestArchive, ActiveFrame.FileSource, QueueId)) then
     begin
       SelectedFiles := ActiveFrame.CloneSelectedOrActiveFiles;
       try
@@ -1449,8 +1472,12 @@ begin
 end;
 
 procedure TMainCommands.cm_OpenVirtualFileSystemList(const Params: array of string);
+var
+  plugin: String;
 begin
-  DoOpenVirtualFileSystemList(frmMain.ActiveFrame);
+  plugin := EmptyStr;
+  GetParamValue(Params, 'plugin', plugin);
+  DoOpenVirtualFileSystemList(plugin, frmMain.ActiveFrame);
 end;
 
 //------------------------------------------------------
@@ -1458,41 +1485,48 @@ end;
 procedure TMainCommands.cm_PackFiles(const Params: array of string);
 var
   Param: String;
-  TargetPath: String;
-  SelectedFiles: TFiles;
-  TargetFileSource: IFileSource;
+  fsParams: TFileSourceConsultParams;
 begin
   with frmMain do
   begin
+    fsParams:= Default(TFileSourceConsultParams);
+    fsParams.operationType:= fsoPack;
+    fsParams.sourceFS:= ActiveFrame.FileSource;
+
     Param := GetDefaultParam(Params);
     if Param = 'PackHere' then
     begin
-      TargetPath:= ActiveFrame.CurrentPath;
-      TargetFileSource:= ActiveFrame.FileSource;
+      fsParams.targetPath:= ActiveFrame.CurrentPath;
+      fsParams.targetFS:= ActiveFrame.FileSource;
     end
     else begin
-      TargetPath:= NotActiveFrame.CurrentPath;
-      TargetFileSource:= NotActiveFrame.FileSource;
+      fsParams.targetPath:= NotActiveFrame.CurrentPath;
+      fsParams.targetFS:= NotActiveFrame.FileSource;
     end;
-    if not (fspDirectAccess in TargetFileSource.Properties) then
-      msgError(rsMsgErrNotSupported)
-    else begin
-      SelectedFiles := ActiveFrame.CloneSelectedOrActiveFiles;
-      try
-        if SelectedFiles.Count = 0 then
-          msgWarning(rsMsgNoFilesSelected)
-        else begin
-          ShowPackDlg(frmMain,
-                      ActiveFrame.FileSource,
-                      TargetFileSource,
-                      SelectedFiles,
-                      TargetPath,
-                      PathDelim { Copy to root of archive } {NotActiveFrame.FileSource.GetRootString}
-                     );
-        end;
-      finally
-        FreeAndNil(SelectedFiles);
+
+    fsParams.files:= ActiveFrame.CloneSelectedOrActiveFiles;
+    try
+      if fsParams.files.Count = 0 then begin
+        msgWarning(rsMsgNoFilesSelected);
+        Exit;
       end;
+
+      FileSourceManager.consultOperation( fsParams );
+      case fsParams.consultResult of
+        fscrNotSupported:
+          msgError(rsMsgErrNotSupported);
+        fscrNotImplemented:
+          msgError(rsMsgNotImplemented);
+      end;
+      if fsParams.consultResult <> fscrSuccess then
+        Exit;
+
+      ShowPackDlg(frmMain,
+                  fsParams,
+                  PathDelim { Copy to root of archive } {NotActiveFrame.FileSource.GetRootString}
+                 );
+    finally
+      FreeAndNil(fsParams.files);
     end;
   end;
 end;
@@ -1706,7 +1740,7 @@ begin
         Exit;
 
       Message:= frmMain.GetFileDlgStr(rsMsgWipeSel, rsMsgWipeFlDr, theFilesToWipe);
-      if not ShowDeleteDialog(Message, FileSource, QueueId) then
+      if not ShowDeleteDialog(frmMain, Message, FileSource, QueueId) then
         Exit;
 
       Operation := FileSource.CreateWipeOperation(theFilesToWipe);
@@ -1740,13 +1774,15 @@ end;
 
 procedure TMainCommands.cm_RenameTab(const Params: array of string);
 begin
-  DoRenameTab(frmMain.ActiveNotebook.ActivePage);
+  if Length(Params) > 0 then
+    frmMain.ActiveNotebook.ActivePage.PermanentTitle := Params[0]
+  else
+    DoRenameTab(frmMain.ActiveNotebook.ActivePage);
 end;
 
 procedure TMainCommands.cm_CloseTab(const Params: array of string);
 begin
-  with frmMain do
-    DoCloseTab(ActiveNotebook, ActiveNotebook.PageIndex);
+  frmMain.CloseActiveTab;
 end;
 
 { TMainCommands.cm_CloseAllTabs }
@@ -1980,6 +2016,9 @@ begin
   if sInputTabsFilename='' then
   begin
     dmComData.OpenDialog.Filter:= '*.tab|*.tab';
+{$if lcl_fullversion >= 4990000}
+    dmComData.OpenDialog.OptionsEx:= [];
+{$endif}
     dmComData.OpenDialog.FileName:= GetDefaultParam(Params);
     if dmComData.OpenDialog.Execute then
       sInputTabsFilename:=dmComData.OpenDialog.FileName;
@@ -2222,9 +2261,6 @@ begin
   with frmMain do
   begin
     aFileView:= TBriefFileView.Create(ActiveNotebook.ActivePage, ActiveFrame);
-    {$IFDEF DARWIN}
-    TBriefFileView(aFileView).OnDrawCell:= @DarwinFileViewDrawHelper.OnDrawCell;
-    {$ENDIF}
     ActiveNotebook.ActivePage.FileView:= aFileView;
     ActiveFrame.SetFocus;
   end;
@@ -2237,9 +2273,6 @@ begin
   with frmMain do
   begin
     aFileView:= TBriefFileView.Create(LeftTabs.ActivePage, FrameLeft);
-    {$IFDEF DARWIN}
-    TBriefFileView(aFileView).OnDrawCell:= @DarwinFileViewDrawHelper.OnDrawCell;
-    {$ENDIF}
     LeftTabs.ActivePage.FileView:= aFileView;
   end;
 end;
@@ -2251,9 +2284,6 @@ begin
   with frmMain do
   begin
     aFileView:= TBriefFileView.Create(RightTabs.ActivePage, FrameRight);
-    {$IFDEF DARWIN}
-    TBriefFileView(aFileView).OnDrawCell:= @DarwinFileViewDrawHelper.OnDrawCell;
-    {$ENDIF}
     RightTabs.ActivePage.FileView:= aFileView;
   end;
 end;
@@ -2270,9 +2300,6 @@ begin
       TColumnsFileView(ActiveFrame).SetColumnSet(AParam)
     else begin
       aFileView:= TColumnsFileView.Create(ActiveNotebook.ActivePage, ActiveFrame, AParam);
-      {$IFDEF DARWIN}
-      TColumnsFileView(aFileView).OnDrawCell:= @DarwinFileViewDrawHelper.OnDrawCell;
-      {$ENDIF}
       ActiveNotebook.ActivePage.FileView:= aFileView;
       ActiveFrame.SetFocus;
     end;
@@ -2291,9 +2318,6 @@ begin
       TColumnsFileView(FrameLeft).SetColumnSet(AParam)
     else begin
       aFileView:= TColumnsFileView.Create(LeftTabs.ActivePage, FrameLeft, AParam);
-      {$IFDEF DARWIN}
-      TColumnsFileView(aFileView).OnDrawCell:= @DarwinFileViewDrawHelper.OnDrawCell;
-      {$ENDIF}
       LeftTabs.ActivePage.FileView:= aFileView;
     end;
   end;
@@ -2311,9 +2335,6 @@ begin
       TColumnsFileView(FrameRight).SetColumnSet(AParam)
     else begin
       aFileView:= TColumnsFileView.Create(RightTabs.ActivePage, FrameRight, AParam);
-      {$IFDEF DARWIN}
-      TColumnsFileView(aFileView).OnDrawCell:= @DarwinFileViewDrawHelper.OnDrawCell;
-      {$ENDIF}
       RightTabs.ActivePage.FileView:= aFileView;
     end;
   end;
@@ -2521,12 +2542,14 @@ begin
   try
     if not (fsoCreateDirectory in ActiveFrame.FileSource.GetOperationsTypes) then
     begin
-      if (fsoCopyIn in ActiveFrame.FileSource.GetOperationsTypes) then
-        bMakeViaCopy := True
-      else begin
+      if (fspDontCreateDirectory in ActiveFrame.FileSource.Properties) or
+         (fspImmutable in ActiveFrame.FileSource.Properties) or
+         NOT (fsoCopyIn in ActiveFrame.FileSource.GetOperationsTypes) then
+      begin
         msgWarning(rsMsgErrNotSupported);
         Exit;
       end;
+      bMakeViaCopy := True
     end;
 
     ActiveFile := ActiveFrame.CloneActiveFile;
@@ -2573,7 +2596,7 @@ begin
       Operation.Execute;
 
       sPath := ExtractFileName(ExcludeTrailingPathDelimiter(sPath));
-      ActiveFrame.SetActiveFile(sPath);
+      ActiveFrame.SetActiveFilename(sPath);
     end;
   finally
     FreeAndNil(Operation);
@@ -2598,6 +2621,7 @@ end;
 // "recyclesetting"    - if gUseTrash then delete to trash, otherwise delete directly
 // "recyclesettingrev" - if gUseTrash then delete directly, otherwise delete to trash
 procedure TMainCommands.cm_Delete(const Params: array of string);
+{$OPTIMIZATION OFF}
 var
   I: Integer;
   Message: String;
@@ -2687,17 +2711,22 @@ begin
     try
       if (theFilesToDelete.Count = 0) then Exit;
       if (theFilesToDelete.Count = 1) then
-        Message:= Format(MsgDelSel, [theFilesToDelete[0].Name])
+        Message:= Format(MsgDelSel, [WrapTextSimple(theFilesToDelete[0].Name)])
       else begin
          Message:= Format(MsgDelFlDr, [theFilesToDelete.Count]) + LineEnding;
          for I:= 0 to Min(4, theFilesToDelete.Count - 1) do
          begin
-           Message+= LineEnding + theFilesToDelete[I].Name;
+           Message+= LineEnding + Format('"%s"', [WrapTextSimple(theFilesToDelete[I].Name)]);
          end;
          if theFilesToDelete.Count > 5 then Message+= LineEnding + '...';
       end;
-      if (bConfirmation = False) or (ShowDeleteDialog(Message, FileSource, QueueId)) then
+      if (bConfirmation = False) or (ShowDeleteDialog(frmMain, Message, FileSource, QueueId)) then
       begin
+        // Restore focus to main window after confirmation dialog closes
+        if bConfirmation and frmMain.ActiveFrame.CanSetFocus then
+        begin
+          frmMain.ActiveFrame.SetFocus;
+        end;
         if FileSource.IsClass(TFileSystemFileSource) then
         begin
           if frmMain.NotActiveFrame.FileSource.IsClass(TFileSystemFileSource) then
@@ -2752,6 +2781,7 @@ begin
     end;
   end;
 end;
+{$OPTIMIZATION DEFAULT}
 
 procedure TMainCommands.cm_CheckSumCalc(const Params: array of string);
 var
@@ -2895,7 +2925,7 @@ begin
           end;
         end;
 
-      if (bConfirmation = False) or (ShowDeleteDialog(rsMsgVerifyChecksum, ActiveFrame.FileSource, QueueId)) then
+      if (bConfirmation = False) or (ShowDeleteDialog(frmMain, rsMsgVerifyChecksum, ActiveFrame.FileSource, QueueId)) then
       begin
         Operation := ActiveFrame.FileSource.CreateCalcChecksumOperation(
                        SelectedFiles, Hash, '') as TFileSourceCalcChecksumOperation;
@@ -3512,57 +3542,79 @@ begin
   TfrmOptionsDirectoryHotlist(Editor).SubmitToAddOrConfigToHotDirDlg(WantedAction, WantedSourcePath, WantedTargetPath, WantedIndexToEdit);
 end;
 
+procedure TMainCommands.DoMainFontZoom( const inc: Integer );
+begin
+  gFonts[dcfMain].Size:= gFonts[dcfMain].Size + inc;
+  frmMain.FrameLeft.UpdateView;
+  frmMain.FrameRight.UpdateView;
+end;
+
+function TMainCommands.MainFontZoomIn: Boolean;
+begin
+  if gFonts[dcfMain].Size >= gFonts[dcfMain].MaxValue then
+    Exit( False );
+
+  DoMainFontZoom( 1 );
+  Result:= True;
+end;
+
+function TMainCommands.MainFontZoomOut: Boolean;
+begin
+  if gFonts[dcfMain].Size <= gFonts[dcfMain].MinValue then
+    Exit( False );
+
+  DoMainFontZoom( -1 );
+  Result:= True;
+end;
+
+procedure TMainCommands.cm_MainFontZoomIn(const Params: array of string);
+begin
+  self.MainFontZoomIn;
+end;
+
+procedure TMainCommands.cm_MainFontZoomOut(const Params: array of string);
+begin
+  self.MainFontZoomOut;
+end;
+
 procedure TMainCommands.cm_Search(const Params: array of string);
 var
   TemplateName: String;
 begin
-  if not (frmMain.ActiveFrame.FileSource.IsClass(TFileSystemFileSource) or
-    frmMain.ActiveFrame.FileSource.IsClass(TWcxArchiveFileSource)) then
+  if fspSearchable in frmMain.ActiveFrame.FileSource.GetProperties then
   begin
-    msgError(rsMsgErrNotSupported)
-  end
-  else begin
     if Length(Params) > 0 then
       TemplateName:= Params[0]
     else begin
       TemplateName:= gSearchDefaultTemplate;
     end;
     ShowFindDlg(frmMain.ActiveFrame, TemplateName);
+  end
+  else begin
+    msgError(rsMsgErrNotSupported)
   end;
 end;
 
 procedure TMainCommands.cm_SyncDirs(const Params: array of string);
-var
-  OperationType: TFileSourceOperationType;
 begin
-  with frmMain do
-  begin
-    if GetCopyOperationType(FrameLeft.FileSource, FrameRight.FileSource, OperationType) or
-       GetCopyOperationType(FrameRight.FileSource, FrameLeft.FileSource, OperationType) then
-    begin
-      ShowSyncDirsDlg(FrameLeft, FrameRight);
-    end
-    else begin
-      msgWarning(rsMsgErrNotSupported);
-    end;
-  end;
+  ShowSyncDirsDlg(frmMain.FrameLeft, frmMain.FrameRight);
 end;
 
 //------------------------------------------------------
 
 procedure TMainCommands.cm_SymLink(const Params: array of string);
 var
-  sExistingFile, sLinkToCreate: String;
+  AFile: TFile;
   SelectedFiles: TFiles;
+  sExistingFile, sLinkToCreate: String;
 begin
   with frmMain do
   begin
-    // Symlinks work only for file system.
-    if not (ActiveFrame.FileSource.IsClass(TFileSystemFileSource)) then
+    // Symlinks works only for local file system
+    if ([fspDirectAccess, fspLinksToLocalFiles] * ActiveFrame.FileSource.Properties = []) then
     begin
       msgWarning(rsMsgErrNotSupported);
       Exit;
-      // Or create a symlink in temp filesystem and CopyIn to target file source.
     end;
 
     SelectedFiles := ActiveFrame.CloneSelectedOrActiveFiles;
@@ -3573,7 +3625,14 @@ begin
         msgWarning(rsMsgNoFilesSelected)
       else
       begin
-        sExistingFile := SelectedFiles[0].Path + SelectedFiles[0].Name;
+        AFile:= SelectedFiles[0];
+
+        if fspLinksToLocalFiles in ActiveFrame.FileSource.Properties then
+        begin
+          ActiveFrame.FileSource.GetLocalName(AFile);
+        end;
+
+        sExistingFile := AFile.FullPath;
 
         if Length(Params) > 0 then
           sLinkToCreate := Params[0]
@@ -3585,7 +3644,7 @@ begin
             sLinkToCreate := ActiveFrame.CurrentPath;
         end;
 
-        sLinkToCreate := sLinkToCreate + SelectedFiles[0].Name;
+        sLinkToCreate := sLinkToCreate + AFile.Name;
 
         if ShowSymLinkForm(frmMain, sExistingFile, sLinkToCreate, ActiveFrame.CurrentPath) then
         begin
@@ -3603,13 +3662,14 @@ end;
 
 procedure TMainCommands.cm_HardLink(const Params: array of string);
 var
-  sExistingFile, sLinkToCreate: String;
+  AFile: TFile;
   SelectedFiles: TFiles;
+  sExistingFile, sLinkToCreate: String;
 begin
   with frmMain do
   begin
-    // Hard links work only for file system.
-    if not (ActiveFrame.FileSource.IsClass(TFileSystemFileSource)) then
+    // Hard links works only for local file system
+    if ([fspDirectAccess, fspLinksToLocalFiles] * ActiveFrame.FileSource.Properties = []) then
     begin
       msgWarning(rsMsgErrNotSupported);
       Exit;
@@ -3623,7 +3683,14 @@ begin
         msgWarning(rsMsgNoFilesSelected)
       else
       begin
-        sExistingFile := SelectedFiles[0].Path + SelectedFiles[0].Name;
+        AFile:= SelectedFiles[0];
+
+        if fspLinksToLocalFiles in ActiveFrame.FileSource.Properties then
+        begin
+          ActiveFrame.FileSource.GetLocalName(AFile);
+        end;
+
+        sExistingFile := AFile.FullPath;
 
         if Length(Params) > 0 then
           sLinkToCreate := Params[0]
@@ -3635,7 +3702,7 @@ begin
             sLinkToCreate := ActiveFrame.CurrentPath;
         end;
 
-        sLinkToCreate := sLinkToCreate + SelectedFiles[0].Name;
+        sLinkToCreate := sLinkToCreate + AFile.Name;
 
         if ShowHardLinkForm(frmMain, sExistingFile, sLinkToCreate, ActiveFrame.CurrentPath) then
         begin
@@ -3774,9 +3841,10 @@ begin
     end
     else if GetParamValue(Param, 'column', sValue) then
     begin
-      if sValue='ext' then WantedSortFunction:=fsfExtension else
-        if sValue='size' then WantedSortFunction:=fsfSize else
-          if sValue='datetime' then WantedSortFunction:=fsfModificationTime;
+      if sValue='namenoext' then WantedSortFunction:=fsfNameNoExtension else
+        if sValue='ext' then WantedSortFunction:=fsfExtension else
+          if sValue='size' then WantedSortFunction:=fsfSize else
+            if sValue='datetime' then WantedSortFunction:=fsfModificationTime;
     end
     else if GetParamValue(Param, 'order', sValue) then
     begin
@@ -3848,6 +3916,7 @@ var
   sParams: string = '';
   sStartPath: string = '';
   AElevate: TDuplicates = dupIgnore;
+  fs: IFileSource;
 begin
   frmMain.ActiveFrame.ExecuteCommand('cm_EditNew', Params);
 
@@ -3856,6 +3925,7 @@ begin
   with frmMain do
   if ActiveFrame.FileSource.IsClass(TFileSystemFileSource) then
   begin
+    fs:= ActiveFrame.FileSource;
     aFile := ActiveFrame.CloneActiveFile;
     if Assigned(aFile) then
     try
@@ -3871,7 +3941,7 @@ begin
 
     // If user entered only a filename prepend it with current directory.
     if ExtractFilePath(sNewFile) = '' then
-      sNewFile:= ActiveFrame.CurrentPath + sNewFile;
+      sNewFile:= fs.GetRealPath(ActiveFrame.CurrentPath) + sNewFile;
 
     PushPop(AElevate);
     try
@@ -3886,8 +3956,8 @@ begin
           Exit;
         end;
         FileClose(hFile);
-        ActiveFrame.FileSource.Reload(ExtractFilePath(sNewFile));
-        ActiveFrame.SetActiveFile(sNewFile);
+        fs.Reload(ExtractFilePath(sNewFile));
+        ActiveFrame.SetActiveFilename(sNewFile);
       end
       else if FPS_ISDIR(Attrs) then
       begin
@@ -3985,16 +4055,14 @@ var
 begin
   with frmMain do
   begin
-    if IsCommandLineVisible then
+    if edtCommand.Visible then
     begin
+      ShowCommandLine(True);
+
       // 1. Let's parse our parameters.
       DoParseParametersForPossibleTreeViewMenu(Params, gUseTreeViewMenuWithCommandLineHistory, gUseTreeViewMenuWithCommandLineHistory, bUseTreeViewMenu, bUsePanel, p);
 
-      // 2. No matter what, we need to fill in the popup menu structure.
-      gFavoriteTabsList.PopulateMenuWithFavoriteTabs(frmMain.pmFavoriteTabs, @DoOnClickMenuJobFavoriteTabs, ftmp_FAVTABSWITHCONFIG);
-      Application.ProcessMessages;
-
-      // 3. Show the appropriate menu.
+      // 2. Show the appropriate menu.
       if bUseTreeViewMenu then
       begin
         iWantedWidth := frmMain.edtCommand.Width;
@@ -4030,7 +4098,7 @@ begin
   with frmMain do
   if not edtCommand.Focused then
   try
-    ProcessExtCommandFork(gRunTermCmd, gRunTermParams, ActiveFrame.CurrentPath);
+    ProcessExtCommandFork(gRunTermCmd, gRunTermParams, ActiveFrame.CurrentRealPath);
   except
     on e: EInvalidCommandLine do
       MessageDlg(rsToolErrorOpeningTerminal,
@@ -4131,7 +4199,7 @@ begin
             Exit;
           end;
 
-          if ShowChangeFilePropertiesDialog(Operation) then
+          if ShowChangeFilePropertiesDialog(Operation, frmMain.ActiveFrame, frmMain.NotActiveFrame) then
           begin
             OperationsManager.AddOperation(Operation);
             Operation := nil; // So it doesn't get destroyed below.
@@ -4153,7 +4221,7 @@ var
 begin
   with frmMain do
   begin
-    if ActiveFrame.FileSource.IsClass(TFileSystemFileSource) then
+    if fspDirectAccess in ActiveFrame.FileSource.Properties then
       begin
         SelectedFiles := ActiveFrame.CloneSelectedOrActiveFiles;
         if Assigned(SelectedFiles) then
@@ -4299,7 +4367,7 @@ begin
         if Assigned(aFile) then
           try
             if aFile.IsNameValid then
-              ShowDescrEditDlg(aFile.FullPath, frmMain.ActiveFrame)
+              ShowDescrEditDlg(frmMain, aFile.FullPath, frmMain.ActiveFrame)
             else
               msgWarning(rsMsgNoFilesSelected);
           finally
@@ -4314,7 +4382,7 @@ begin
             if aFile.IsNameValid then
               begin
                 if FileSource.GetLocalName(aFile) then
-                  ShowDescrEditDlg(aFile.FullPath, frmMain.ActiveFrame)
+                  ShowDescrEditDlg(frmMain, aFile.FullPath, frmMain.ActiveFrame)
                 else
                   msgWarning(rsMsgErrNotSupported);
               end
@@ -4392,7 +4460,7 @@ begin
   begin
     if PasteFromClipboard(ClipboardOp, filenamesList) = True then
     try
-      // fill file list with files
+      // Create file list from filenames
       Files := TFileSystemFileSource.CreateFilesFromFileList(
           ExtractFilePath(filenamesList[0]), fileNamesList, True);
 
@@ -4413,7 +4481,7 @@ begin
               end;
 
               Operation := SourceFileSource.CreateMoveOperation(
-                             Files, ActiveFrame.CurrentPath);
+                             Files, ActiveFrame.CurrentRealPath);
             end
             else
             begin
@@ -4447,13 +4515,13 @@ begin
             begin
               Operation := SourceFileSource.CreateCopyOutOperation(
                              ActiveFrame.FileSource, Files,
-                             ActiveFrame.CurrentPath);
+                             ActiveFrame.CurrentRealPath);
             end
             else
             begin
               Operation := ActiveFrame.FileSource.CreateCopyInOperation(
                              SourceFileSource, Files,
-                             ActiveFrame.CurrentPath);
+                             ActiveFrame.CurrentRealPath);
             end;
           end;
 
@@ -4465,6 +4533,7 @@ begin
 
         if Assigned(Operation) then
         begin
+          // Don't access Files after creating operation - it may have taken ownership
           if Operation is TFileSystemCopyOperation then
             (Operation as TFileSystemCopyOperation).AutoRenameItSelf:= True;
           OperationsManager.AddOperation(Operation);
@@ -4586,7 +4655,7 @@ end;
 
 procedure TMainCommands.cm_NetworkConnect(const Params: array of string);
 begin
-  DoOpenVirtualFileSystemList(frmMain.ActiveFrame);
+  DoOpenVirtualFileSystemList(EmptyStr, frmMain.ActiveFrame);
 end;
 
 procedure TMainCommands.cm_NetworkDisconnect(const Params: array of string);
@@ -5200,8 +5269,7 @@ begin
     localPath := ANotebook.Page[iPage].FileView.CurrentPath;
 
     localFileViewPage := TargetNotebook.NewPage(ANotebook.Page[iPage].FileView);
-    // Workaround for Search Result File Source
-    if localFileViewPage.FileView.FileSource is TSearchResultFileSource then
+    if fspDontChangePath in localFileViewPage.FileView.FileSource.Properties then
       SetFileSystemPath(localFileViewPage.FileView, localPath)
     else
       localFileViewPage.FileView.CurrentPath := localPath;
@@ -5501,6 +5569,9 @@ begin
   if Length(Params) = 0 then
   begin
     dmComData.OpenDialog.Filter:= ParseLineToFileFilter([rsFilterPluginFiles, '*.dsx;*.wcx;*.wdx;*.wfx;*.wlx;*.dsx64;*.wcx64;*.wdx64;*.wfx64;*.wlx64', rsFilterAnyFiles, AllFilesMask]);
+{$if lcl_fullversion >= 4990000}
+    dmComData.OpenDialog.OptionsEx:= [ofAllowsFilePackagesContents];
+{$endif}
     dmComData.OpenDialog.InitialDir := frmMain.ActiveNotebook.ActivePage.FileView.CurrentPath;
     if dmComData.OpenDialog.Execute then
       sPluginFilename := dmComData.OpenDialog.FileName;
@@ -5558,7 +5629,7 @@ var
   NewPage: TFileViewPage;
   StringList: TStringListUAC;
   Notebook: TFileViewNotebook;
-  SearchResultFS: ISearchResultFileSource;
+  flatViewFS: IFlatViewFileSource;
 begin
   with frmMain do
   begin
@@ -5596,11 +5667,11 @@ begin
           on EFileNotFound do ;
         end;
       end;
-      SearchResultFS := TSearchResultFileSource.Create;
-      SearchResultFS.AddList(FileList, TFileSystemFileSource.GetFileSource);
+      flatViewFS := TFlatViewFileSource.Create( PathDelim );
+      flatViewFS.AddList(FileList, TFileSystemFileSource.GetFileSource);
 
       NewPage := Notebook.ActivePage;
-      NewPage.FileView.AddFileSource(SearchResultFS, SearchResultFS.GetRootDir);
+      NewPage.FileView.AddFileSource(flatViewFS, flatViewFS.GetRootDir);
       NewPage.FileView.FlatView := True;
       NewPage.MakeActive;
     except
@@ -5608,6 +5679,118 @@ begin
     end;
     StringList.Free;
   end;
+end;
+
+procedure TMainCommands.cm_SetSortMode(const Params: array of string);
+var
+  Param, Value: String;
+  State: Boolean;
+begin
+  for Param in Params do
+  begin
+    if GetParamValue(Param, 'casesensitivity', Value) then
+    begin
+      if Value = 'notsensitive' then
+        gSortCaseSensitivity:= cstNotSensitive
+      else if Value = 'locale' then
+        gSortCaseSensitivity:= cstLocale
+      else if Value = 'charvalue' then
+        gSortCaseSensitivity:= cstCharValue;
+    end
+    else if GetParamValue(Param, 'foldermode', Value) then
+    begin
+      if Value = 'nameshowfirst' then
+        gSortFolderMode:= sfmSortNameShowFirst
+      else if Value = 'likefileshowfirst' then
+        gSortFolderMode:= sfmSortLikeFileShowFirst
+      else if Value = 'likefile' then
+        gSortFolderMode:= sfmSortLikeFile;
+    end
+    else if GetParamBoolValue(Param, 'natural', State) then
+      gSortNatural:= State
+    else if GetParamBoolValue(Param, 'special', State) then
+      gSortSpecial:= State
+    else if GetParamValue(Param, 'newfiles', Value) then
+    begin
+      if Value = 'top' then
+        gNewFilesPosition:= nfpTop
+      else if Value = 'topafterdirectories' then
+        gNewFilesPosition:= nfpTopAfterDirectories
+      else if Value = 'sortedposition' then
+        gNewFilesPosition:= nfpSortedPosition
+      else if Value = 'bottom' then
+        gNewFilesPosition:= nfpBottom;
+    end
+    else if GetParamValue(Param, 'updatedfiles', Value) then
+    begin
+      if Value = 'nochange' then
+        gUpdatedFilesPosition:= ufpNoChange
+      else if Value = 'sameasnewfiles' then
+        gUpdatedFilesPosition:= ufpSameAsNewFiles
+      else if Value = 'sortedposition' then
+        gUpdatedFilesPosition:= ufpSortedPosition;
+    end
+  end;
+  frmMain.ActiveFrame.Reload(True);
+  frmMain.NotActiveFrame.Reload(True);
+end;
+
+procedure TMainCommands.cm_AddToStash(const Params: array of string);
+var
+  fs: IFileSource;
+  files: TFiles;
+begin
+  fs:= frmMain.ActiveFrame.FileSource;
+  if fs.IsClass(TStashFileSource) then
+    Exit;
+  if NOT (fspDirectAccess in fs.Properties) then
+    Exit;
+  files:= frmMain.ActiveFrame.CloneSelectedOrActiveFiles;
+  stashFilesBackend.addPaths( files );
+  files.Free;
+end;
+
+procedure TMainCommands.cm_RemoveFromStash(const Params: array of string);
+var
+  fs: IFileSource;
+  files: TFiles;
+begin
+  fs:= frmMain.ActiveFrame.FileSource;
+  if NOT fs.IsClass(TStashFileSource) then
+    Exit;
+  files:= frmMain.ActiveFrame.CloneSelectedOrActiveFiles;
+  stashFilesBackend.removePaths( files );
+  files.Free;
+end;
+
+procedure TMainCommands.cm_EmptyStash(const Params: array of string);
+begin
+  stashFilesBackend.clear;
+end;
+
+procedure TMainCommands.cm_CallPlatformFunctions(const Params: array of string);
+var
+  func: String;
+begin
+  {$IFDEF DARWIN}
+  if NOT GetParamValue(Params, 'func', func) then
+    Exit;
+
+  case func of
+    'Share':
+      TDarwinPanelUtil.showSharingService;
+    'AirDrop':
+      TDarwinPanelUtil.showAirDrop;
+    'RevealInFinder':
+      TDarwinApplicationUtil.performService( 'Finder/Reveal' );
+    'ShowInfoInFinder':
+      TDarwinApplicationUtil.performService( 'Finder/Show Info' );
+    'QuickLook':
+      TDarwinPanelUtil.showQuickLook;
+    'EditFinderTags':
+      TDarwinPanelUtil.showEditFinderTags( nil, frmMain );
+  end;
+  {$ENDIF}
 end;
 
 end.

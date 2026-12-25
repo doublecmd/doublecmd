@@ -10,13 +10,14 @@ interface
 uses
   Classes, SysUtils, uDescr, uLog, uGlobs, DCOSUtils,
   uFile,
+  uFileSource,
   uFileSourceOperation,
   uFileSourceOperationOptions,
   uFileSourceOperationUI,
   uFileSourceCopyOperation,
   uFileSourceTreeBuilder;
 
-  function ApplyRenameMask(aFile: TFile; NameMask: String; ExtMask: String): String; overload;
+  function ApplyRenameMask(FileSource: IFileSource; aFile: TFile; NameMask: String; ExtMask: String): String; overload;
   procedure FillAndCount(Files: TFiles;
                          CountDirs: Boolean;
                          ExcludeRootDir: Boolean;
@@ -25,6 +26,8 @@ uses
                          out FilesSize: Int64);
   function FileExistsMessage(const TargetName, SourceName: String;
                              SourceSize: Int64; SourceTime: TDateTime): String;
+
+  function FileSetTime(const TargetName: String; const templateFile: TFile): Boolean;
 
 type
 
@@ -60,12 +63,13 @@ type
     FMode: TFileSystemOperationHelperMode;
     FBuffer: Pointer;
     FBufferSize: LongWord;
-    FRootTargetPath: String;
+    FFileSource: IFileSource;
+    FRootTargetPath: TStringArray;
     FRenameMask: String;
     FRenameNameMask, FRenameExtMask: String;
     FSetPropertyError: TFileSourceOperationOptionSetPropertyError;
     FStatistics: TFileSourceCopyOperationStatistics; // local copy of statistics
-    FDescription: TDescription;
+    FProcessComments: Boolean;
     FLogCaption: String;
     FRenamingFiles: Boolean;
     FRenamingRootDir: Boolean;
@@ -88,7 +92,9 @@ type
     FAutoRenameItSelf: Boolean;
     FCorrectSymLinks: Boolean;
     FCopyAttributesOptions: TCopyAttributesOptions;
+{$IF DEFINED(MSWINDOWS)}
     FMaxPathOption: TFileSourceOperationUIResponse;
+{$ENDIF}
     FCopyOnWrite: TFileSourceOperationOptionGeneral;
     FDeleteFileOption: TFileSourceOperationUIResponse;
     FFileExistsOption: TFileSourceOperationOptionFileExists;
@@ -123,8 +129,8 @@ type
     procedure CopyProperties(SourceFile: TFile; TargetFileName: String);
 
     function ProcessNode(aFileTreeNode: TFileTreeNode; CurrentTargetPath: String): Boolean;
-    function ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
-    function ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+    function ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
+    function ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
     function ProcessFile(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
 
     function TargetExists(aNode: TFileTreeNode; var AbsoluteTargetFileName: String)
@@ -151,6 +157,7 @@ type
 
                        OperationThread: TThread;
                        Mode: TFileSystemOperationHelperMode;
+                       FileSource: IFileSource;
                        TargetPath: String;
                        StartingStatistics: TFileSourceCopyOperationStatistics);
     destructor Destroy; override;
@@ -177,24 +184,33 @@ implementation
 
 uses
   uDebug, uDCUtils, uOSUtils, DCStrUtils, FileUtil, uFindEx, DCClassesUtf8, uFileProcs, uLng,
-  DCBasicTypes, uFileSource, uFileSystemFileSource, uFileProperty, uAdministrator,
+  DCBasicTypes, uFileSystemFileSource, uFileProperty, uAdministrator,
   StrUtils, DCDateTimeUtils, uShowMsg, Forms, LazUTF8, uHash, uFileCopyEx, SysConst,
   Math, DateUtils
 {$IFDEF UNIX}
   , BaseUnix, Unix, DCUnix
+{$ENDIF}
+{$IFDEF DARWIN}
+  , DCDarwin
+{$ENDIF}
+{$IFDEF MSWINDOWS}
+  , LCLStrConsts
 {$ENDIF}
   ;
 
 const
   HASH_TYPE = HASH_BEST;
 
-function ApplyRenameMask(aFile: TFile; NameMask: String; ExtMask: String): String; overload;
+function ApplyRenameMask(FileSource: IFileSource; aFile: TFile; NameMask: String; ExtMask: String): String; overload;
+var
+  filename: String;
 begin
+  filename:= FileSource.GetFileName( aFile );
   // Only change name for files.
-  if aFile.IsDirectory or aFile.IsLink then
-    Result := aFile.Name
+  if aFile.IsDirectory or aFile.IsLinkToDirectory then
+    Result := filename
   else
-    Result := ApplyRenameMask(aFile.Name, NameMask, ExtMask);
+    Result := ApplyRenameMask(filename, NameMask, ExtMask);
 end;
 
 procedure FillAndCount(Files: TFiles; CountDirs: Boolean; ExcludeRootDir: Boolean;
@@ -245,7 +261,7 @@ begin
     if Files.Count <> 1 then
       raise Exception.Create('Only a single directory can be set with ExcludeRootDir=True');
     NewFiles := TFiles.Create(Files[0].FullPath);
-    FillAndCountRec(Files[0].FullPath + DirectorySeparator);
+    FillAndCountRec( IncludeTrailingPathDelimiter(Files[0].FullPath) );
   end
   else
   begin
@@ -258,7 +274,16 @@ begin
       if FileGetAttrUAC(aFile.FullPath, aFindData) then
       begin
         aFile.Size:= aFindData.Size;
-        aFile.Attributes:= aFindData.Attr;
+        {
+          it can't just set the attribute value, it should set the entire attribute
+          because the attribute type may have changed as well.
+
+          eg. copying a folder from one MultiArchive/7z to another MultiArchive/7z
+          requires an  intermediate temporary folder. on Unix-like system,
+          aFile.Attributes is TNtfsFileAttributesProperty in MultiArchive/7z,
+          but TUnixFileAttributesProperty in the temporary folder.
+        }
+        aFile.Properties[fpAttributes]:= TFileAttributesProperty.CreateOSAttributes(aFindData.Attr);
         aFile.ModificationTime:= FileTimeToDateTime(aFindData.LastWriteTime);
       end;
 
@@ -271,7 +296,7 @@ begin
       begin
         if CountDirs then
           Inc(FilesCount);
-        FillAndCountRec(aFile.FullPath + DirectorySeparator);  // recursive browse child dir
+        FillAndCountRec( IncludeTrailingPathDelimiter(aFile.FullPath) );  // recursive browse child dir
       end
       else
       begin
@@ -301,6 +326,32 @@ begin
   end;
   Result:= Result + LineEnding + rsMsgFileExistsWithFile + LineEnding + WrapTextSimple(SourceName, 100) + LineEnding +
            Format(rsMsgFileExistsFileInfo, [ASize, DateTimeToStr(SourceTime)]);
+end;
+
+function FileSetTime(const TargetName: String; const templateFile: TFile): Boolean;
+var
+  modificationTime: DCBasicTypes.TFileTimeEx;
+  creationTime    : DCBasicTypes.TFileTimeEx;
+  lastAccessTime  : DCBasicTypes.TFileTimeEx;
+
+  function getTime(const timePropType: TFilePropertyType): DCBasicTypes.TFileTimeEx;
+  var
+    timeProperty: TFileDateTimeProperty;
+  begin
+    Result:= TFileTimeExNull;
+    if NOT (timePropType in templateFile.AssignedProperties) then
+      Exit;
+    timeProperty:= TFileDateTimeProperty(templateFile.Properties[timePropType]);
+    if NOT timeProperty.IsValid then
+      Exit;
+    Result:= DateTimeToFileTimeEx(timeProperty.Value);
+  end;
+
+begin
+  modificationTime:= getTime(fpModificationTime);
+  creationTime:= getTime(fpCreationTime);
+  lastAccessTime:= getTime(fpLastAccessTime);
+  Result:= mbFileSetTimeEx(TargetName, modificationTime, creationTime, lastAccessTime);
 end;
 
 function FileCopyProgress(TotalBytes, DoneBytes: Int64; UserData: Pointer): LongBool;
@@ -399,6 +450,7 @@ constructor TFileSystemOperationHelper.Create(
   UpdateStatisticsFunction: TUpdateStatisticsFunction;
   ShowCompareFilesUIFunction: TShowCompareFilesUIFunction;
   OperationThread: TThread; Mode: TFileSystemOperationHelperMode;
+  FileSource: IFileSource;
   TargetPath: String; StartingStatistics: TFileSourceCopyOperationStatistics);
 begin
   AskQuestion := AskQuestionFunction;
@@ -418,21 +470,18 @@ begin
   FSkipAllBigFiles := False;
   FSkipReadError := False;
   FSkipWriteError := False;
+  FProcessComments := gProcessComments;
   FCopyAttributesOptions := CopyAttributesOptionCopyAll;
   FFileExistsOption := fsoofeNone;
   FDirExistsOption := fsoodeNone;
   FSetPropertyError := fsoospeNone;
-  FRootTargetPath := TargetPath;
+  FRootTargetPath := TargetPath.Split([#0], TStringSplitOptions.ExcludeEmpty);
+  FFileSource := FileSource;
   FRenameMask := '';
   FStatistics := StartingStatistics;
   FRenamingFiles := False;
   FRenamingRootDir := False;
   FRootDir := nil;
-
-  if gProcessComments then
-    FDescription := TDescription.Create(True)
-  else
-    FDescription := nil;
 
   case FMode of
     fsohmCopy:
@@ -461,27 +510,17 @@ begin
     FreeMem(FBuffer);
     FBuffer := nil;
   end;
-
-  if Assigned(FDescription) then
-  begin
-    FDescription.SaveDescription;
-    FreeAndNil(FDescription);
-  end;
 end;
 
 procedure TFileSystemOperationHelper.Initialize;
 begin
   SplitFileMask(FRenameMask, FRenameNameMask, FRenameExtMask);
-
-  // Create destination path if it doesn't exist.
-  if not DirectoryExistsUAC(FRootTargetPath) then
-    if not ForceDirectoriesUAC(FRootTargetPath) then
-      Exit; // do error
 end;
 
 procedure TFileSystemOperationHelper.ProcessTree(aFileTree: TFileTree);
 var
   aFile: TFile;
+  APath: String;
 begin
   FRenamingFiles := (FRenameMask <> '*.*') and (FRenameMask <> '');
 
@@ -499,7 +538,25 @@ begin
     end;
   end;
 
-  ProcessNode(aFileTree, FRootTargetPath);
+  if Length(FRootTargetPath) > 1 then
+  begin
+    with FStatistics do
+    begin
+      TotalFiles:= TotalFiles * Length(FRootTargetPath);
+      TotalBytes:= TotalBytes * Length(FRootTargetPath);
+    end;
+    UpdateStatistics(FStatistics);
+  end;
+
+  for APath in FRootTargetPath do
+  begin
+    // Create destination path if it doesn't exist.
+    if not DirectoryExistsUAC(APath) then
+      if not ForceDirectoriesUAC(APath) then
+        Exit; // do error
+
+    ProcessNode(aFileTree, APath);
+  end;
 end;
 
 // ----------------------------------------------------------------------------
@@ -512,7 +569,8 @@ var
   SourceFileStream, TargetFileStream: TFileStreamUAC;
   iTotalDiskSize, iFreeDiskSize: Int64;
   bRetryRead, bRetryWrite: Boolean;
-  BytesRead, BytesToRead, BytesWrittenTry, BytesWritten: Int64;
+  BytesRead, BytesToRead, BytesToWrite,
+  BytesWrittenTry, BytesWritten: Int64;
   TotalBytesToRead: Int64 = 0;
   NewPos: Int64;
   Hash: String;
@@ -631,7 +689,38 @@ var
     if not Assigned(TargetFileStream) and (log_errors in gLogOptions) then
       logWrite(FOperationThread, rsMsgLogError + GetMsgByMode + ': ' + TargetFileName, lmtError, True);
   end;
+
+  procedure doUpdate;
+  begin
+    with FStatistics do
+    begin
+      CurrentFileDoneBytes := CurrentFileDoneBytes + BytesRead;
+      DoneBytes := DoneBytes + BytesRead;
+      UpdateStatistics(FStatistics);
+    end;
+  end;
+
+  {$IFDEF DARWIN}
+  function tryCloneFirst: Boolean;
+  begin
+    Result:= False;
+    if Mode = fsohcmDefault then begin
+      Result:= TDarwinFileUtil.cloneFile( SourceFile.FullPath, TargetFileName, SourceFile.Size );
+      if Result then begin
+        BytesRead:= SourceFile.Size;
+        doUpdate;
+      end;
+    end;
+  end;
+  {$ENDIF}
+
 begin
+  {$IFDEF DARWIN}
+    Result:= tryCloneFirst;
+    if Result then
+      Exit;
+  {$ENDIF}
+
   Result := False;
 
   { Check disk free space }
@@ -763,6 +852,46 @@ begin
           TargetFileStream.Seek(0, fsFromBeginning);
         end;
       end else
+{$ELSEIF DEFINED(DARWIN_COPY)}
+      if (Mode = fsohcmDefault) then
+      begin
+        FReserveSpace:= False;
+
+        OpenTargetFile;
+        if not Assigned(TargetFileStream) then
+          Exit;
+
+        Result:= CopyFileF(SourceFileStream.Handle, TargetFileStream.Handle, Options, @FileCopyProgress, Self);
+
+        if Result then
+        begin
+          FreeAndNil(SourceFileStream);
+          FreeAndNil(TargetFileStream);
+
+          if FVerify then
+          begin
+            Result:= CompareFiles(SourceFile.FullPath, TargetFileName, SourceFile.Size);
+          end;
+          if Result then begin
+            CopyProperties(SourceFile, TargetFileName);
+          end;
+        end
+        else begin
+          bDeleteFile := True;
+          if FSkipCopyError then Exit;
+          case AskQuestion('',
+                           Format(rsMsgErrCannotCopyFile, [WrapTextSimple(SourceFile.FullPath, 64), WrapTextSimple(TargetFileName, 64)]) +
+                           LineEnding + LineEnding + mbSysErrorMessage,
+                           [fsourSkip, fsourSkipAll, fsourAbort],
+                           fsourSkip, fsourAbort) of
+            fsourAbort:
+              AbortOperation;
+            fsourSkipAll:
+              FSkipCopyError := True;
+          end; // case
+        end;
+        Exit;
+      end;
 {$ENDIF}
 
       OpenTargetFile;
@@ -811,27 +940,29 @@ begin
             if FVerify then HashUpdate(Context, FBuffer^, BytesRead);
 
             TotalBytesToRead := TotalBytesToRead - BytesRead;
+            BytesToWrite := BytesRead;
             BytesWritten := 0;
 
             repeat
               try
                 bRetryWrite := False;
-                BytesWrittenTry := TargetFileStream.Write((FBuffer + BytesWritten)^, BytesRead);
+                BytesWrittenTry := TargetFileStream.Write((FBuffer + BytesWritten)^, BytesToWrite);
                 BytesWritten := BytesWritten + BytesWrittenTry;
                 if BytesWrittenTry = 0 then
                 begin
                   Raise EWriteError.Create(mbSysErrorMessage(GetLastOSError));
                 end
-                else if BytesWritten < BytesRead then
+                else if BytesWrittenTry < BytesToWrite then
                 begin
-                  bRetryWrite := True;   // repeat and try to write the rest
-                  Dec(BytesRead, BytesWrittenTry);
+                  bRetryWrite := True;
+                  // Repeat and try to write the rest
+                  Dec(BytesToWrite, BytesWrittenTry);
                 end;
               except
                 on E: EWriteError do
                   begin
                     { Check disk free space }
-                    if GetDiskFreeSpace(ExtractFilePath(TargetFileName), iFreeDiskSize, iTotalDiskSize) and (BytesRead > iFreeDiskSize) then
+                    if GetDiskFreeSpace(ExtractFilePath(TargetFileName), iFreeDiskSize, iTotalDiskSize) and (BytesToWrite > iFreeDiskSize) then
                       begin
                         case AskQuestion(rsMsgNoFreeSpaceRetry, '',
                                          [fsourYes, fsourNo, fsourSkip],
@@ -896,13 +1027,7 @@ begin
           end;
         until not bRetryRead;
 
-        with FStatistics do
-        begin
-          CurrentFileDoneBytes := CurrentFileDoneBytes + BytesRead;
-          DoneBytes := DoneBytes + BytesRead;
-
-          UpdateStatistics(FStatistics);
-        end;
+        doUpdate;
 
         AppProcessMessages;
         CheckOperationState; // check pause and stop
@@ -975,19 +1100,12 @@ begin
     end;
     if ACopyTime then
     try
-      if not (caoCopyTimeEx in CopyAttributesOptionEx) then
-      begin
-        if fpCreationTime in SourceFile.AssignedProperties then
-          CreationTime:= DateTimeToFileTimeEx(SourceFile.CreationTime)
-        else begin
-          CreationTime:= TFileTimeExNull;
-        end;
-        LastAccessTime:= DateTimeToFileTimeEx(SourceFile.LastAccessTime);
-      end
+      if fpCreationTime in SourceFile.AssignedProperties then
+        CreationTime:= DateTimeToFileTimeEx(SourceFile.CreationTime)
       else begin
         CreationTime:= TFileTimeExNull;
-        LastAccessTime:= TFileTimeExNull;
       end;
+      LastAccessTime:= DateTimeToFileTimeEx(SourceFile.LastAccessTime);
       // Copy time from properties because move operation change time of original folder
       if not FileSetTimeUAC(TargetFileName, DateTimeToFileTimeEx(SourceFile.ModificationTime),
                                             CreationTime, LastAccessTime) then
@@ -1077,10 +1195,18 @@ var
   TargetName: String;
   ProcessedOk: Boolean;
   CurrentFileIndex: Integer;
+  ADescription: TDescription;
   CurrentSubNode: TFileTreeNode;
   AskResult: TFileSourceOperationUIResponse;
 begin
   Result := True;
+
+  if FProcessComments then
+  begin
+    ADescription:= TDescription.Create(True);
+  end;
+
+  try
 
   for CurrentFileIndex := 0 to aFileTreeNode.SubNodesCount - 1 do
   begin
@@ -1090,9 +1216,9 @@ begin
     if FRenamingRootDir and (aFile = FRootDir) then
       TargetName := CurrentTargetPath + FRenameMask
     else if FRenamingFiles then
-      TargetName := CurrentTargetPath + ApplyRenameMask(aFile, FRenameNameMask, FRenameExtMask)
+      TargetName := CurrentTargetPath + ApplyRenameMask(FFileSource, aFile, FRenameNameMask, FRenameExtMask)
     else
-      TargetName := CurrentTargetPath + aFile.Name;
+      TargetName := CurrentTargetPath + FFileSource.GetFileName(aFile);
 
     with FStatistics do
     begin
@@ -1131,14 +1257,14 @@ begin
         end;
       end;
     end;
-
+{$IF DEFINED(MSWINDOWS)}
     // Check MAX_PATH
     if gLongNameAlert and (UTF8Length(TargetName) > MAX_PATH - 1) then
     begin
       if FMaxPathOption <> fsourInvalid then
         AskResult := FMaxPathOption
       else begin
-        AskResult := AskQuestion(Format(rsMsgFilePathOverMaxPath,
+        AskResult := AskQuestion(rsMtWarning + LineEnding + LineEnding + Format(rsMsgFilePathOverMaxPath,
                          [UTF8Length(TargetName), MAX_PATH - 1, LineEnding + WrapTextSimple(TargetName, 100) + LineEnding]), '',
                          [fsourIgnore, fsourSkip, fsourAbort, fsourIgnoreAll, fsourSkipAll], fsourIgnore, fsourSkip);
         if AskResult = fsourSkipAll then FMaxPathOption := fsourSkip;
@@ -1158,33 +1284,42 @@ begin
         fsourIgnoreAll: FMaxPathOption := fsourIgnore;
       end;
     end;
-
+{$ENDIF}
     if aFile.IsLink then
-      ProcessedOk := ProcessLink(CurrentSubNode, TargetName)
+      ProcessedOk := ProcessLink(CurrentSubNode, TargetName, ADescription)
     else if aFile.IsDirectory then
-      ProcessedOk := ProcessDirectory(CurrentSubNode, TargetName)
+      ProcessedOk := ProcessDirectory(CurrentSubNode, TargetName, ADescription)
     else
       ProcessedOk := ProcessFile(CurrentSubNode, TargetName);
 
     if not ProcessedOk then
       Result := False
     // Process comments if need
-    else if gProcessComments then
+    else if FProcessComments then
     begin
       case FMode of
         fsohmCopy:
-          FDescription.CopyDescription(CurrentSubNode.TheFile.FullPath, TargetName);
+          ADescription.CopyDescription(CurrentSubNode.TheFile.FullPath, TargetName);
         fsohmMove:
-          FDescription.MoveDescription(CurrentSubNode.TheFile.FullPath, TargetName);
+          ADescription.MoveDescription(CurrentSubNode.TheFile.FullPath, TargetName);
       end;
     end;
 
     AppProcessMessages;
     CheckOperationState;
   end;
+
+  finally
+    if FProcessComments then
+    begin
+      ADescription.SaveDescription;
+      ADescription.Free;
+    end;
+  end;
 end;
 
-function TFileSystemOperationHelper.ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+function TFileSystemOperationHelper.ProcessDirectory(aNode: TFileTreeNode;
+  AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
 var
   bRenameDirectory: Boolean;
   bRemoveDirectory: Boolean;
@@ -1293,13 +1428,18 @@ begin
 
   if bRemoveDirectory and Result then
   begin
+    if FProcessComments then
+    begin
+      ADescription.RemoveDescription;
+    end;
     if FileIsReadOnly(aNode.TheFile.Attributes) then
       FileSetReadOnlyUAC(aNode.TheFile.FullPath, False);
     RemoveDirectoryUAC(aNode.TheFile.FullPath);
   end;
 end;
 
-function TFileSystemOperationHelper.ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+function TFileSystemOperationHelper.ProcessLink(aNode: TFileTreeNode;
+  AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
 var
   LinkTarget, CorrectedLink: String;
   aFile: TFile;
@@ -1315,7 +1455,7 @@ begin
     //        + (aSubNode.TheFile as TFileSystemFile).FullPath
     //        + ' will be copied as: ' + AbsoluteTargetFileName);
     if aSubNode.TheFile.AttributesProperty.IsDirectory then
-      Result := ProcessDirectory(aSubNode, AbsoluteTargetFileName)
+      Result := ProcessDirectory(aSubNode, AbsoluteTargetFileName, ADescription)
     else
       Result := ProcessFile(aSubNode, AbsoluteTargetFileName);
 
@@ -1347,7 +1487,7 @@ begin
                 LinkTarget := CorrectedLink;
             end;
 
-            if CreateSymbolicLinkUAC(LinkTarget, AbsoluteTargetFileName) then
+            if CreateSymbolicLinkUAC(LinkTarget, AbsoluteTargetFileName, aFile.Attributes) then
             begin
               CopyProperties(aFile, AbsoluteTargetFileName);
               if (FMode = fsohmMove) then Result:= DeleteFile(aFile);
@@ -1410,7 +1550,7 @@ begin
   OldTotalBytes := FStatistics.TotalBytes;
 
   // Skip descript.ion, it will be processed below
-  if gProcessComments and (FStatistics.TotalFiles > 1) and mbCompareFileNames(aNode.TheFile.Name, DESCRIPT_ION) then
+  if FProcessComments and (FStatistics.TotalFiles > 1) and mbCompareFileNames(aNode.TheFile.Name, DESCRIPT_ION) then
     Result:= True
   else begin
     Result:= False;
@@ -1437,7 +1577,7 @@ begin
 {$ENDIF}
 
     if (aNode.TheFile.Size > GetDiskMaxFileSize(ExtractFileDir(AbsoluteTargetFileName))) then
-      case AskQuestion('', Format(rsMsgFileSizeTooBig, [aNode.TheFile.Name]),
+      case AskQuestion('', Format(rsMsgFileSizeTooBig, [FFileSource.GetFileName(aNode.TheFile)]),
                        [fsourSkip, fsourAbort],
                        fsourSkip, fsourAbort) of
         fsourSkip:
@@ -1561,6 +1701,34 @@ var
     end;
   end;
 
+  function DoLinkExists(): TFileSystemOperationTargetExistsResult;
+  begin
+    case FileExists(SourceFile, AbsoluteTargetFileName, False) of
+      fsoofeSkip:
+        Exit(fsoterSkip);
+      fsoofeOverwrite:
+        begin
+          if FileIsReadOnly(Attrs) then
+          begin
+            FileSetReadOnlyUAC(AbsoluteTargetFileName, False);
+          end;
+          if FPS_ISDIR(Attrs) then
+            RemoveDirectoryUAC(AbsoluteTargetFileName)
+          else begin
+            DeleteFileUAC(AbsoluteTargetFileName);
+          end;
+          Exit(fsoterDeleted);
+        end;
+      fsoofeAutoRenameTarget,
+      fsoofeAutoRenameSource:
+        begin
+          Exit(fsoterRenamed);
+        end
+      else
+        raise Exception.Create('Invalid link exists option');
+    end;
+  end;
+
   function IsLinkFollowed: Boolean;
   begin
     // If link was followed then it's target is stored in a subnode.
@@ -1576,7 +1744,7 @@ var
 
   function AllowCopyInto: Boolean;
   begin
-    Result := SourceFile.AttributesProperty.IsDirectory or
+    Result := (SourceFile.IsDirectory and not SourceFile.IsLinkToDirectory) or
               (IsLinkFollowed and aNode.SubNodes[0].TheFile.IsDirectory);
   end;
 
@@ -1595,13 +1763,18 @@ begin
         if (LinkTargetAttrs <> faInvalidAttributes) then
         begin
           if FPS_ISDIR(LinkTargetAttrs) then
-            Result := DoDirectoryExists(AllowCopyInto, False)
+          begin
+            if (SourceFile.IsLinkToDirectory and not IsLinkFollowed) then
+              Result := DoLinkExists()
+            else
+              Result := DoDirectoryExists(AllowCopyInto, False);
+          end
           else
-            Result := DoFileExists(AllowAppendFile);
+            Result := DoLinkExists();
         end
         else
           // Target of link doesn't exist. Treat link as file and don't allow append.
-          Result := DoFileExists(False);
+          Result := DoLinkExists();
       end
       else if FPS_ISDIR(Attrs) then
       begin

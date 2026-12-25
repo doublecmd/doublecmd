@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Some useful functions to work with plugins
 
-   Copyright (C) 2011-2021 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2011-2025 Alexander Koblov (alexx2000@mail.ru)
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -28,6 +28,10 @@ interface
 
 uses
   Classes, SysUtils; 
+
+const
+  { Default plugins list version number }
+  pdVersion = 3;
 
 const
   WcxMask = '*.wcx'{$IFDEF CPU64} + ';*.wcx64'{$ENDIF};
@@ -77,6 +81,9 @@ implementation
 uses
   //Lazarus, Free-Pascal, etc.
   Forms, Dialogs,
+
+  // enable StashFileSource, don't remove
+  uStashFileSource,
   
   //DC
   {$IF DEFINED(CPU64)}
@@ -85,6 +92,10 @@ uses
   DCOSUtils, DCClassesUtf8, uGlobs, uLng, uDCUtils;
 
 procedure UpdatePlugins;
+{$IF DEFINED(MSWINDOWS) or DEFINED(LINUX)}
+const
+  Z7ip = {$IFDEF MSWINDOWS}True{$ELSE}False{$ENDIF};
+{$ENDIF}
 var
   I: Integer;
   Folder: String;
@@ -102,10 +113,10 @@ begin
   if I < 0 then
     gWCXPlugins.Add('jar', 990, Folder + 'zip' + PathDelim + 'zip.wcx');
 
-  {$IF DEFINED(MSWINDOWS)}
+  {$IF DEFINED(MSWINDOWS) or DEFINED(LINUX)}
   I:= gWCXPlugins.IndexOfName('7z');
   if I < 0 then
-    gWCXPlugins.Add('7z', 607, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+    gWCXPlugins.Add('7z', 607, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
   {$ENDIF}
 
   I:= gWCXPlugins.IndexOfName('tar');
@@ -162,6 +173,10 @@ begin
   if I < 0 then
     gWCXPlugins.Add('xz', 91, Folder + 'zip' + PathDelim + 'zip.wcx');
 
+  I:= gWCXPlugins.IndexOfName('br');
+  if I < 0 then
+    gWCXPlugins.Add('br', 64, Folder + 'zip' + PathDelim + 'zip.wcx');
+
   I:= gWCXPlugins.IndexOfName('zst');
   if I < 0 then
     gWCXPlugins.Add('zst', 91, Folder + 'zip' + PathDelim + 'zip.wcx');
@@ -195,70 +210,6 @@ begin
     // For deb used another plugin, so update path too
     gWCXPlugins.FileName[I]:= Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx';
   end;
-
-  I:= gWCXPlugins.IndexOfName('arj');
-  if I < 0 then
-    gWCXPlugins.Add('arj', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('cab');
-  if I < 0 then
-    gWCXPlugins.Add('cab', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('cramfs');
-  if I < 0 then
-    gWCXPlugins.Add('cramfs', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('dmg');
-  if I < 0 then
-    gWCXPlugins.Add('dmg', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('fat');
-  if I < 0 then
-    gWCXPlugins.Add('fat', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('hfs');
-  if I < 0 then
-    gWCXPlugins.Add('hfs', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('iso');
-  if I < 0 then
-    gWCXPlugins.Add('iso', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('lha');
-  if I < 0 then
-    gWCXPlugins.Add('lha', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('lzh');
-  if I < 0 then
-    gWCXPlugins.Add('lzh', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('ntfs');
-  if I < 0 then
-    gWCXPlugins.Add('ntfs', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('squashfs');
-  if I < 0 then
-    gWCXPlugins.Add('squashfs', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('taz');
-  if I < 0 then
-    gWCXPlugins.Add('taz', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('vhd');
-  if I < 0 then
-    gWCXPlugins.Add('vhd', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('wim');
-  if I < 0 then
-    gWCXPlugins.Add('wim', 85, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('xar');
-  if I < 0 then
-    gWCXPlugins.Add('xar', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
-
-  I:= gWCXPlugins.IndexOfName('z');
-  if I < 0 then
-    gWCXPlugins.Add('z', 4, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
   {$ELSE}
   I:= gWCXPlugins.IndexOfName('cpio');
   if I < 0 then
@@ -271,6 +222,72 @@ begin
     gWCXPlugins.Add('deb', 4, Folder + 'deb' + PathDelim + 'deb.wcx')
   else
     gWCXPlugins.Flags[I]:= 4;
+  {$ENDIF}
+
+  {$IF DEFINED(MSWINDOWS) or DEFINED(LINUX)}
+  I:= gWCXPlugins.IndexOfName('arj');
+  if I < 0 then
+    gWCXPlugins.Add('arj', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('cab');
+  if I < 0 then
+    gWCXPlugins.Add('cab', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('cramfs');
+  if I < 0 then
+    gWCXPlugins.Add('cramfs', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('dmg');
+  if I < 0 then
+    gWCXPlugins.Add('dmg', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('fat');
+  if I < 0 then
+    gWCXPlugins.Add('fat', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('hfs');
+  if I < 0 then
+    gWCXPlugins.Add('hfs', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('iso');
+  if I < 0 then
+    gWCXPlugins.Add('iso', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('lha');
+  if I < 0 then
+    gWCXPlugins.Add('lha', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('lzh');
+  if I < 0 then
+    gWCXPlugins.Add('lzh', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('ntfs');
+  if I < 0 then
+    gWCXPlugins.Add('ntfs', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('squashfs');
+  if I < 0 then
+    gWCXPlugins.Add('squashfs', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('taz');
+  if I < 0 then
+    gWCXPlugins.Add('taz', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('vhd');
+  if I < 0 then
+    gWCXPlugins.Add('vhd', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('wim');
+  if I < 0 then
+    gWCXPlugins.Add('wim', 85, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('xar');
+  if I < 0 then
+    gWCXPlugins.Add('xar', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
+
+  I:= gWCXPlugins.IndexOfName('z');
+  if I < 0 then
+    gWCXPlugins.Add('z', 4, Z7ip, Folder + 'sevenzip' + PathDelim + 'sevenzip.wcx');
   {$ENDIF}
 
   I:= gWCXPlugins.IndexOfName('rpm');
@@ -314,6 +331,13 @@ begin
   begin
     gWFXPlugins.Add('FTP', Folder + 'ftp' + PathDelim + 'ftp.wfx');
   end;
+
+  {$IF DEFINED(DARWIN)}
+  if gWFXPlugins.IndexOfName('cloud') < 0 then
+  begin
+    gWFXPlugins.Add('cloud', Folder + 'MacCloud' + PathDelim + 'MacCloud.wfx');
+  end;
+  {$ENDIF}
 
   {$IF DEFINED(UNIX) AND NOT DEFINED(DARWIN)}
   I:= gWFXPlugins.IndexOfName('Windows Network');

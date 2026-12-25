@@ -56,8 +56,7 @@ type
     lblArchiverDescription: TLabel;
     edtArchiverDescription: TEdit;
     lblArchiverArchiver: TLabel;
-    edtArchiverArchiver: TEdit;
-    btnArchiverSelectFileArchiver: TSpeedButton;
+    edtArchiverArchiver: TFileNameEdit;
     btnArchiverRelativer: TSpeedButton;
     lblArchiverExtension: TLabel;
     edtArchiverExtension: TEdit;
@@ -149,7 +148,6 @@ type
     procedure miArchiverImportClick(Sender: TObject);
     procedure miHelperClick(Sender: TObject);
     procedure btnHelperClick(Sender: TObject);
-    procedure btnArchiverSelectFileArchiverClick(Sender: TObject);
     procedure btnArchiverRelativerClick(Sender: TObject);
     procedure PopulateParamHelperMenu;
   private
@@ -176,7 +174,7 @@ implementation
 
 uses
   //Lazarus, Free-Pascal, etc.
-
+  IntegerList, LCLVersion,
   //DC
   DCStrUtils, uGlobs, uLng, uSpecialDir, uGlobsPaths, uShowMsg;
 
@@ -192,6 +190,11 @@ var
 { TfrmOptionsArchivers.Init }
 procedure TfrmOptionsArchivers.Init;
 begin
+  edtArchiverArchiver.ButtonHint := rsOptArchiverArchiver;
+  edtArchiverArchiver.DialogTitle := rsOptArchiverArchiver;
+{$if lcl_fullversion >= 4990000}
+  edtArchiverArchiver.DialogOptionsEx := [ofShowsFilePackagesSwitch];
+{$endif}
   OpenArchiverDialog.Filter := ParseLineToFileFilter([rsFilterArchiverConfigFiles, '*.ini;*.addon', rsFilterAnyFiles, AllFilesMask]);
   SaveArchiverDialog.Filter := ParseLineToFileFilter([rsFilterArchiverConfigFiles, '*.ini', rsFilterAnyFiles, AllFilesMask]);
 end;
@@ -201,7 +204,6 @@ procedure TfrmOptionsArchivers.Load;
 begin
   bCurrentlyLoadingSettings := True;
   bCurrentlyFilling := True;
-  btnArchiverSelectFileArchiver.Hint := rsOptArchiverArchiver;
   FreeAndNil(MultiArcListTemp);
   MultiArcListTemp := gMultiArcList.Clone;
   FillListBoxWithArchiverList;
@@ -709,14 +711,15 @@ end;
 { TfrmOptionsArchivers.miArchiverExportClick }
 procedure TfrmOptionsArchivers.miArchiverExportClick(Sender: TObject);
 var
-  slValueList, slOutputIndexSelected: TStringList;
+  slValueList: TStringList;
+  slOutputIndexSelected: TIntegerList;
   ExportedMultiArcList: TMultiArcList;
   iIndex, iExportedIndex: integer;
 begin
   if MultiArcListTemp.Count > 0 then
   begin
     slValueList := TStringList.Create;
-    slOutputIndexSelected := TStringList.Create;
+    slOutputIndexSelected := TIntegerList.Create;
     try
       for iIndex := 0 to pred(MultiArcListTemp.Count) do
         slValueList.Add(MultiArcListTemp.FList.Strings[iIndex]);
@@ -727,7 +730,7 @@ begin
         try
           for iIndex := 0 to pred(slOutputIndexSelected.Count) do
           begin
-            iExportedIndex := StrToIntDef(slOutputIndexSelected.Strings[iIndex], -1);
+            iExportedIndex := slOutputIndexSelected[iIndex];
             if iExportedIndex <> -1 then
               ExportedMultiArcList.Add(MultiArcListTemp.FList.Strings[iExportedIndex], MultiArcListTemp.Items[iExportedIndex].Clone);
           end;
@@ -758,8 +761,9 @@ end;
 { TfrmOptionsArchivers.miArchiverImportClick }
 procedure TfrmOptionsArchivers.miArchiverImportClick(Sender: TObject);
 var
+  slValueList: TStringList;
   ImportedMultiArcList: TMultiArcList;
-  slValueList, slOutputIndexSelected: TStringList;
+  slOutputIndexSelected: TIntegerList;
   iIndex, iImportedIndex, iNbImported: integer;
 begin
   OpenArchiverDialog.DefaultExt := '*.ini';
@@ -773,16 +777,16 @@ begin
       if ImportedMultiArcList.Count > 0 then
       begin
         slValueList := TStringList.Create;
-        slOutputIndexSelected := TStringList.Create;
+        slOutputIndexSelected := TIntegerList.Create;
         try
           for iIndex := 0 to pred(ImportedMultiArcList.Count) do
             slValueList.Add(ImportedMultiArcList.FList.Strings[iIndex]);
           if ShowInputMultiSelectListBox(rsOptArchiverImportCaption, rsOptArchiverImportPrompt, slValueList, slOutputIndexSelected) then
           begin
             iNbImported := 0;
-            for iIndex := 0 to pred(slOutputIndexSelected.Count) do
+            for iIndex := 0 to Pred(slOutputIndexSelected.Count) do
             begin
-              iImportedIndex := StrToIntDef(slOutputIndexSelected.Strings[iIndex], -1);
+              iImportedIndex := slOutputIndexSelected[iIndex];
               if iImportedIndex <> -1 then
               begin
                 MultiArcListTemp.Add(ImportedMultiArcList.FList.Strings[iImportedIndex], ImportedMultiArcList.Items[iImportedIndex].Clone);
@@ -821,18 +825,6 @@ procedure TfrmOptionsArchivers.btnHelperClick(Sender: TObject);
 begin
   edtHelperRequested := TEdit(TSpeedButton(Sender).AnchorSideTop.Control);
   pmArchiverParamHelper.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
-end;
-
-{ TfrmOptionsArchivers.btnArchiverSlectFileArchiverClick }
-procedure TfrmOptionsArchivers.btnArchiverSelectFileArchiverClick(Sender: TObject);
-begin
-  OpenArchiverDialog.DefaultExt := '*.*';
-  OpenArchiverDialog.FilterIndex := 2;
-  OpenArchiverDialog.Title := rsOptArchiverArchiver;
-  if OpenArchiverDialog.Execute then
-  begin
-    edtArchiverArchiver.Text := OpenArchiverDialog.FileName;
-  end;
 end;
 
 { TfrmOptionsArchivers.btnArchiverRelativerClick }

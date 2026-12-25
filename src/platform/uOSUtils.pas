@@ -3,7 +3,7 @@
     -------------------------------------------------------------------------
     This unit contains platform depended functions.
 
-    Copyright (C) 2006-2023 Alexander Koblov (alexx2000@mail.ru)
+    Copyright (C) 2006-2026 Alexander Koblov (alexx2000@mail.ru)
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -30,11 +30,11 @@ unit uOSUtils;
 interface
 
 uses
-    SysUtils, Classes, LCLType, uDrive, DCBasicTypes, uFindEx
+    SysUtils, Classes, Process, LCLType, uDrive, DCBasicTypes, uFindEx
     {$IF DEFINED(UNIX)}
     , DCFileAttributes
       {$IFDEF DARWIN}
-      , MacOSAll
+      , MacOSAll, CocoaAll, DCDarwin, uDarwinFile
       {$ENDIF}
     {$ENDIF}
     ;
@@ -57,10 +57,12 @@ const
   faFolder = S_IFDIR;
   ReversePathDelim = '\';
   {$IF DEFINED(DARWIN)}
-  RunTermCmd: String = '/Applications/Utilities/Terminal.app';  // default terminal
-  RunTermParams = '%D';
+  // default terminal
+  RunTermCmd: String = '/Applications/Utilities/Terminal.app';
+  // it's more suitable than %D, especially in Stash, iCloud, SearchResult etc.
+  RunTermParams = '%d0';
   RunInTermStayOpenCmd = '%COMMANDER_PATH%/scripts/terminal.sh'; // default run in terminal command AND Stay open after command
-  RunInTermStayOpenParams = '''{command}''';
+  RunInTermStayOpenParams = '{command}';
   RunInTermCloseCmd = ''; // default run in terminal command AND Close after command
   RunInTermCloseParams = '';
   MonoSpaceFont = 'Monaco';
@@ -78,7 +80,7 @@ const
   RunInTermStayOpenCmd: String = 'xterm'; // default run in terminal command AND Stay open after command
   RunInTermStayOpenParams: String = '-e sh -c ''{command}; echo -n Press ENTER to exit... ; read a''';
   RunInTermCloseCmd: String = 'xterm'; // default run in terminal command AND Close after command
-  RunInTermCloseParams: String = '-e sh -c ''{command}''';
+  RunInTermCloseParams: String = '-e sh -c {command}';
   MonoSpaceFont: String = 'Monospace';
   {$ENDIF}
   fmtCommandPath = '[%s]$:';
@@ -149,13 +151,9 @@ function GetSfxExt: String;
 function IsAvailable(Drive: PDrive; TryMount: Boolean = True) : Boolean;
 function GetShell : String;
 {en
-   Formats a string which will execute Command via shell.
+   Formats parameters which will execute Command via shell.
 }
-function FormatShell(const Command: String): String;
-{en
-   Formats a string which will execute Command in a terminal.
-}
-procedure FormatTerminal(var sCmd: String; var sParams: String; bKeepTerminalOpen: tTerminalEndindMode);
+procedure FormatShell(Process: TProcess; const Command: String);
 {en
    Convert file name to system encoding, if name can not be represented in
    current locale then use short file name under Windows.
@@ -176,6 +174,11 @@ function ParamStrU(Param: Integer): String; overload;
 function ParamStrU(const Param: String): String; overload;
 
 {en
+   Get process current directory
+}
+function GetCurrentDirectory(Process: THandle): String;
+
+{en
   Get the current username of the current session
 }
 function GetCurrentUserName : String;
@@ -184,6 +187,54 @@ function GetCurrentUserName : String;
   Get the current machine name
 }
 function GetComputerNetName: String;
+
+{en
+regarding the Memory Resources Management related to Threads in Lazarus GUI Applications：
+1. in the Main Thread, Lazarus already handles the periodic release of memory resources
+   within the event loop; it is managed by the corresponding WidgetSet and requires no
+   intervention from the APP itself.
+2. for threads created by the APP, however, FPC and Lazarus do not and can not provide
+   such a facility. therefore, the APP bears the responsibility for resource management
+   regarding the threads it creates.
+3. for example, on macOS, a large number of features rely — directly or indirectly —
+   on `NSAutoreleasePool` for memory deallocation. if these functions are called
+   in the thread created by the APP itself, the APP must manage the `NSAutoreleasePool`.
+   based on the thread lifecycle, there are two scenarios:
+(1) for short-lived threads, resources only need to be marked once at the start of
+    the thread and released once at the end of the thread.
+(2) for long-running threads, it is not sufficient to release resources only once
+    at the end of execution. since no resources are freed throughout the entire duration
+    of the thread's process, this results in memory leaks.
+    therefore, the APP must periodically release resources while the thread is still running.
+4. several situations currently existing with DC
+(1) the thread utilizes APIs based on `Autorelease`, and it is long-running.
+    consequently, resources must be marked and cleaned up periodically.
+    eg. TFunctionThread. the lifecycle of a `TFunctionThread` is typically as long as
+    that of its corresponding Tab; and it utilizes APIs based on `Autorelease`.
+(2) the thread often spawn a wide range of functions, making it difficult to determine
+    whether any APIs relying on `Autorelease` are being used. its lifespans vary
+    — though generally not very long — so they are handled via a one-time marking
+    and cleanup process.
+    eg. TOperationThread. its primary purpose is to execute the corresponding `Operation`.
+    the lifecycle of an `Operation` varies in duration depending on the specific task,
+    but it generally concludes within a finite time. the actual work is distributed
+    across dozens of specific subclasses of `Operation`.
+(3) the thread does not currently utilizes APIs based on `Autorelease`, so no
+    resource manage is being added.
+    eg. TPollThread. it's a long-running thread with a lifecycle matching that of
+    the DC instance; however, it currently does not appear to be utilizing any
+    APIs based on `Autorelease`.
+    there are other similar examples, such as:
+       TSyncDirsCheckContentThread
+       TFileSystemWatcherImpl
+       TSimpleDarwinFSWatcher
+       TThread.ExecuteInThread(), currently, the primary objective is to obtain disk space stat.
+}
+function NotifyPlatformMarkResources: PtrUInt; inline;
+procedure NotifyPlatformCleanupResources(const context: PtrUInt); inline;
+
+function ReadQuarantine(const FileName: String): String;
+function WriteQuarantine(const FileName: String; Value: String; Attr: TFileAttrs): Boolean;
 
 implementation
 
@@ -196,9 +247,7 @@ uses
   {$ENDIF}
   {$IF DEFINED(UNIX)}
   , BaseUnix, Unix, uMyUnix, dl
-    {$IF DEFINED(DARWIN)}
-  , CocoaAll, uMyDarwin
-    {$ELSEIF NOT DEFINED(HAIKU)}
+    {$IF NOT DEFINED(DARWIN) and NOT DEFINED(HAIKU)}
   , uGio, uClipboard, uXdg, uKde
     {$ENDIF}
     {$IF DEFINED(LINUX)}
@@ -215,6 +264,12 @@ begin
   if LowerCase(ExtractOnlyFileExt(FileName)) = 'lnk' then
     Result:= SHFileIsLinkToFolder(FileName, LinkTarget);
 end;
+{$ELSEIF DEFINED(DARWIN)}
+begin
+  Result:= TDarwinFileUtil.resolveAlias(FileName, LinkTarget);
+  if Result then
+    Result:= mbDirectoryExists(LinkTarget);
+end;
 {$ELSEIF DEFINED(UNIX)}
 begin
   Result:= False;
@@ -226,16 +281,32 @@ end;
 function ExecCmdFork(sCmd, sParams, sStartPath:String; bShowCommandLinePriorToExecute, bTerm : Boolean; bKeepTerminalOpen: tTerminalEndindMode) : Boolean;
 {$IFDEF UNIX}
 var
+  Index: Integer;
+  sCommand : String;
   Args : TDynamicStringArray;
   bFlagKeepGoing: boolean = True;
 begin
-  result:=False;
-
-  if bTerm then
-    FormatTerminal(sCmd, sParams, bKeepTerminalOpen);
+  Result:= False;
 
   if bShowCommandLinePriorToExecute then
     bFlagKeepGoing:= ConfirmCommandLine(sCmd, sParams, sStartPath);
+
+  if bTerm then
+  begin
+    sCommand := ConcatenateStrWithSpace(sCmd, sParams);
+
+    if bKeepTerminalOpen = termStayOpen then
+    begin
+      sCmd := gRunInTermStayOpenCmd;
+      sParams := gRunInTermStayOpenParams;
+    end
+    else begin
+      sCmd := gRunInTermCloseCmd;
+      sParams := gRunInTermCloseParams;
+    end;
+
+    sCmd := ReplaceEnvVars(sCmd);
+  end;
 
   if bFlagKeepGoing then
   begin
@@ -245,6 +316,18 @@ begin
 
     sCmd := UTF8ToSys(sCmd);
     SplitCommandArgs(UTF8ToSys(sParams), Args);
+
+    if bTerm then
+    begin
+      for Index:= 0 to High(Args) do
+      begin
+        if Pos(CnstUserCommand, Args[Index]) > 0 then
+        begin
+          Args[Index] := StringReplace(Args[Index], CnstUserCommand, sCommand, []);
+          Break;
+        end;
+      end;
+    end;
 
     Result := ExecuteCommand(sCmd, Args, sStartPath);
 
@@ -267,30 +350,31 @@ var
   bFlagKeepGoing: boolean = True;
   ExecutionResult:HINST;
 begin
-  sStartPath:=RemoveQuotation(sStartPath);
+  sStartPath:= RemoveQuotation(sStartPath);
 
-  if sStartPath='' then
-    sStartPath:=mbGetCurrentDir;
+  if sStartPath = '' then
+    sStartPath:= mbGetCurrentDir;
 
-  sCmd:= NormalizePathDelimiters(sCmd);
-
-  if bTerm then
-    begin
-      sCmd := ConcatenateStrWithSpace(sCmd,sParams);
-      if bKeepTerminalOpen = termStayOpen then
-        begin
-          sParams:=StringReplace(gRunInTermStayOpenParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
-          sCmd := gRunInTermStayOpenCmd;
-        end
-        else
-        begin
-          sParams:=StringReplace(gRunInTermCloseParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
-          sCmd := gRunInTermCloseCmd;
-        end;
-    end;
+  if not bTerm then
+    sCmd:= NormalizePathDelimiters(sCmd);
 
   if bShowCommandLinePriorToExecute then
     bFlagKeepGoing:= ConfirmCommandLine(sCmd, sParams, sStartPath);
+
+  if bTerm then
+  begin
+    sCmd := ConcatenateStrWithSpace(sCmd, sParams);
+
+    if bKeepTerminalOpen = termStayOpen then
+    begin
+      sParams:= StringReplace(gRunInTermStayOpenParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
+      sCmd := gRunInTermStayOpenCmd;
+    end
+    else begin
+      sParams:= StringReplace(gRunInTermCloseParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
+      sCmd := gRunInTermCloseCmd;
+    end;
+  end;
 
   if bFlagKeepGoing then
   begin
@@ -380,13 +464,13 @@ var
   wsStartPath: UnicodeString;
   AppID, FileExt: UnicodeString;
 begin
-  cchOut:= MAX_PATH;
-  SetLength(AppID, cchOut);
   URL:= NormalizePathDelimiters(URL);
-  FileExt:= CeUtf8ToUtf16(ExtractFileExt(URL));
 
   if CheckWin32Version(10) then
   begin
+    cchOut:= MAX_PATH;
+    SetLength(AppID, cchOut);
+    FileExt:= CeUtf8ToUtf16(ExtractFileExt(URL));
     if (AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_APPID,
                           PWideChar(FileExt), nil, PWideChar(AppID), @cchOut) = S_OK) then
     begin
@@ -396,10 +480,17 @@ begin
         // Special case Microsoft Photos
         if (AppID = 'Microsoft.Windows.Photos_8wekyb3d8bbwe!App') then
         begin
-          if CheckPhotosVersion then
+          // https://blogs.windows.com/windowsdeveloper/2024/06/03/microsoft-photos-migrating-from-uwp-to-windows-app-sdk/
+          if CheckPhotosVersion(2024, 11050) then
           begin
-            URL:= URIEncode(URL);
-            URL:= 'ms-photos:viewer?fileName=' + StringReplace(URL, '%5C', '\', [rfReplaceAll]);
+            // Photos 2025.11010 and 2025.11020 had a bug:
+            // it did not understand an URL-encoded file name
+            if (not CheckPhotosVersion(2025, 0)) or CheckPhotosVersion(2025, 11030) then
+            begin
+              URL:= URIEncode(URL);
+              URL:= StringReplace(URL, '%5C', '\', [rfReplaceAll]);
+            end;
+            URL:= 'ms-photos:viewer?fileName=' + URL;
           end
           // Microsoft Photos does not work correct
           // when process has administrator rights
@@ -497,6 +588,10 @@ begin
   begin
     Exit(GetFreeMem(FreeSize, TotalSize));
   end;
+  if (sbfs.frsize > 0) then
+  begin
+    sbfs.bsize:= sbfs.frsize;
+  end;
 {$ENDIF}
   if (sbfs.blocks = 0) then Exit(False);
   FreeSize := (Int64(sbfs.bavail) * sbfs.bsize);
@@ -590,63 +685,13 @@ begin
 end;
 {$ENDIF}
 
-function FormatShell(const Command: String): String;
+procedure FormatShell(Process: TProcess; const Command: String);
+const
+  EXEC_CMD = {$IF DEFINED(MSWINDOWS)}'/C'{$ELSE}'-c'{$ENDIF};
 begin
-{$IF DEFINED(UNIX)}
-  Result := Format('%s -c %s', [GetShell, QuoteSingle(Command)]);
-{$ELSEIF DEFINED(MSWINDOWS)}
-  Result := Format('%s /C %s', [GetShell, QuoteDouble(Command)]);
-{$ENDIF}
-end;
-
-procedure FormatTerminal(var sCmd: String; var sParams: String; bKeepTerminalOpen: tTerminalEndindMode);
-var
-  sConfigParam:string;
-begin
-{$IF DEFINED(UNIX)}
-  sParams := ConcatenateStrWithSpace(sCmd, sParams);
-
-  if bKeepTerminalOpen = termStayOpen then
-  begin
-    sCmd := gRunInTermStayOpenCmd;
-    sConfigParam := gRunInTermStayOpenParams;
-  end
-  else
-  begin
-    sCmd := gRunInTermCloseCmd;
-    sConfigParam := gRunInTermCloseParams;
-  end;
-
-  sCmd := ReplaceEnvVars(sCmd);
-
-  if Pos(CnstUserCommand, sConfigParam) <> 0 then
-    sParams := StringReplace(sConfigParam, CnstUserCommand, sParams , [rfIgnoreCase])
-  else
-    sParams := ConcatenateStrWithSpace(sConfigParam, sParams);
-
-{$ELSEIF DEFINED(MSWINDOWS)}
-//  if bKeepTerminalOpen then
-//    Result := Format('%s %s', [gRunInTermStayOpenCmd, QuoteDouble(Command)])
-//  else
-//    Result := Format('%s %s', [gRunInTermCloseCmd, QuoteDouble(Command)]);
-  sParams := ConcatenateStrWithSpace(sCmd, sParams);
-
-  if bKeepTerminalOpen = termStayOpen then
-  begin
-    sCmd := gRunInTermStayOpenCmd;
-    sConfigParam := gRunInTermStayOpenParams;
-  end
-  else
-  begin
-    sCmd := gRunInTermCloseCmd;
-    sConfigParam := gRunInTermCloseParams;
-  end;
-
-  if pos(CnstUserCommand,sConfigParam)<>0 then
-    sParams := StringReplace(sConfigParam, CnstUserCommand, sParams , [rfIgnoreCase])
-  else
-    sParams:=ConcatenateStrWithSpace(sConfigParam, sParams);
-{$ENDIF}
+  Process.Executable:= GetShell;
+  Process.Parameters.Add(EXEC_CMD);
+  Process.Parameters.Add(Command);
 end;
 
 function GetTempFolder: String;
@@ -841,6 +886,19 @@ begin
   inherited Create(rsMsgInvalidQuoting);
 end;
 
+function GetCurrentDirectory(Process: THandle): String;
+begin
+{$IF DEFINED(MSWINDOWS)}
+  Result := GetRemoteProcessCurrentDirectory(Process);
+{$ELSEIF DEFINED(DARWIN)}
+  Result := GetProcessCurrentDirectory(Process);
+{$ELSEIF DEFINED(XDG)}
+  Result := fpReadLink('/proc/' + IntToStr(Process) + '/cwd');
+{$ELSE}
+  Result := EmptyStr;
+{$ENDIF}
+end;
+
 { GetCurrentUserName }
 function GetCurrentUserName : String;
 {$IF DEFINED(MSWINDOWS)}
@@ -881,6 +939,23 @@ begin
 end;
 {$ENDIF}
 
+{$PUSH}
+{$WARNINGS OFF}
+function NotifyPlatformMarkResources: PtrUInt;
+begin
+  {$IFDEF DARWIN}
+  Result:= PtrUInt(NSAutoreleasePool.new);
+  {$ENDIF}
+end;
+{$POP}
+
+procedure NotifyPlatformCleanupResources(const context: PtrUInt);
+begin
+  {$IFDEF DARWIN}
+  NSAutoreleasePool(context).release;
+  {$ENDIF}
+end;
+
 function mbFileNameToNative(const FileName: String): NativeString;
 {$IF DEFINED(MSWINDOWS) and DEFINED(FPC_HAS_CPSTRING)}
 begin
@@ -889,6 +964,98 @@ end;
 {$ELSE}
 begin
   Result:= Utf8ToSys(FileName);
+end;
+{$ENDIF}
+
+function ReadQuarantine(const FileName: String): String;
+{$IF DEFINED(MSWINDOWS)}
+var
+  Size: Int64;
+  Handle: THandle;
+begin
+  Result:= EmptyStr;
+  Handle:= mbFileOpen(FileName + ':Zone.Identifier', fmOpenRead or fmShareDenyNone);
+  if (Handle <> feInvalidHandle) then
+  begin
+    Size:= FileGetSize(Handle);
+    if (Size > 0) then
+    begin
+      SetLength(Result, Size);
+      if (FileRead(Handle, Result[1], Size) <> Size) then
+      begin
+        Result:= EmptyStr
+      end;
+    end;
+    FileClose(Handle);
+  end;
+end;
+{$ELSEIF DEFINED(DARWIN)}
+const
+  AttrName = 'com.apple.quarantine';
+var
+  Size: ssize_t = MaxSmallint;
+begin
+  SetLength(Result, Size);
+  Size:= getxattr(PAnsiChar(FileName), PAnsiChar(AttrName), Pointer(Result), Size, 0, 0);
+  if (Size > 0) then
+    SetLength(Result, Size)
+  else begin
+    SetLength(Result, 0);
+  end;
+end;
+{$ELSE}
+begin
+  Result:= EmptyStr;
+end;
+{$ENDIF}
+
+function WriteQuarantine(const FileName: String; Value: String; Attr: TFileAttrs): Boolean;
+{$IF DEFINED(MSWINDOWS)}
+const
+  ft: TFileTime = ( dwLowDateTime: $FFFFFFFF; dwHighDateTime: $FFFFFFFF; );
+var
+  Handle: THandle;
+  Name: UnicodeString;
+begin
+  Name:= UTF16LongName(FileName);
+
+  if FileIsReadOnly(Attr) then
+  begin
+    SetFileAttributesW(PWideChar(Name), FILE_ATTRIBUTE_NORMAL);
+  end;
+  Handle:= CreateFileW(PWideChar(Name + ':Zone.Identifier'),
+                       GENERIC_WRITE or FILE_WRITE_ATTRIBUTES,
+                       FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE,
+                       nil,
+                       OPEN_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL,
+                       0);
+
+  Result:= Handle <> INVALID_HANDLE_VALUE;
+  if Result then
+  begin
+    if (GetLastError <> ERROR_ALREADY_EXISTS) then
+    begin
+      Windows.SetFileTime(Handle, nil, @ft, @ft);
+      Result:= FileWrite(Handle, Value[1], Length(Value)) = Length(Value);
+    end;
+    CloseHandle(Handle);
+  end;
+  if FileIsReadOnly(Attr) then
+  begin
+    SetFileAttributesW(PWideChar(Name), Attr);
+  end;
+end;
+{$ELSEIF DEFINED(DARWIN)}
+const
+  AttrName = 'com.apple.quarantine';
+begin
+  Result:= setxattr(PAnsiChar(FileName), PAnsiChar(AttrName),
+                    PAnsiChar(Value), Length(Value), 0, XATTR_NOFOLLOW or XATTR_CREATE) = 0;
+end;
+{$ELSE}
+begin
+  Result:= True;
 end;
 {$ENDIF}
 

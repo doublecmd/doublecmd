@@ -1,19 +1,56 @@
 unit uDarwinFileView;
 
 {$mode ObjFPC}{$H+}
+{$modeswitch objectivec2}
 
 interface
 
 uses
-  SysUtils, Classes,
-  uiCloudDriver, uSearchResultFileSource, uFile, uFileSystemFileSource, uFileSource,
-  fMain, uFileViewNotebook, ulng;
+  SysUtils, Classes, Graphics,
+  uiCloudDrive, uSearchResultFileSource, uFileSystemFileSource, uFileSource,
+  uFile, uDisplayFile, uFileProperty,
+  uFileView, uFileViewNotebook,
+  uDarwinFinderModel, uDarwinFinder, uDarwinImage, uDarwinFile,
+  ulng, uGlobs,
+  MacOSAll, CocoaAll;
 
 type
-  uDarwinFileViewUtil = class
-    class procedure addSearchTagResultPage( const searchName: String; const files: TStringArray );
-    class procedure addiCloudDriverPage;
+
+  TActvieNoteBookFunc = function (): TFileViewNotebook of object;
+  TActiveFrameFunc = function (): TFileView of object;
+
+  { TDarwinFileViewUtil }
+
+  TDarwinFileViewUtil = class
+  private
+    class var _activeNoteBookFunc: TActvieNoteBookFunc;
+    class var _activeFrameFunc: TActiveFrameFunc;
+  public
+    class procedure init(
+      const activeNoteBookFunc: TActvieNoteBookFunc;
+      const activeFrameFunc: TActiveFrameFunc );
+    class procedure addFinderSearchResult(
+      const fs: ISearchResultFileSource;
+      const files: TStringArray;
+      const newPage: Boolean );
   end;
+
+  { TDarwinSearchResultHandler }
+
+  TDarwinSearchResultHandler = class
+    procedure onSearchFinderTagComplete( const info: NSObject; const files: TStringArray );
+    procedure onSearchSavedSearchComplete( const info: NSObject; const files: TStringArray );
+  end;
+
+  TDarwinFileViewDrawHandler = class
+    procedure onDrawCell( var params: TFileSourceUIParams );
+    procedure drawTagsAsDecoration(
+      const colors: TFileFinderTagPrimaryColors; const drawRect: TRect; const focused: Boolean );
+  end;
+
+var
+  darwinSearchResultHandler: TDarwinSearchResultHandler;
+  darwinFileViewDrawHandler: TDarwinFileViewDrawHandler;
 
 implementation
 
@@ -23,37 +60,172 @@ type
 
   TFinderTagSearchResultFileSource = class( TSearchResultFileSource )
   private
-    _tagName: String;
+    _icon: TBitmap;
   public
-    constructor Create( tagName: String );
-    function GetRootDir(sPath: String): String; override;
+    constructor Create( tagNames: NSArray );
+    destructor Destroy; override;
+    function GetCustomIcon(const path: String; const iconSize: Integer
+      ): TBitmap; override; overload;
+  end;
+
+  { TSmartFolderSearchResultFileSource }
+
+  TSmartFolderSearchResultFileSource = class( TSearchResultFileSource )
+  public
+    function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; override; overload;
   end;
 
 { TFinderTagSearchResultFileSource }
 
-constructor TFinderTagSearchResultFileSource.Create(tagName: String);
+constructor TFinderTagSearchResultFileSource.Create(tagNames: NSArray);
+
+  function toString: NSString;
+  var
+    tagName: NSString;
+    name: NSMutableString;
+  begin
+    name:= NSMutableString.new;
+    for tagName in tagNames do begin
+      name.appendString( tagName );
+      name.appendString( NSSTR('|') );
+    end;
+    Result:= name.substringToIndex( name.length-1 );
+    name.release;
+  end;
+
+var
+  tag: TFinderTag;
+  image: NSImage;
 begin
-  Inherited Create;
-  _tagName:= tagName;
+  Inherited Create( toString.UTF8String, '', '' );
+  tag:= TFinderTags.getTagOfName( NSString(tagNames.firstObject) );
+  if NOT Assigned(tag) then
+    Exit;
+
+  image:= TDarwinFinderUtil.createMenuRoundImage(
+    tag.colorIndex,
+    gIconsInMenusSize,
+    gIconsInMenusSize div 2 + 4 );
+
+  _icon:= TDarwinImageUtil.toBitmap(image);
+
+  image.release;
 end;
 
-function TFinderTagSearchResultFileSource.GetRootDir(sPath: String): String;
+destructor TFinderTagSearchResultFileSource.Destroy;
 begin
-  Result:= PathDelim + PathDelim + PathDelim + rsSearchResult + ': ' + _tagName + PathDelim;
+  FreeAndNil( _icon );
+  inherited Destroy;
 end;
 
-{ uDarwinFileViewUtil }
+function TFinderTagSearchResultFileSource.GetCustomIcon(
+  const path: String;
+  const iconSize: Integer ): TBitmap;
+begin
+  if Assigned(_icon) then begin
+    Result:= TBitmap.Create;
+    Result.Assign( _icon );
+  end else begin
+    Result:= Inherited;
+  end;
+end;
 
-class procedure uDarwinFileViewUtil.addSearchTagResultPage( const searchName: String; const files: TStringArray);
+{ TSmartFolderSearchResultFileSource }
+
+function TSmartFolderSearchResultFileSource.GetCustomIcon(
+  const path: String;
+  const iconSize: Integer ): TBitmap;
+begin
+  Result:= darwinImageCacheForExt.copyBitmapForFileExt( 'savedSearch', iconSize );
+end;
+
+{ TDarwinSearchResultHandler }
+
+procedure TDarwinSearchResultHandler.onSearchFinderTagComplete(
+  const info: NSObject;
+  const files: TStringArray );
+var
+  fs: ISearchResultFileSource;
+begin
+  fs:= TFinderTagSearchResultFileSource.Create( NSArray(info) );
+  TDarwinFileViewUtil.addFinderSearchResult( fs, files, True );
+end;
+
+procedure TDarwinSearchResultHandler.onSearchSavedSearchComplete(
+  const info: NSObject;
+  const files: TStringArray );
+var
+  fs: ISearchResultFileSource;
+begin
+  fs:= TSmartFolderSearchResultFileSource.Create( NSString(info).UTF8String, '', '' );
+  TDarwinFileViewUtil.addFinderSearchResult( fs, files, False );
+end;
+
+{ TDarwinFileViewDrawHandler }
+
+procedure TDarwinFileViewDrawHandler.onDrawCell( var params: TFileSourceUIParams );
+var
+  macOSProperty: TFileMacOSSpecificProperty;
+begin
+  if params.multiColumns AND (params.col<>0) then
+    Exit;
+
+  macOSProperty:= params.displayFile.FSFile.MacOSSpecificProperty;
+  drawTagsAsDecoration( macOSProperty.FinderTagPrimaryColors, params.decorationRect, params.focused );
+end;
+
+procedure TDarwinFileViewDrawHandler.drawTagsAsDecoration(
+  const colors: TFileFinderTagPrimaryColors; const drawRect: TRect;
+  const focused: Boolean);
+var
+  i: Integer;
+  colorIndex: Integer;
+  color: NSColor;
+  tagRect: NSRect;
+  path: NSBezierPath;
+begin
+  tagRect.size.width:= 11;
+  tagRect.size.height:= 11;
+  tagRect.origin.x:= drawRect.Right - 17;
+  tagRect.origin.y:= drawRect.Top + (drawRect.Height-tagRect.size.height)/2;
+
+  for i:=0 to 2 do begin
+    colorIndex:= colors.indexes[i];
+    if colorIndex < 0 then
+      break;
+    color:= TDarwinFinderModelUtil.decorationFinderTagNSColors[colorIndex];
+    color.set_;
+    path:= NSBezierPath.bezierPathWithOvalInRect( tagRect );
+    path.fill;
+    NSColor.alternateSelectedControlTextColor.set_;
+    path.stroke;
+    tagRect.origin.x:= tagRect.origin.x - 5;
+  end;
+end;
+
+{ TDarwinFileViewUtil }
+
+class procedure TDarwinFileViewUtil.init(
+  const activeNoteBookFunc: TActvieNoteBookFunc;
+  const activeFrameFunc: TActiveFrameFunc);
+begin
+  _activeNoteBookFunc:= activeNoteBookFunc;
+  _activeFrameFunc:= activeFrameFunc;
+end;
+
+class procedure TDarwinFileViewUtil.addFinderSearchResult(
+  const fs: ISearchResultFileSource;
+  const files: TStringArray;
+  const newPage: Boolean );
 var
   i: integer;
   count: Integer;
   sFileName: string;
-  SearchResultFS: ISearchResultFileSource;
   FileList: TFileTree;
   aFile: TFile;
   Notebook: TFileViewNotebook;
-  NewPage: TFileViewPage;
+  fileView: TFileView;
+  page: TFileViewPage;
 begin
   count:= Length(files);
   FileList := TFileTree.Create;
@@ -63,38 +235,28 @@ begin
     FileList.AddSubNode(aFile);
   end;
 
-  // Add new tab for search results.
-  Notebook := frmMain.ActiveNotebook;
-  NewPage := Notebook.NewPage(Notebook.ActiveView);
+  Notebook := _activeNoteBookFunc();
+  fileView:= Notebook.ActiveView;
 
-  // Create search result file source.
-  // Currently only searching FileSystem is supported.
-  SearchResultFS := TFinderTagSearchResultFileSource.Create( searchName );
-  SearchResultFS.AddList(FileList, Notebook.ActiveView.FileSource);
+  fs.AddList(FileList, fileView.FileSource );
 
-  NewPage.FileView.AddFileSource(SearchResultFS, SearchResultFS.GetRootDir);
-  NewPage.FileView.FlatView := True;
-  NewPage.MakeActive;
+  if newPage then begin
+    page:= Notebook.NewPage(fileView);
+    fileView:= page.FileView;
+    fileView.clearFilesOnly;
+    page.MakeActive;
+  end;
+
+  fileView.AddFileSource(fs, fs.GetRootDir);
+  fileView.FlatView := True;
 end;
 
-class procedure uDarwinFileViewUtil.addiCloudDriverPage;
-var
-  iCloudFS: TiCloudDriverFileSource;
-  Notebook: TFileViewNotebook;
-  NewPage: TFileViewPage;
-begin
-  Notebook := frmMain.ActiveNotebook;
-  NewPage := Notebook.NewPage(Notebook.ActiveView);
+initialization
+  darwinSearchResultHandler:= TDarwinSearchResultHandler.Create;
+  darwinFileViewDrawHandler:= TDarwinFileViewDrawHandler.Create;
 
-  iCloudFS := TiCloudDriverFileSource.Create;
-  iCloudFS.mount( '~/Library/Mobile Documents/com~apple~Pages/Documents' );
-  iCloudFS.mount( '~/Library/Mobile Documents/com~apple~Numbers/Documents' );
-  iCloudFS.mount( '~/Library/Mobile Documents/com~apple~Keynote/Documents' );
-  iCloudFS.mount( '~/Library/Mobile Documents/com~apple~CloudDocs', '/' );
-
-  NewPage.FileView.AddFileSource(iCloudFS, iCloudFS.GetRootDir);
-  NewPage.MakeActive;
-end;
+finalization
+  FreeAndNil( darwinSearchResultHandler );
 
 end.
 

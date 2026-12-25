@@ -3,7 +3,7 @@
     -------------------------------------------------------------------------
     This unit contains platform dependent functions dealing with operating system.
 
-    Copyright (C) 2006-2024 Alexander Koblov (alexx2000@mail.ru)
+    Copyright (C) 2006-2025 Alexander Koblov (alexx2000@mail.ru)
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -34,6 +34,9 @@ uses
 {$IFDEF LINUX}
   , DCLinux
 {$ENDIF}
+{$IFDEF DARWIN}
+  , DCDarwin
+{$ENDIF}
 {$IFDEF HAIKU}
   , DCHaiku
 {$ENDIF}
@@ -46,12 +49,15 @@ const
   fmOpenSync    = $10000;
   fmOpenDirect  = $20000;
   fmOpenNoATime = $40000;
+  fmOpenSpecial = $80000;
 
 {$IF DEFINED(UNIX)}
   ERROR_NOT_SAME_DEVICE = ESysEXDEV;
 {$ELSE}
   ERROR_NOT_SAME_DEVICE = Windows.ERROR_NOT_SAME_DEVICE;
 {$ENDIF}
+
+  FileNameNormalized = {$IFDEF DARWIN}True{$ELSE}False{$ENDIF};
 
 type
   TFileMapRec = record
@@ -99,8 +105,8 @@ type
   PCopyAttributesResult = ^TCopyAttributesResult;
 
 const
-  faInvalidAttributes: TFileAttrs = TFileAttrs(-1);
-  CopyAttributesOptionCopyAll = [caoCopyAttributes, caoCopyTime, caoCopyOwnership];
+  faInvalidAttributes = TFileAttrs(-1);
+  CopyAttributesOptionCopyAll = [caoCopyAttributes, caoCopyXattributes, caoCopyTime, caoCopyOwnership];
 
 {en
    Is file a directory
@@ -178,6 +184,8 @@ function MapFile(const sFileName : String; out FileMapRec : TFileMapRec) : Boole
    @param(FileMapRec TFileMapRec structure)
 }
 procedure UnMapFile(var FileMapRec : TFileMapRec);
+
+function NormalizeFileName(const Source: String): String;
 
 {en
    Convert from console to UTF8 encoding.
@@ -270,6 +278,12 @@ function mbUnsetEnvironmentVariable(const sName: String): Boolean;
 function mbSysErrorMessage: String; overload; inline;
 function mbSysErrorMessage(ErrorCode: Integer): String; overload;
 {en
+   Error code which a plugin and the application both can access:
+   GetLastError under Windows, errno of the C library under Unix
+}
+function GetLastLibraryError: Integer;
+procedure SetLastLibraryError(ErrorCode: Integer);
+{en
    Get current module name
 }
 function mbGetModuleName(Address: Pointer = nil): String;
@@ -308,7 +322,14 @@ function CreateHardLink(const Path, LinkName: String) : Boolean;
    @param(LinkName Name of symbolic link)
    @returns(The function returns @true if successful, @false otherwise)
 }
-function CreateSymLink(const Path, LinkName: string) : Boolean;
+function CreateSymLink(const Path, LinkName: string; Attr: UInt32 = faInvalidAttributes) : Boolean;
+{en
+   Creates a Unix symbolic link.
+   @param(Path Name of file)
+   @param(LinkName Name of symbolic link)
+   @returns(The function returns @true if successful, @false otherwise)
+}
+function CreateSymLinkUnix(const Path, LinkName: String): Boolean;
 {en
    Read destination of symbolic link
    @param(LinkName Name of symbolic link)
@@ -331,7 +352,10 @@ uses
   DCDateTimeUtils, DCWindows, DCNtfsLinks,
 {$ENDIF}
 {$IF DEFINED(UNIX)}
-  Unix, dl,
+  Unix, dl, InitC,
+{$ENDIF}
+{$IF DEFINED(DARWIN)}
+  LazFileUtils,
 {$ENDIF}
   DCStrUtils, LazUTF8;
 
@@ -506,54 +530,59 @@ function mbFileCopyAttr(const sSrc, sDst: String;
   ): TCopyAttributesOptions;
 {$IFDEF MSWINDOWS}
 var
-  Attr : TFileAttrs;
+  Attr: TWin32FileAttributeData;
+  Option: TCopyAttributesOption;
   ModificationTime, CreationTime, LastAccessTime: DCBasicTypes.TFileTime;
 begin
   Result := [];
 
+  if not GetFileAttributesExW(PWideChar(UTF16LongName(sSrc)), GetFileExInfoStandard, @Attr) then
+  begin
+    Result := Options;
+    if Assigned(Errors) then
+    begin
+      for Option in Result do
+        Errors^[Option]:= GetLastOSError;
+    end;
+    Exit;
+  end;
+
   if [caoCopyAttributes, caoCopyAttrEx] * Options <> [] then
   begin
-    Attr := mbFileGetAttr(sSrc);
-    if Attr <> faInvalidAttributes then
+    if (not (caoCopyAttributes in Options)) and (Attr.dwFileAttributes and faDirectory = 0) then
+      Attr.dwFileAttributes := (Attr.dwFileAttributes or faArchive);
+    if (caoRemoveReadOnlyAttr in Options) and ((Attr.dwFileAttributes and faReadOnly) <> 0) then
+      Attr.dwFileAttributes := (Attr.dwFileAttributes and not faReadOnly);
+    if not mbFileSetAttr(sDst, Attr.dwFileAttributes) then
     begin
-      if (not (caoCopyAttributes in Options)) and (Attr and faDirectory = 0) then
-        Attr := (Attr or faArchive);
-      if (caoRemoveReadOnlyAttr in Options) and ((Attr and faReadOnly) <> 0) then
-        Attr := (Attr and not faReadOnly);
-      if not mbFileSetAttr(sDst, Attr) then
-      begin
-        Include(Result, caoCopyAttributes);
-        if Assigned(Errors) then Errors^[caoCopyAttributes]:= GetLastOSError;
-      end;
-    end
-    else begin
       Include(Result, caoCopyAttributes);
       if Assigned(Errors) then Errors^[caoCopyAttributes]:= GetLastOSError;
     end;
   end;
 
-  if caoCopyXattributes in Options then
+  if not FPS_ISLNK(Attr.dwFileAttributes) then
   begin
-    if not mbFileCopyXattr(sSrc, sDst) then
+    if (caoCopyXattributes in Options) then
     begin
-      Include(Result, caoCopyXattributes);
-      if Assigned(Errors) then Errors^[caoCopyXattributes]:= GetLastOSError;
+      if not mbFileCopyXattr(sSrc, sDst) then
+      begin
+        Include(Result, caoCopyXattributes);
+        if Assigned(Errors) then Errors^[caoCopyXattributes]:= GetLastOSError;
+      end;
     end;
-  end;
 
-  if [caoCopyTime, caoCopyTimeEx] * Options <> [] then
-  begin
-    if not mbFileGetTime(sSrc, ModificationTime, CreationTime, LastAccessTime) then
+    if ([caoCopyTime, caoCopyTimeEx] * Options <> []) then
     begin
-      Include(Result, caoCopyTime);
-      if Assigned(Errors) then Errors^[caoCopyTime]:= GetLastOSError;
-    end
-    else begin
       if not (caoCopyTime in Options) then
       begin
         CreationTime:= 0;
         LastAccessTime:= 0;
+      end
+      else begin
+        CreationTime:= DCBasicTypes.TFileTime(Attr.ftCreationTime);
+        LastAccessTime:= DCBasicTypes.TFileTime(Attr.ftLastAccessTime);
       end;
+      ModificationTime:= DCBasicTypes.TFileTime(Attr.ftLastWriteTime);
 
       if not mbFileSetTime(sDst, ModificationTime, CreationTime, LastAccessTime) then
       begin
@@ -603,6 +632,14 @@ begin
           if Assigned(Errors) then Errors^[caoCopyOwnership]:= GetLastOSError;
         end;
       end;
+      if caoCopyTime in Options then
+      begin
+        if DC_SymLinkSetTime(sDst, StatInfo.mtime, StatInfo.atime) = false then
+        begin
+          Include(Result, caoCopyTime);
+          if Assigned(Errors) then Errors^[caoCopyTime]:= GetLastOSError;
+        end;
+      end;
 {$IF DEFINED(HAIKU)}
       if caoCopyXattributes in Options then
       begin
@@ -649,7 +686,7 @@ begin
         end;
       end;
 
-{$IF DEFINED(LINUX) or DEFINED(HAIKU)}
+{$IF DEFINED(LINUX) or DEFINED(DARWIN) or DEFINED(HAIKU)}
       if caoCopyXattributes in Options then
       begin
         if not mbFileCopyXattr(sSrc, sDst) then
@@ -837,6 +874,17 @@ begin
 end;
 {$ENDIF}  
 
+function NormalizeFileName(const Source: String): String; inline;
+{$IF DEFINED(DARWIN)}
+begin
+  Result:= GetDarwinNormalizedFileName(Source);
+end;
+{$ELSE}
+begin
+  Result:= Source;
+end;
+{$ENDIF}
+
 function ConsoleToUTF8(const Source: String): RawByteString;
 {$IFDEF MSWINDOWS}
 begin
@@ -860,12 +908,14 @@ begin
   if (Mode and fmOpenNoATime <> 0) then
   begin
     if (Result <> feInvalidHandle) then
-      SetFileTime(Result, nil, @ft, @ft)
+      SetFileTime(Result, nil, @ft, nil)
     else if GetLastError = ERROR_ACCESS_DENIED then
       Result := mbFileOpen(FileName, Mode and not fmOpenNoATime);
   end;
 end;
 {$ELSE}
+var
+  Info: BaseUnix.Stat;
 begin
   repeat
     Result:= fpOpen(UTF8ToSys(FileName), AccessModes[Mode and 3] or
@@ -874,6 +924,18 @@ begin
   if Result <> feInvalidHandle then
   begin
     FileCloseOnExec(Result);
+    if (Mode and fmOpenSpecial = 0) then
+    begin
+      if fpFStat(Result, Info) = 0 then
+      begin
+        if FPS_ISFIFO(Info.st_mode) then
+        begin
+          FileClose(Result);
+          errno:= ESysEINVAL;
+          Exit(feInvalidHandle);
+        end;
+      end;
+    end;
 {$IF DEFINED(DARWIN)}
     if (Mode and (fmOpenSync or fmOpenDirect) <> 0) then
     begin
@@ -884,7 +946,6 @@ begin
       end;
     end;
 {$ENDIF}
-    Result:= FileLock(Result, Mode and $FF);
   end;
 end;
 {$ENDIF}
@@ -925,7 +986,6 @@ begin
       end;
     end;
 {$ENDIF}
-    Result:= FileLock(Result, Mode and $FF);
   end;
 end;
 {$ENDIF}
@@ -936,24 +996,23 @@ var
   Handle: System.THandle;
   FindData: TWin32FindDataW;
 begin
-  Handle := FindFirstFileW(PWideChar(UTF16LongName(FileName)), FindData);
+  Handle:= FindFirstFileW(PWideChar(UTF16LongName(FileName)), FindData);
   if Handle <> INVALID_HANDLE_VALUE then
-    begin
-      Windows.FindClose(Handle);
-      if (FindData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
-        Exit(DCBasicTypes.TWinFileTime(FindData.ftLastWriteTime));
-    end;
+  begin
+    Windows.FindClose(Handle);
+    Exit(DCBasicTypes.TFileTime(FindData.ftLastWriteTime));
+  end;
   Result:= DCBasicTypes.TFileTime(-1);
 end;
 {$ELSE}
 var
   Info: BaseUnix.Stat;
 begin
-  Result:= DCBasicTypes.TFileTime(-1);
   if fpStat(UTF8ToSys(FileName), Info) >= 0 then
-{$PUSH}{$R-}
-    Result := Info.st_mtime;
-{$POP}
+    Result:= DCBasicTypes.TFileTime(Info.st_mtime)
+  else begin
+    Result:= DCBasicTypes.TFileTime(-1);
+  end;
 end;
 {$ENDIF}
 
@@ -1078,11 +1137,17 @@ end;
 var
   CurrentModificationTime, CurrentCreationTime, CurrentLastAccessTime: DCBasicTypes.TFileTimeEx;
 begin
+  if (ModificationTime=TFileTimeExNull) and (CreationTime=TFileTimeExNull) and (LastAccessTime=TFileTimeExNull) then
+    Exit(True);
+
   if mbFileGetTime(FileName, CurrentModificationTime, CurrentCreationTime, CurrentLastAccessTime) then
   begin
-    if ModificationTime<>TFileTimeExNull then CurrentModificationTime:= ModificationTime;
-    if CreationTime<>TFileTimeExNull then CurrentCreationTime:= CreationTime;
-    if LastAccessTime<>TFileTimeExNull then CurrentLastAccessTime:= LastAccessTime;
+    if ModificationTime<>TFileTimeExNull then
+      CurrentModificationTime:= ModificationTime;
+    if CreationTime<>TFileTimeExNull then
+      CurrentCreationTime:= CreationTime;
+    if LastAccessTime<>TFileTimeExNull then
+      CurrentLastAccessTime:= LastAccessTime;
     Result := DC_FileSetTime(FileName, CurrentModificationTime, CurrentCreationTime, CurrentLastAccessTime);
   end
   else
@@ -1600,8 +1665,16 @@ begin
   Result := mbFileGetAttr(Path) <> faInvalidAttributes;
 end;
 
-function mbCompareFileNames(const FileName1, FileName2: String): Boolean; inline;
-{$IF DEFINED(WINDOWS) OR DEFINED(DARWIN)}
+function mbCompareFileNames(const FileName1, FileName2: String): Boolean;
+{$IF DEFINED(DARWIN)}
+begin
+  if (Length(FileName1) = 0) or (Length(FileName2) = 0) then
+    Result:= (FileName1 = FileName2)
+  else begin
+    Result:= CompareFilenamesIgnoreCase(FileName1, FileName2) = 0;
+  end;
+end;
+{$ELSEIF DEFINED(MSWINDOWS)}
 begin
   Result:= (UnicodeCompareText(CeUtf8ToUtf16(FileName1), CeUtf8ToUtf16(FileName2)) = 0);
 end;
@@ -1796,8 +1869,16 @@ begin
   Result:= SetEnvironmentVariableW(PWideChar(wsName), PWideChar(wsValue));
 end;
 {$ELSE}
+var
+  asName,
+  asValue: String;
 begin
-  Result:= (setenv(PAnsiChar(CeUtf8ToSys(sName)), PAnsiChar(CeUtf8ToSys(sValue)), 1) = 0);
+  asName:= CeUtf8ToSys(sName);
+  asValue:= CeUtf8ToSys(sValue);
+  Result:= (setenv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$IF DEFINED(LINUX)}
+  Result:= Result and (fpSetEnv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$ENDIF}
 end;
 {$ENDIF}
 
@@ -1825,6 +1906,24 @@ begin
   Result := SysErrorMessage(ErrorCode);
 {$IF (FPC_FULLVERSION < 30004)}
   Result := CeSysToUtf8(Result);
+{$ENDIF}
+end;
+
+function GetLastLibraryError: Integer;
+begin
+{$IFDEF MSWINDOWS}
+  Result := Integer(Windows.GetLastError);
+{$ELSE}
+  Result := fpgetCerrno;
+{$ENDIF}
+end;
+
+procedure SetLastLibraryError(ErrorCode: Integer);
+begin
+{$IFDEF MSWINDOWS}
+  Windows.SetLastError(DWORD(ErrorCode));
+{$ELSE}
+  fpsetCerrno(ErrorCode);
 {$ENDIF}
 end;
 
@@ -1892,36 +1991,37 @@ function mbLoadLibraryEx(const Name: String): TLibHandle;
 const
   PATH_ENV = 'PATH';
 var
+  dwFlags:DWORD;
   APath: String;
-  FullName: String;
+  APathType: TPathType;
   usName: UnicodeString;
 begin
-  FullName:= Name;
+  usName:= CeUtf8ToUtf16(Name);
+  APathType:= GetPathType(Name);
 
-  if GetPathType(Name) = ptNone then
+  if CheckWin32Version(10) or (GetProcAddress(GetModuleHandleW(Kernel32), 'AddDllDirectory') <> nil) then
   begin
-    FindInSystemPath(FullName);
-  end;
-  usName:= CeUtf8ToUtf16(FullName);
-
-  if CheckWin32Version(10)then
-  begin
-    Result:= LoadLibraryExW(PWideChar(usName), 0, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR or LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-  end
-  else if CheckWin32Version(6) then
-  begin
-    SetDllDirectoryW(PWideChar(ExtractFileDir(usName)));
-    try
-      Result:= LoadLibraryW(PWideChar(usName));
-    finally
-      SetDllDirectoryW(nil);
+    if APathType <> ptAbsolute then
+      dwFlags:= 0
+    else begin
+      dwFlags:= LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR;
     end;
+    Result:= LoadLibraryExW(PWideChar(usName), 0, dwFlags or LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
   end
   else begin
     APath:= mbGetEnvironmentVariable(PATH_ENV);
     try
-      mbSetEnvironmentVariable(PATH_ENV, ExtractFileDir(Name));
-      Result:= LoadLibraryW(PWideChar(usName));
+      if APathType <> ptAbsolute then
+        SetDllDirectoryW(PWideChar(''))
+      else begin
+        SetDllDirectoryW(PWideChar(ExtractFileDir(usName)));
+      end;
+      try
+        SetEnvironmentVariableW(PATH_ENV, nil);
+        Result:= LoadLibraryW(PWideChar(usName));
+      finally
+        SetDllDirectoryW(nil);
+      end;
     finally
       mbSetEnvironmentVariable(PATH_ENV, APath);
     end;
@@ -2040,14 +2140,25 @@ begin
 end;
 {$ENDIF}
 
-function CreateSymLink(const Path, LinkName: string) : Boolean;
+function CreateSymLink(const Path, LinkName: string; Attr: UInt32): Boolean;
 {$IFDEF MSWINDOWS}
 var
   wsPath, wsLinkName: UnicodeString;
 begin
   wsPath:= CeUtf8ToUtf16(Path);
   wsLinkName:= UTF16LongName(LinkName);
-  Result:= DCNtfsLinks.CreateSymlink(wsPath, wsLinkName);
+  Result:= DCNtfsLinks.CreateSymlink(wsPath, wsLinkName, Attr);
+end;
+{$ELSE}
+begin
+  Result := (fpsymlink(PAnsiChar(CeUtf8ToSys(Path)), PAnsiChar(CeUtf8ToSys(LinkName)))=0);
+end;
+{$ENDIF}
+
+function CreateSymLinkUnix(const Path, LinkName: String): Boolean;
+{$IFDEF MSWINDOWS}
+begin
+  Result:= DCNtfsLinks.CreateSymLinkUnix(Path, UTF16LongName(LinkName));
 end;
 {$ELSE}
 begin

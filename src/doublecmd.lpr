@@ -1,6 +1,6 @@
 program doublecmd;
 
-{$IF DEFINED(LCLGTK3)}
+{$IF DEFINED(LCLGTK3) AND NOT DEFINED(LCL_VER_499)}
 {$FATAL LCLGTK3 is not production ready}
 {$ENDIF}
 
@@ -17,8 +17,9 @@ uses
   {$ENDIF}
   cthreads,
   {$IFDEF DARWIN}
+  CocoaInt,         // enable autorelease pool
   iosxwstr,
-  iosxlocale,
+  iosxlocale,       // base on `autorelease`
   {$ELSE}
   cwstring,
   clocale,
@@ -32,30 +33,42 @@ uses
   gtk2,
   Gtk2Int,
   {$ENDIF}
-  {$IF DEFINED(LCLQT5) and not DEFINED(DARWIN)}
-  uQt5Workaround,
+  {$IF DEFINED(LCLQT5) or DEFINED(LCLQT6)}
+  uQtWorkaround,
   {$ENDIF}
   {$ENDIF}
-  Interfaces,
   uSystem,
+  Interfaces,
   uMoveConfig,
   uEarlyConfig,
   DCConvertEncoding,
+  {$IF DEFINED(MSWINDOWS)}
+  uLibraryPath,
+  {$ENDIF}
   {$IF DEFINED(LCLWIN32) and DEFINED(DARKWIN)}
   uWin32WidgetSetDark,
+  {$ENDIF}
+  {$IFDEF LCLQT6}
+  uQtWSControls,
+  uQtWSStdCtrls,
+  uQtWSMenus,
+  {$IFNDEF LCL_VER_499}
+  uQtWSButtons,
+  {$ENDIF}
   {$ENDIF}
   {$IFDEF LCLGTK2}
   uGtk2FixCursorPos,
   {$ENDIF}
+  {$IFDEF LCLGTK3}
+  uGtk3WSControls,
+  uGtk3WSMenus,
+  {$ENDIF}
   {$IFDEF darwin}
-  uAppleMagnifiedModeFix,
-  uMyDarwin,
+  uDarwinApplication,
+  uiCloudDriveConfig,
   {$ENDIF}
   {$IFDEF LCLWIN32}
   uDClass,
-  {$IF NOT DEFINED(DARKWIN)}
-  uWin32WidgetSetFix,
-  {$ENDIF}
   {$ENDIF}
   LCLProc,
   Classes,
@@ -93,10 +106,8 @@ uses
   , uMyUnix
   {$ENDIF}
   {$IFDEF LclCocoa}
-{$if NOT defined(DisableCocoaModernForm)}
-  ,uCocoaModernFormConfig
-{$endif}
-  ,CocoaConfig
+  , uCocoaModernFormConfig
+  , CocoaConfig
   {$ENDIF}
   ;
 
@@ -136,7 +147,7 @@ begin
   uMyWindows.FixCommandLineToUTF8;
   {$ENDIF}
 
-  Application.Scaled:= True;
+  Application.Scaled:=True;
 
   // Fix default BidiMode
   // see http://bugs.freepascal.org/view.php?id=22044
@@ -161,8 +172,8 @@ begin
 {$ENDIF}
 
 {$IF DEFINED(darwin)}
-  FixMacFormatSettings;
-  setMacOSAppearance( gAppMode );
+  TDarwinApplicationUtil.fixFormatSettings;
+  TDarwinApplicationUtil.setTheme( gAppMode );
 {$ENDIF}
 
   // Use only current directory separator
@@ -177,24 +188,12 @@ begin
   begin
     DefaultFormatSettings.ThousandSeparator:= ' ';
   end;
-  {$IFDEF UNIX}
-  uMyUnix.FixDateTimeSeparators;
-  {$ENDIF}
+{$IF DEFINED(UNIX)}
+  uMyUnix.FixFormatSettings;
+{$ENDIF}
   FixDateNamesToUTF8;
 
-  DCDebug('Double Commander ' + dcVersion);
-  DCDebug('Revision: ' + dcRevision);
-  DCDebug('Commit: ' + dcCommit);
-  DCDebug('Build: ' + dcBuildDate);
-  DCDebug('Lazarus: ' + lazVersion);
-  DCDebug('Free Pascal: ' + fpcVersion);
-  DCDebug('Platform: ' + TargetCPU + '-' + TargetOS + '-' + TargetWS);
-  DCDebug('System: ' + OSVersion);
-  {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
-  DCDebug('Desktop Environment: ' + DesktopName[DesktopEnv]);
-  {$ENDIF}
-  if WSVersion <> EmptyStr then
-    DCDebug('Widgetset library: ' + WSVersion);
+  DCDebug(GetVersionInformation);
   DCDebug('This program is free software released under terms of GNU GPL 2');
   DCDebug(Copyright + LineEnding + '   and contributors (see about dialog)');
 
@@ -214,6 +213,7 @@ begin
   LoadWindowsSpecialDir; // Load the list with special path. *Must* be located AFTER "LoadPaths" and BEFORE "InitGlobs"
 
   if InitGlobs then
+  begin
     //-- NOTE: before, only IsInstanceAllowed was called, and all the magic on creation
     //         new instance or sending params to the existing server happened inside 
     //         IsInstanceAllowed() function as a side effect.
@@ -227,7 +227,8 @@ begin
       InitPasswordStore;
       LoadPixMapManager;
 {$IF DEFINED(DARWIN)}
-      initCocoaModernFormConfig;
+      TDCCocoaModernFormUtils.initConfig;
+      iCloudDriveConfigUtil.load;
 {$ENDIF}
       Application.CreateForm(TfrmMain, frmMain); // main form
       Application.CreateForm(TdmComData, dmComData); // common data
@@ -245,11 +246,11 @@ begin
       // in Application.CreateForm above.
       uKeyboard.HookKeyboardLayoutChanged;
 
-      frmMain.ShowOnTop;
+      frmMain.Show;
       Application.ProcessMessages;
       Application.Run;
 
-      if not UniqueInstance.isAnotherDCRunningWhileIamRunning then
+      if not UniqueInstance.isAnotherDCRunningWhileIamTerminating then
         DeleteTempFolderDeletableAtTheEnd;
 
       FreeMemoryFromOurAccentLookupTableList;
@@ -260,7 +261,7 @@ begin
     begin
       DCDebug('Another instance of DC is already running. Exiting.');
     end;
-
+  end;
   uKeyboard.CleanupKeyboard;
   DCDebug('Finished Double Commander');
 end.

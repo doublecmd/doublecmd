@@ -6,11 +6,13 @@ interface
 
 uses
   Classes, SysUtils,
+  uFileSourceWatcher, uFileSystemFileSourceWatcher,
   uFileSourceOperation,
   uFileSourceOperationTypes,
   uLocalFileSource,
   uFileSource, uFileSourceManager,
   uFileSourceProperty,
+  uFileSourceUtil,
   uFileProperty,
   uFile,
   uDescr,
@@ -44,6 +46,11 @@ type
   public
     constructor Create; override;
     destructor Destroy; override;
+    class function GetFileSource: IFileSource; override;
+
+    function GetWatcher: TFileSourceWatcher; override;
+    function GetProcessor: TFileSourceProcessor; override;
+    function GetVirtualPath(const APath: String): String; virtual;
 
     class function CreateFile(const APath: String): TFile; override;
     class function CreateFile(const APath: String; pSearchRecord: PSearchRecEx): TFile; overload;
@@ -69,8 +76,6 @@ type
 
     procedure RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String); override;
 
-    class function GetFileSource: IFileSystemFileSource;
-
     function GetSupportedFileProperties: TFilePropertiesTypes; override;
     function GetRetrievableFileProperties: TFilePropertiesTypes; override;
     function GetOperationsTypes: TFileSourceOperationTypes; override;
@@ -84,7 +89,7 @@ type
     function GetPathType(sPath : String): TPathType; override;
 
     function CreateDirectory(const Path: String): Boolean; override;
-    function FileSystemEntryExists(const Path: String): Boolean; override;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; override;
     function GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean; override;
 
     function CreateListOperation(TargetPath: String): TFileSourceOperation; override;
@@ -116,6 +121,15 @@ type
     property Description: TDescription read FDescr;
   end;
 
+  { TFileSystemFileSourceProcessor }
+
+  TFileSystemFileSourceProcessor = class( TDefaultFileSourceProcessor )
+  private
+    procedure consultCopyOperation( var params: TFileSourceConsultParams );
+  public
+    procedure consultOperation( var params: TFileSourceConsultParams ); override;
+  end;
+
   { TFileSystemFileSourceConnection }
 
   TFileSystemFileSourceConnection = class(TFileSourceConnection)
@@ -133,7 +147,7 @@ uses
 {$IFDEF UNIX}
   BaseUnix, uUsersGroups, LazUTF8, DCUnix, uMyUnix,
   {$IFDEF DARWIN}
-  uMyDarwin,
+  uDarwinFile, uDarwinFileProperty,
   {$ENDIF}
   {$IFDEF LINUX}
   statx,
@@ -153,6 +167,10 @@ uses
   uFileSystemCalcStatisticsOperation,
   uFileSystemSetFilePropertyOperation;
 
+var
+  fileSystemFileSourceWatcher: TFileSourceWatcher;
+  fileSystemFileSourceProcessor: TFileSystemFileSourceProcessor;
+
 {$IF DEFINED(MSWINDOWS)}
 
 procedure SetOwner(AFile: TFile);
@@ -170,25 +188,37 @@ begin
   end;
 end;
 
-procedure FillLinkProperty(const AFilePath: String; dwAttrs: DWORD; LinkProperty: TFileLinkProperty);
+procedure FillLinkProperty(const AFilePath: String; AFile: TFile; FindData: PWin32FindDataW);
 var
   LinkAttrs: TFileAttrs;
 begin
-  LinkProperty.LinkTo := ReadSymLink(AFilePath);
-
-  if StrBegins(LinkProperty.LinkTo, 'Volume{') then
+  with AFile do
   begin
-    LinkProperty.IsLinkToDirectory := True;
-    LinkProperty.IsValid:= mbDriveReady(AFilePath + PathDelim);
-  end
-  else begin
-    LinkAttrs := mbFileGetAttrNoLinks(AFilePath);
-    LinkProperty.IsValid := LinkAttrs <> faInvalidAttributes;
-    if LinkProperty.IsValid then
-      LinkProperty.IsLinkToDirectory := fpS_ISDIR(LinkAttrs)
+    LinkProperty.LinkTo := ReadSymLink(AFilePath);
+
+    if (FindData^.dwReserved0 = IO_REPARSE_TAG_SYMLINK) or
+       (FindData^.dwReserved0 = IO_REPARSE_TAG_MOUNT_POINT) then
+    begin
+      if (FindData^.dwReserved0 = IO_REPARSE_TAG_MOUNT_POINT) and
+         (StrBegins(LinkProperty.LinkTo, 'Volume{')) then
+      begin
+        LinkProperty.IsLinkToDirectory := True;
+        LinkProperty.IsValid:= mbDriveReady(AFilePath + PathDelim);
+      end
+      else begin
+        LinkAttrs := mbFileGetAttrNoLinks(AFilePath);
+        LinkProperty.IsValid := LinkAttrs <> faInvalidAttributes;
+        if LinkProperty.IsValid then
+          LinkProperty.IsLinkToDirectory := fpS_ISDIR(LinkAttrs)
+        else begin
+          // On Windows links to directories are marked with Directory flag on the link.
+          LinkProperty.IsLinkToDirectory := fpS_ISDIR(FindData^.dwFileAttributes);
+        end;
+      end;
+    end
+    // Unknown reparse point type
     else begin
-      // On Windows links to directories are marked with Directory flag on the link.
-      LinkProperty.IsLinkToDirectory := fpS_ISDIR(dwAttrs);
+      AttributesProperty.Value:= AttributesProperty.Value - FILE_ATTRIBUTE_REPARSE_POINT;
     end;
   end;
 end;
@@ -201,7 +231,7 @@ begin
   with AFile do
   begin
     AttributesProperty := TNtfsFileAttributesProperty.Create(
-      pFindData^.dwFileAttributes);
+      ExtractFileAttributes(pFindData^));
 
     SizeProperty := TFileSizeProperty.Create(
       QWord(pFindData^.nFileSizeHigh) shl 32 + pFindData^.nFileSizeLow);
@@ -217,14 +247,24 @@ begin
 
     LinkProperty := TFileLinkProperty.Create;
 
-    if fpS_ISLNK(pFindData^.dwFileAttributes) then
+    if fpS_ISLNK(AttributesProperty.Value) then
     begin
-      FillLinkProperty(AFilePath, pFindData^.dwFileAttributes, LinkProperty);
+      FillLinkProperty(AFilePath, AFile, pFindData);
     end;
   end;
 end;
 
 {$ELSEIF DEFINED(UNIX)}
+
+{$IFDEF DARWIN}
+function PropertyLazyLoader(const path: String; const propertyType: TFilePropertyType): TFileProperty;
+begin
+  if propertyType = fpMacOSSpecific then
+    Result := TDarwinFilePropertyUtil.getSpecificProperty(path)
+  else
+    Result := nil;
+end;
+{$ENDIF}
 
 procedure FillFromStat(
   AFile: TFile;
@@ -250,6 +290,10 @@ begin
       FileTimeToDateTimeEx(pStatInfo^.ctime));
     LastAccessTimeProperty := TFileLastAccessDateTimeProperty.Create(
       FileTimeToDateTimeEx(pStatInfo^.atime));
+    {$IF DEFINED(DARWIN)}
+    CreationTimeProperty := TFileCreationDateTimeProperty.Create(
+      FileTimeToDateTimeEx(pStatInfo^.birthtime));
+    {$ENDIF}
 
     LinkProperty := TFileLinkProperty.Create;
 
@@ -317,9 +361,27 @@ begin
   FDescr.Free;
 end;
 
+function TFileSystemFileSource.GetWatcher: TFileSourceWatcher;
+begin
+  Result:= fileSystemFileSourceWatcher;
+end;
+
+function TFileSystemFileSource.GetProcessor: TFileSourceProcessor;
+begin
+  Result:= fileSystemFileSourceProcessor;
+end;
+
+function TFileSystemFileSource.GetVirtualPath(const APath: String): String;
+begin
+  Result:= APath;
+end;
+
 class function TFileSystemFileSource.CreateFile(const APath: String): TFile;
 begin
   Result := TFile.Create(APath);
+  {$IF DEFINED(DARWIN)}
+  Result.SetPropertyLazyLoader(@PropertyLazyLoader);
+  {$ENDIF}
 
   with Result do
   begin
@@ -341,6 +403,9 @@ var
   LinkAttrs: TFileAttrs;
 begin
   Result := TFile.Create(APath);
+  {$IF DEFINED(DARWIN)}
+  Result.SetPropertyLazyLoader(@PropertyLazyLoader);
+  {$ENDIF}
 
   with Result do
   begin
@@ -362,34 +427,23 @@ begin
     LinkProperty := TFileLinkProperty.Create;
 
     AFilePath:= Path + pSearchRecord^.Name;
+
     if fpS_ISLNK(pSearchRecord^.Attr) then
     begin
+{$IF DEFINED(MSWINDOWS)}
+      FillLinkProperty(AFilePath, Result, @pSearchRecord^.FindData);
+{$ELSE}
       LinkAttrs := mbFileGetAttrNoLinks(AFilePath);
       LinkProperty.LinkTo := ReadSymLink(AFilePath);
       LinkProperty.IsValid := LinkAttrs <> faInvalidAttributes;
-{$IF DEFINED(UNIX)}
+
       if LinkProperty.IsValid then
       begin
         LinkProperty.IsLinkToDirectory := fpS_ISDIR(LinkAttrs);
         if LinkProperty.IsLinkToDirectory then SizeProperty.Value := 0;
       end;
-{$ELSE}
-      if StrBegins(LinkProperty.LinkTo, 'Volume{') then
-      begin
-        LinkProperty.IsLinkToDirectory := True;
-        LinkProperty.IsValid:= mbDriveReady(AFilePath + PathDelim);
-      end
-      else if LinkProperty.IsValid then
-        LinkProperty.IsLinkToDirectory := fpS_ISDIR(LinkAttrs)
-      else begin
-        // On Windows links to directories are marked with Directory flag on the link.
-        LinkProperty.IsLinkToDirectory := fpS_ISDIR(pSearchRecord^.Attr);
-      end;
 {$ENDIF}
     end;
-    {$IFDEF DARWIN}
-    FinderTagProperty := uMyDarwin.getMacOSFinderTagFileProperty(AFilePath);
-    {$ENDIF}
   end;
 
   // Set name after assigning Attributes property, because it is used to get extension.
@@ -427,6 +481,9 @@ begin
     raise EFileNotFound.Create(aFilePath);
 
   Result := TFile.Create(ExtractFilePath(aFilePath));
+{$IF DEFINED(DARWIN)}
+  Result.SetPropertyLazyLoader(@PropertyLazyLoader);
+{$ENDIF}
   FillFromStat(Result, aFilePath, @StatInfo);
 
 {$ELSE}
@@ -502,6 +559,10 @@ var
   SearchRec: TSearchRecEx;
 {$ENDIF}
 begin
+  {$IF DEFINED(DARWIN)}
+  Afile.SetPropertyLazyLoader(@PropertyLazyLoader);
+  {$ENDIF}
+
   AProps := AFile.AssignedProperties;
 
   // Omit properties that are already assigned.
@@ -560,7 +621,7 @@ begin
 
       if fpS_ISLNK(Attrs) then
       begin
-        FillLinkProperty(sFullPath, Attrs, LinkProperty);
+        FillLinkProperty(sFullPath, AFile, @FindData);
       end;
     end;
 
@@ -595,6 +656,7 @@ begin
     if ([fpAttributes,
          fpSize,
          fpModificationTime,
+         {$IFDEF DARWIN}fpCreationTime,{$ENDIF}
          fpChangeTime,
          fpLastAccessTime,
          fpOwner] * PropertiesToSet <> []) or
@@ -663,7 +725,7 @@ begin
     begin
       TypeProperty := TFileTypeProperty.Create;
       {$IF DEFINED(DARWIN)}
-      TypeProperty.Value:= GetFileDescription(sFullPath);
+      TypeProperty.Value:= TDarwinFileUtil.getDescription(sFullPath);
       {$ELSE}
       TypeProperty.Value:= GetFileMimeType(sFullPath);
       {$ENDIF}
@@ -715,12 +777,6 @@ begin
       CommentProperty.Value := FDescr.ReadDescription(sFullPath);
     end;
 
-{$IFDEF DARWIN}
-   if fpMacOSFinderTag in PropertiesToSet then begin
-     FinderTagProperty := uMyDarwin.getMacOSFinderTagFileProperty(sFullPath);
-   end;
-{$ENDIF}
-
     PropertiesToSet:= PropertiesToSet * fpVariantAll;
     for AProp in PropertiesToSet do
     begin
@@ -735,15 +791,11 @@ begin
   end;
 end;
 
-class function TFileSystemFileSource.GetFileSource: IFileSystemFileSource;
-var
-  aFileSource: IFileSource;
+class function TFileSystemFileSource.GetFileSource: IFileSource;
 begin
-  aFileSource := FileSourceManager.Find(TFileSystemFileSource, '');
-  if not Assigned(aFileSource) then
-    Result := TFileSystemFileSource.Create
-  else
-    Result := aFileSource as IFileSystemFileSource;
+  Result:= FileSourceManager.Find(TFileSystemFileSource, '');
+  if not Assigned(Result) then
+    Result := TFileSystemFileSource.Create;
 end;
 
 function TFileSystemFileSource.GetOperationsTypes: TFileSourceOperationTypes;
@@ -767,7 +819,8 @@ end;
 function TFileSystemFileSource.GetProperties: TFileSourceProperties;
 begin
   Result := [
-    fspDirectAccess, fspListFlatView, fspNoneParent
+    fspDirectAccess, fspListFlatView, fspNoneParent,
+    fspSearchable, fspSynchronizable, fspSaveableLoadable
 {$IFDEF UNIX}
   , fspCaseSensitive
 {$ENDIF}
@@ -782,11 +835,14 @@ begin
 end;
 
 function TFileSystemFileSource.SetCurrentWorkingDirectory(NewDir: String): Boolean;
+var
+  realPath: String;
 begin
-  if not mbDirectoryExists(NewDir) then
+  realPath:= self.GetRealPath(NewDir);
+  if not mbDirectoryExists(realPath) then
     Result := False
   else
-    Result := mbSetCurrentDir(NewDir);
+    Result := mbSetCurrentDir(realPath);
 end;
 
 procedure TFileSystemFileSource.DoReload(const PathsToReload: TPathsArray);
@@ -827,8 +883,11 @@ begin
 end;
 
 function TFileSystemFileSource.CreateDirectory(const Path: String): Boolean;
+var
+  realPath: String;
 begin
-  Result := mbCreateDir(Path);
+  realPath:= self.GetRealPath(Path);
+  Result := mbCreateDir(realPath);
   if Result then
   begin
     if (log_dir_op in gLogOptions) and (log_success in gLogOptions) then
@@ -840,9 +899,27 @@ begin
   end;
 end;
 
-function TFileSystemFileSource.FileSystemEntryExists(const Path: String): Boolean;
+function TFileSystemFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
+var
+  realPath: String;
+  exists: Boolean;
 begin
-  Result:= mbFileSystemEntryExists(Path);
+  Result:= TFileSourceExistsResult.notExist;
+  if Options = [] then
+    Exit;
+
+  realPath:= self.GetRealPath(Path);
+  if Options = [TFileSourceExistsOption.needFile] then
+    exists:= mbFileExists(realPath)
+  else if Options = [TFileSourceExistsOption.needDir] then
+    exists:= mbDirectoryExists(realPath)
+  else
+    exists:= mbFileSystemEntryExists(realPath);
+
+  if exists then
+    Result:= TFileSourceExistsResult.exists;
 end;
 
 function TFileSystemFileSource.GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean;
@@ -856,15 +933,16 @@ begin
           + [fpSize,
              fpAttributes,
              fpModificationTime,
-             {$IF DEFINED(MSWINDOWS)}
+             {$IF DEFINED(MSWINDOWS) or DEFINED(DARWIN)}
              fpCreationTime,
-             {$ELSE}
+             {$ENDIF}
+             {$IF not DEFINED(MSWINDOWS)}
              fpChangeTime,
              {$ENDIF}
              fpLastAccessTime,
              uFileProperty.fpLink
              {$IF DEFINED(DARWIN)}
-             ,fpMacOSFinderTag
+             ,fpMacOSSpecific
              {$ENDIF}
             ];
 end;
@@ -875,7 +953,7 @@ begin
           + [fpSize,
              fpAttributes,
              fpModificationTime,
-             {$IF DEFINED(MSWINDOWS)}
+             {$IF DEFINED(MSWINDOWS) or DEFINED(DARWIN)}
              fpCreationTime,
              {$ENDIF}
              fpChangeTime,
@@ -888,7 +966,7 @@ begin
              , fpCompressedSize
              {$ENDIF}
              {$IF DEFINED(DARWIN)}
-             ,fpMacOSFinderTag
+             ,fpMacOSSpecific
              {$ENDIF}
              ] + fpVariantAll;
 {$IF DEFINED(LINUX)}
@@ -1030,6 +1108,56 @@ begin
                 theNewProperties);
 end;
 
+{ TFileSystemFileSourceProcessor }
+
+procedure TFileSystemFileSourceProcessor.consultCopyOperation( var params: TFileSourceConsultParams );
+var
+  sourceFS: IFileSource;
+  targetFS: IFileSource;
+
+  procedure doSource;
+  begin
+    // If same file source and address
+    if isCompatibleFileSourceForCopyOperation( sourceFS, targetFS ) then begin
+      params.resultFS:= sourceFS;
+    end else if fsoCopyIn in targetFS.GetOperationsTypes then begin
+      params.resultOperationType:= fsoCopyIn;
+      params.resultFS:= targetFS;
+    end else begin
+      params.consultResult:= fscrNotSupported;
+    end;
+  end;
+
+  procedure doTarget;
+  begin
+    if fsoCopyOut in sourceFS.GetOperationsTypes then begin
+      params.consultResult:= fscrSuccess;
+      params.resultOperationType:= fsoCopyOut;
+      params.resultFS:= sourceFS;
+      params.operationTemp:= False;
+    end
+  end;
+
+begin
+  sourceFS:= params.sourceFS;
+  targetFS:= params.targetFS;
+
+  if params.phase=TFileSourceConsultPhase.source then
+    doSource
+  else
+    doTarget;
+end;
+
+procedure TFileSystemFileSourceProcessor.consultOperation( var params: TFileSourceConsultParams );
+begin
+  case params.operationType of
+    fsoCopy:
+      self.consultCopyOperation( params );
+    else
+      Inherited;
+  end;
+end;
+
 { TFileSystemFileSourceConnection }
 
 procedure TFileSystemFileSourceConnection.SetCurrentPath(NewPath: String);
@@ -1041,6 +1169,14 @@ begin
 
   inherited SetCurrentPath(NewPath);
 end;
+
+initialization
+  fileSystemFileSourceWatcher:= TFileSystemFileSourceWatcher.Create;
+  fileSystemFileSourceProcessor:= TFileSystemFileSourceProcessor.Create;
+
+finalization
+  FreeAndNil( fileSystemFileSourceWatcher );
+  FreeAndNil( fileSystemFileSourceProcessor );
 
 end.
 

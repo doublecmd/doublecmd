@@ -35,13 +35,14 @@ type
 
       class function IsSupportedPath(const Path: String): Boolean; override;
 
+      function GetProcessor: TFileSourceProcessor; override;
       function GetPathType(sPath : String): TPathType; override;
       function CreateDirectory(const Path: String): Boolean; override;
-      function FileSystemEntryExists(const Path: String): Boolean; override;
+      function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; override;
       function GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean; override;
 
       class function CreateFile(const APath: String): TFile; override;
-      class function CreateFile(const APath: String; AFolder: PGFile; AFileInfo: PGFileInfo): TFile; virtual;
+      class function CreateFile(const APath: String; AFolder, AFile: PGFile; AFileInfo: PGFileInfo): TFile; virtual;
 
       procedure Reload(const PathsToReload: TPathsArray); override;
       function GetParentDir(sPath : String): String; override;
@@ -79,7 +80,46 @@ uses
   DCFileAttributes, DCDateTimeUtils, uGioListOperation, uGioCopyOperation,
   uGioDeleteOperation, uGioExecuteOperation, uGioCreateDirectoryOperation,
   uGioMoveOperation, uGioSetFilePropertyOperation, uDebug, fGioAuthDlg,
-  DCBasicTypes, uShowMsg, uGioCalcStatisticsOperation, uGio;
+  DCBasicTypes, uShowMsg, uGioCalcStatisticsOperation, uGio, uFileSourceManager,
+  uGioFileSourceUtil;
+
+type
+
+  { TGioFileSourceProcessor }
+
+  TGioFileSourceProcessor = class(TDefaultFileSourceProcessor)
+    procedure consultOperation(var params: TFileSourceConsultParams); override;
+  end;
+
+var
+  GioFileSourceProcessor: TGioFileSourceProcessor;
+
+{ TGioFileSourceProcessor }
+
+procedure TGioFileSourceProcessor.consultOperation(var params: TFileSourceConsultParams);
+var
+  sourceFS: IFileSource;
+  targetFS: IFileSource;
+begin
+  if params.operationType = fsoCopy then
+  begin
+    if params.phase <> TFileSourceConsultPhase.source then
+      Exit;
+
+    sourceFS:= params.sourceFS;
+    targetFS:= params.targetFS;
+
+    // If same file source
+    if (fsoCopy in sourceFS.GetOperationsTypes) and
+       (fsoCopy in targetFS.GetOperationsTypes) and
+       sourceFS.ClassName.Equals(targetFS.ClassName) then
+    begin
+      params.resultFS:= params.targetFS;
+      Exit;
+    end;
+  end;
+  inherited consultOperation(params);
+end;
 
 { TGioFileSource }
 
@@ -100,26 +140,31 @@ begin
     ModificationTimeProperty := TFileModificationDateTimeProperty.Create;
     CreationTimeProperty := TFileCreationDateTimeProperty.Create;
     LastAccessTimeProperty := TFileLastAccessDateTimeProperty.Create;
-    LinkProperty := TFileLinkProperty.Create;
+    LinkProperty := TGioLinkProperty.Create;
     OwnerProperty := TFileOwnerProperty.Create;
     TypeProperty := TFileTypeProperty.Create;
     CommentProperty := TFileCommentProperty.Create;
   end;
 end;
 
-class function TGioFileSource.CreateFile(const APath: String; AFolder: PGFile;
-  AFileInfo: PGFileInfo): TFile;
+class function TGioFileSource.CreateFile(const APath: String; AFolder,
+  AFile: PGFile; AFileInfo: PGFileInfo): TFile;
 var
   Addr: TURI;
-  AFile: PGFile;
   ATarget: Pgchar;
+  APathType: TPathType;
   AFileType: TGFileType;
+  AFileTime: TFileTimeEx;
   ASymlinkInfo: PGFileInfo;
 begin
   Result:= CreateFile(APath);
   Result.Name:= g_file_info_get_name(AFileInfo);
+  TGioLinkProperty(Result.LinkProperty).Item:= AFile;
   Result.Attributes:= g_file_info_get_attribute_uint32(AFileInfo, FILE_ATTRIBUTE_UNIX_MODE);
-  Result.ModificationTime:= UnixFileTimeToDateTime(g_file_info_get_attribute_uint64 (AFileInfo, FILE_ATTRIBUTE_TIME_MODIFIED));
+  AFileTime.sec:= Int64(g_file_info_get_attribute_uint64(AFileInfo, FILE_ATTRIBUTE_TIME_MODIFIED));
+  AFileTime.nanosec:= Int64(g_file_info_get_attribute_uint32(AFileInfo, FILE_ATTRIBUTE_TIME_MODIFIED_USEC)) * 1000;
+
+  Result.ModificationTime:= UnixFileTimeToDateTimeEx(AFileTime);
 
   if g_file_info_has_attribute(AFileInfo, FILE_ATTRIBUTE_STANDARD_SIZE) then
     Result.Size:= g_file_info_get_size(AFileInfo)
@@ -141,22 +186,34 @@ begin
       Result.LinkProperty.IsValid := Assigned(ATarget);
       if Assigned(ATarget) then
       begin
-        AFile:= g_file_get_child(AFolder, ATarget);
-
-        ASymlinkInfo := g_file_query_info (AFile, FILE_ATTRIBUTE_STANDARD_TYPE,
-                                           G_FILE_QUERY_INFO_NONE, nil, nil);
-
         Result.LinkProperty.LinkTo := ATarget;
-        Result.LinkProperty.IsValid := Assigned(ASymlinkInfo);
+        APathType:= DCStrUtils.GetPathType(Result.LinkProperty.LinkTo);
 
-        if (Result.LinkProperty.IsValid) then
-        begin
-          AFileType:= g_file_info_get_file_type(ASymlinkInfo);
-          Result.LinkProperty.IsLinkToDirectory := (AFileType = G_FILE_TYPE_DIRECTORY);
-          if Result.LinkProperty.IsLinkToDirectory then Result.Size := 0;
-          g_object_unref(ASymlinkInfo);
+        if (APathType <> ptAbsolute) then
+          AFile:= g_file_get_child(AFolder, ATarget)
+        else begin
+          Addr:= ParseURI(APath);
+          Addr.Path:= Result.LinkProperty.LinkTo;
+          AFile:= GioNewFile(EncodeURI(Addr));
         end;
-        g_object_unref(PGObject(AFile));
+        Result.LinkProperty.IsValid:= Assigned(AFile);
+
+        if Result.LinkProperty.IsValid then
+        begin
+          ASymlinkInfo := g_file_query_info (AFile, FILE_ATTRIBUTE_STANDARD_TYPE,
+                                             G_FILE_QUERY_INFO_NONE, nil, nil);
+
+          Result.LinkProperty.IsValid := Assigned(ASymlinkInfo);
+
+          if (Result.LinkProperty.IsValid) then
+          begin
+            AFileType:= g_file_info_get_file_type(ASymlinkInfo);
+            Result.LinkProperty.IsLinkToDirectory := (AFileType = G_FILE_TYPE_DIRECTORY);
+            if Result.LinkProperty.IsLinkToDirectory then Result.Size := 0;
+            g_object_unref(ASymlinkInfo);
+          end;
+          g_object_unref(PGObject(AFile));
+        end;
       end;
     end
   else if AFileType in [G_FILE_TYPE_SHORTCUT, G_FILE_TYPE_MOUNTABLE] then
@@ -371,6 +428,11 @@ begin
   end;
 end;
 
+function TGioFileSource.GetProcessor: TFileSourceProcessor;
+begin
+  Result:= GioFileSourceProcessor;
+end;
+
 function TGioFileSource.GetPathType(sPath: String): TPathType;
 begin
   if (Pos('://', sPath) > 0) then
@@ -394,19 +456,38 @@ begin
   g_object_unref(PGObject(AGFile));
 end;
 
-function TGioFileSource.FileSystemEntryExists(const Path: String): Boolean;
+function TGioFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
 var
   AGFile: PGFile;
   TargetPath: String;
+  fileType: TGFileType;
+  exists: Boolean;
 begin
+  Result:= TFileSourceExistsResult.notExist;
+  if Options = [] then
+    Exit;
+
   if StrBegins(Path, FCurrentAddress) then
     TargetPath := Path
   else begin
     TargetPath := FCurrentAddress + Path;
   end;
+
   AGFile := GioNewFile(TargetPath);
-  Result := g_file_query_exists (AGFile, nil);
+  fileType := g_file_query_file_type(AGFile, G_FILE_QUERY_INFO_NONE, nil);
   g_object_unref(PGObject(AGFile));
+
+  if Options = [TFileSourceExistsOption.needFile] then
+    exists:= fileType=G_FILE_TYPE_REGULAR
+  else if Options = [TFileSourceExistsOption.needDir] then
+    exists:= fileType=G_FILE_TYPE_DIRECTORY
+  else
+    exists:= True;
+
+  if exists then
+    Result:= TFileSourceExistsResult.exists;
 end;
 
 function TGioFileSource.GetFreeSpace(Path: String; out FreeSize, TotalSize: Int64): Boolean;
@@ -448,7 +529,7 @@ end;
 
 function TGioFileSource.GetProperties: TFileSourceProperties;
 begin
-  Result:=inherited GetProperties;
+  Result := [fspVirtual, fspSynchronizable];
 end;
 
 function TGioFileSource.CreateListOperation(TargetPath: String): TFileSourceOperation;
@@ -544,5 +625,11 @@ begin
   if not StrBegins(theTargetFiles.Path, FCurrentAddress) then theTargetFiles.Path:= FCurrentAddress + theTargetFiles.Path;
   Result := TGioSetFilePropertyOperation.Create(TargetFileSource, theTargetFiles, theNewProperties);
 end;
+
+initialization
+  GioFileSourceProcessor:= TGioFileSourceProcessor.Create;
+
+finalization
+  GioFileSourceProcessor.Free;
 
 end.

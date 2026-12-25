@@ -8,12 +8,13 @@ uses
   Classes, SysUtils, DCStrUtils, uFile, uFileSource, uFileSourceOperation,
   uFileSourceCopyOperation, uFileSystemUtil, uFileSourceOperationOptions,
   uFileSourceTreeBuilder, uGioFileSource, uGLib2, uGio2, uLog, uGlobs,
-  uFileSourceOperationUI;
+  uFileSourceOperationUI, uFileProperty;
 
 const
   CONST_DEFAULT_QUERY_INFO_ATTRIBUTES = FILE_ATTRIBUTE_STANDARD_TYPE + ',' + FILE_ATTRIBUTE_STANDARD_NAME + ',' +
                                         FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME + ',' + FILE_ATTRIBUTE_STANDARD_SIZE + ',' +
                                         FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET + ',' + FILE_ATTRIBUTE_TIME_MODIFIED + ',' +
+                                        FILE_ATTRIBUTE_TIME_MODIFIED_USEC + ',' +
                                         FILE_ATTRIBUTE_TIME_ACCESS + ',' + FILE_ATTRIBUTE_TIME_CREATED + ',' +
                                         FILE_ATTRIBUTE_UNIX_MODE + ',' + FILE_ATTRIBUTE_UNIX_UID + ',' +
                                         FILE_ATTRIBUTE_UNIX_GID + ',' + FILE_ATTRIBUTE_STANDARD_TARGET_URI;
@@ -21,6 +22,18 @@ const
 type
   TUpdateStatisticsFunction = procedure(var NewStatistics: TFileSourceCopyOperationStatistics) of object;
   TCopyMoveFileFunction = function(source: PGFile; destination: PGFile; flags: TGFileCopyFlags; cancellable: PGCancellable; progress_callback: TGFileProgressCallback; progress_callback_data: gpointer; error: PPGError): gboolean; cdecl;
+
+  { TGioLinkProperty }
+
+  TGioLinkProperty = class(TFileLinkProperty)
+  private
+    FItem: PGFile;
+  public
+    destructor Destroy; override;
+    function Clone: TFileLinkProperty; override;
+    procedure CloneTo(FileProperty: TFileProperty); override;
+    property Item: PGFile read FItem write FItem;
+  end;
 
   { TGioTreeBuilder }
 
@@ -62,6 +75,7 @@ type
 
     procedure ShowError(const Message: String; AError: PGError);
     procedure LogMessage(sMessage: String; logOptions: TLogOptions; logMsgType: TLogMsgType);
+    procedure CopyProperties(SourceFile: TFile; TargetFile: PGFile);
     function ProcessNode(aFileTreeNode: TFileTreeNode; CurrentTargetPath: String): Boolean;
     function ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
     function ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
@@ -104,6 +118,7 @@ type
 
 procedure ShowError(AError: PGError);
 procedure FreeAndNil(var AError: PGError); overload;
+function GioNewFile(AFile: TFile): PGFile; overload;
 
 procedure FillAndCount(Files: TFiles; CountDirs: Boolean; out NewFiles: TFiles;
                        out FilesCount: Int64; out FilesSize: Int64);
@@ -111,13 +126,22 @@ procedure FillAndCount(Files: TFiles; CountDirs: Boolean; out NewFiles: TFiles;
 implementation
 
 uses
-  Forms, StrUtils, DCDateTimeUtils, uDCUtils, uFileProperty,
+  Forms, Math, DateUtils, DCBasicTypes, DCDateTimeUtils, uDCUtils,
   uShowMsg, uLng, uGObject2, uGio, DCFileAttributes;
 
 procedure ShowError(AError: PGError);
 begin
   msgError(nil, AError^.message);
   g_error_free(AError);
+end;
+
+function GioNewFile(AFile: TFile): PGFile;
+begin
+  if AFile.LinkProperty is TGioLinkProperty then
+    Result:= g_file_dup(TGioLinkProperty(AFile.LinkProperty).Item)
+  else begin
+    Result:= uGio.GioNewFile(AFile.FullPath);
+  end;
 end;
 
 procedure FillAndCount(Files: TFiles; CountDirs: Boolean; out NewFiles: TFiles;
@@ -128,6 +152,7 @@ var
 
   procedure FillAndCountRec(const srcPath: String);
   var
+    AChild: PGFile;
     AFolder: PGFile;
     AInfo: PGFileInfo;
     AFileName: Pgchar;
@@ -148,7 +173,8 @@ var
 
           if (aFileName <> '.') and (aFileName <> '..') then
           begin
-            aFile:= TGioFileSource.CreateFile(srcPath, AFolder, AInfo);
+            AChild:= g_file_enumerator_get_child(AFileEnum, AInfo);
+            aFile:= TGioFileSource.CreateFile(srcPath, AFolder, AChild, AInfo);
             NewFiles.Add(aFile);
 
             if aFile.IsLink then
@@ -241,6 +267,33 @@ begin
   end;
 end;
 
+{ TGioLinkProperty }
+
+destructor TGioLinkProperty.Destroy;
+begin
+  inherited Destroy;
+  if Assigned(FItem) then g_object_unref(PGObject(FItem));
+end;
+
+function TGioLinkProperty.Clone: TFileLinkProperty;
+begin
+  Result := TGioLinkProperty.Create;
+  CloneTo(Result);
+end;
+
+procedure TGioLinkProperty.CloneTo(FileProperty: TFileProperty);
+begin
+  if Assigned(FileProperty) then
+  begin
+    inherited CloneTo(FileProperty);
+
+    if (FileProperty is TGioLinkProperty) and Assigned(FItem) then
+    begin
+      TGioLinkProperty(FileProperty).FItem := g_file_dup(Self.FItem);
+    end;
+  end;
+end;
+
 { TGioTreeBuilder }
 
 procedure TGioTreeBuilder.AddLinkTarget(aFile: TFile; CurrentNode: TFileTreeNode);
@@ -262,6 +315,7 @@ procedure TGioTreeBuilder.AddFilesInDirectory(srcPath: String;
   CurrentNode: TFileTreeNode);
 var
   AFile: TFile;
+  AChild: PGFile;
   AFolder: PGFile;
   AInfo: PGFileInfo;
   AError: PGError = nil;
@@ -277,7 +331,8 @@ begin
       while Assigned(AInfo) do
       begin
         CheckOperationState;
-        AFile:= TGioFileSource.CreateFile(srcPath, AFolder, AInfo);
+        AChild:= g_file_enumerator_get_child(AFileEnum, AInfo);
+        AFile:= TGioFileSource.CreateFile(srcPath, AFolder, AChild, AInfo);
         g_object_unref(AInfo);
         AddItem(aFile, CurrentNode);
         AInfo:= g_file_enumerator_next_file(AFileEnum, nil, @AError);
@@ -331,6 +386,18 @@ begin
   end;
 end;
 
+procedure TGioOperationHelper.CopyProperties(SourceFile: TFile;
+  TargetFile: PGFile);
+var
+  AFileTime: TFileTimeEx;
+begin
+  AFileTime:= DateTimeToUnixFileTimeEx(SourceFile.ModificationTime);
+  g_file_set_attribute_uint64(TargetFile, FILE_ATTRIBUTE_TIME_MODIFIED,
+                              guint64(AFileTime.sec), G_FILE_QUERY_INFO_NONE, nil, nil);
+  g_file_set_attribute_uint32(TargetFile, FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
+                              guint32(Round(Extended(AFileTime.nanosec) / 1000.0)), G_FILE_QUERY_INFO_NONE, nil, nil);
+end;
+
 function TGioOperationHelper.ProcessNode(aFileTreeNode: TFileTreeNode;
   CurrentTargetPath: String): Boolean;
 var
@@ -350,7 +417,7 @@ begin
     if FRenamingRootDir and (aFile = FRootDir) then
       TargetName := CurrentTargetPath + FRenameMask
     else if FRenamingFiles then
-      TargetName := CurrentTargetPath + ApplyRenameMask(aFile, FRenameNameMask, FRenameExtMask)
+      TargetName := CurrentTargetPath + ApplyRenameMask(FGioFileSource, aFile, FRenameNameMask, FRenameExtMask)
     else
       TargetName := CurrentTargetPath + aFile.Name;
 
@@ -388,7 +455,7 @@ var
 begin
   NodeData := aNode.Data as TFileTreeNodeData;
 
-  SourceFile:= GioNewFile(aNode.TheFile.FullPath);
+  SourceFile:= GioNewFile(aNode.TheFile);
   TargetFile:= GioNewFile(AbsoluteTargetFileName);
   try
   // If some files will not be moved then source directory cannot be deleted.
@@ -423,6 +490,8 @@ begin
           begin
             // Copy/Move all files inside.
             Result := ProcessNode(aNode, IncludeTrailingPathDelimiter(AbsoluteTargetFileName));
+            // Copy attributes after copy/move directory contents, because this operation can change date/time
+            CopyProperties(aNode.TheFile, TargetFile);
           end
           else
           begin
@@ -470,7 +539,7 @@ begin
   FOldDoneBytes:= FStatistics.DoneBytes;
 
   FCancel:= g_cancellable_new();
-  SourceFile:= GioNewFile(aNode.TheFile.FullPath);
+  SourceFile:= GioNewFile(aNode.TheFile);
   TargetFile:= GioNewFile(AbsoluteTargetFileName);
 
   try
@@ -587,7 +656,7 @@ var
 
 begin
   repeat
-    AInfo:= g_file_query_info(aTargetFile, FILE_ATTRIBUTE_STANDARD_TYPE + ',' +  FILE_ATTRIBUTE_STANDARD_SIZE +','+ FILE_ATTRIBUTE_TIME_MODIFIED, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, nil, nil);
+    AInfo:= g_file_query_info(aTargetFile, FILE_ATTRIBUTE_STANDARD_TYPE + ',' +  FILE_ATTRIBUTE_STANDARD_SIZE +','+ FILE_ATTRIBUTE_TIME_MODIFIED + ',' + FILE_ATTRIBUTE_TIME_MODIFIED_USEC, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, nil, nil);
 
     if Assigned(AInfo) then
     begin
@@ -705,8 +774,23 @@ var
   Message: String;
 
   function OverwriteOlder: TFileSourceOperationOptionFileExists;
+  var
+    ATime: TDateTime;
+    AFileTime: TFileTimeEx;
   begin
-    if aFile.ModificationTime > UnixFileTimeToDateTime(g_file_info_get_attribute_uint64(aTargetInfo, FILE_ATTRIBUTE_TIME_MODIFIED)) then
+    ATime:= aFile.ModificationTime;
+    AFileTime.sec:= Int64(g_file_info_get_attribute_uint64(aTargetInfo, FILE_ATTRIBUTE_TIME_MODIFIED));
+    AFileTime.nanosec:= Int64(g_file_info_get_attribute_uint32(aTargetInfo, FILE_ATTRIBUTE_TIME_MODIFIED_USEC)) * 1000;
+    // Some file systems does not support milliseconds, compare only seconds in this case
+    if AFileTime.nanosec = 0 then
+    begin
+      ATime:= RecodeMilliSecond(ATime, 0);
+    end
+    else if (MilliSecondOfTheSecond(ATime) = 0) then
+    begin
+      AFileTime.nanosec:= 0;
+    end;
+    if CompareDateTime(ATime, UnixFileTimeToDateTimeEx(AFileTime)) = GreaterThanValue then
       Result := fsoofeOverwrite
     else
       Result := fsoofeSkip;

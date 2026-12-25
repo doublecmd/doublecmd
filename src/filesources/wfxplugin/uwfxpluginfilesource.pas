@@ -6,7 +6,7 @@ unit uWfxPluginFileSource;
 interface
 
 uses
-  Classes, SysUtils, URIParser, uWFXModule, WfxPlugin,
+  Classes, SysUtils, URIParser, Graphics, uWFXModule, WfxPlugin,
   uFile, uFileSourceProperty, uFileSourceOperationTypes,
   uFileProperty, uFileSource, uFileSourceOperation;
 
@@ -94,6 +94,9 @@ type
     constructor Create(aModuleFileName, aPluginRootName: String); reintroduce;
     destructor Destroy; override;
 
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; override;
+    function SetCurrentWorkingDirectory(NewDir: String): Boolean; override;
+
     class function CreateFile(const APath: String): TFile; override;
     class function CreateFile(const APath: String; FindData: TWfxFindData): TFile; overload;
 
@@ -129,6 +132,9 @@ type
     function GetLocalName(var aFile: TFile): Boolean; override;
     function CreateDirectory(const Path: String): Boolean; override;
     function GetDefaultView(out DefaultView: TFileSourceFields): Boolean; override;
+
+    function GetCustomIcon(aFile: TFile; AIconSize: Integer; out AIcon: TBitmap): PtrInt; override;
+    function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; override;
 
     class function IsSupportedPath(const Path: String): Boolean; override;
     class function CreateByRootName(aRootName: String): IWfxPluginFileSource;
@@ -170,7 +176,8 @@ uses
   uWfxPluginCopyInOperation, uWfxPluginCopyOutOperation,  uWfxPluginMoveOperation, uVfsModule,
   uWfxPluginExecuteOperation, uWfxPluginListOperation, uWfxPluginCreateDirectoryOperation,
   uWfxPluginDeleteOperation, uWfxPluginSetFilePropertyOperation, uWfxPluginCopyOperation,
-  DCConvertEncoding, uWfxPluginCalcStatisticsOperation, uFileFunctions;
+  DCConvertEncoding, uWfxPluginCalcStatisticsOperation, uFileFunctions, uPixMapManager,
+  uFileSourceUtil;
 
 const
   connCopyIn      = 0;
@@ -526,6 +533,108 @@ begin
   inherited Destroy;
 end;
 
+function TWfxPluginFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions ): TFileSourceExistsResult;
+
+  // faster
+  // return True: the directory exists and it's not empty directories
+  // return False: no entry / empty directory / regular file
+  function notEmptyDirExists(out errorCode: Integer): Boolean;
+  var
+    findData: TWfxFindData;
+    handle: THandle;
+  begin
+    Result:= False;
+    handle:= WfxModule.WfxFindFirst(Path, findData, errorCode);
+    if handle = wfxInvalidHandle then
+      Exit;
+    WfxModule.FsFindClose(handle);
+    Result:= True;
+  end;
+
+  // slower
+  function getFile: TFile;
+  var
+    parentDir: String;
+    filename: String;
+    findData: TWfxFindData;
+    handle: THandle;
+  begin
+    Result:= nil;
+    parentDir:= DCStrUtils.GetParentDir(Path);
+    filename:= DCStrUtils.ExtractFileNameEx(ExcludeTrailingPathDelimiter(Path));
+    handle:= WfxModule.WfxFindFirst(parentDir, findData);
+    if handle = wfxInvalidHandle then
+      Exit;
+    try
+      repeat
+        if findData.FileName <> filename then
+          continue;
+        Result:= self.CreateFile(Path, findData);
+        Exit;
+      until (not WfxModule.WfxFindNext(handle, findData));
+    finally
+      WfxModule.FsFindClose(handle);
+    end;
+  end;
+
+  // connections in the plugin root are not marked as directories,
+  // so an empty connection can be recognized by the error code only
+  function isEmptyConnection(const errorCode: Integer): Boolean;
+  begin
+    Result:= (errorCode = ERROR_NO_MORE_FILES) and
+             (DCStrUtils.GetParentDir(Path) = PathDelim);
+  end;
+
+var
+  exists: Boolean;
+  errorCode: Integer = 0;
+  f: TFile = nil;
+begin
+  Result:= TFileSourceExistsResult.notExist;
+  if Options = [] then
+    Exit;
+  if Path = EmptyStr then
+    Exit;
+
+  if Path = PathDelim then begin
+    if TFileSourceExistsOption.needDir in Options then
+      Result:= TFileSourceExistsResult.exists;
+    Exit;
+  end;
+
+  // note: notEmptyDirExists() should run much faster than getFile()
+  exists:= False;
+  if TFileSourceExistsOption.needDir in Options then
+    exists:= notEmptyDirExists(errorCode);
+
+  if NOT exists then
+    f:= getFile;
+
+  if NOT exists and Assigned(f) then begin
+    if TFileSourceExistsOption.needDir in Options then
+      exists:= f.IsDirectory or isEmptyConnection(errorCode);
+  end;
+
+  if NOT exists and Assigned(f) then begin
+    if TFileSourceExistsOption.needFile in Options then
+      exists:= NOT f.IsDirectory;
+  end;
+
+  f.Free;
+
+  if exists then
+    Result:= TFileSourceExistsResult.exists;
+end;
+
+function TWfxPluginFileSource.SetCurrentWorkingDirectory(NewDir: String): Boolean;
+begin
+  Result := False;
+  if Length(NewDir) > 0 then
+    Result:= DirectoryExists(self, NewDir);
+end;
+
 class function TWfxPluginFileSource.CreateFile(const APath: String): TFile;
 begin
   Result := TFile.Create(APath);
@@ -572,7 +681,6 @@ begin
     SizeProperty := TFileSizeProperty.Create(FindData.FileSize);
     SizeProperty.IsValid := (FindData.FileSize >= 0);
     ModificationTimeProperty := TFileModificationDateTimeProperty.Create(FindData.LastWriteTime);
-    ModificationTimeProperty.IsValid := (FindData.LastWriteTime <= SysUtils.MaxDateTime);
     LastAccessTimeProperty := TFileLastAccessDateTimeProperty.Create(FindData.LastAccessTime);
     CreationTimeProperty := TFileCreationDateTimeProperty.Create(FindData.CreationTime);
 
@@ -630,7 +738,7 @@ end;
 
 function TWfxPluginFileSource.GetProperties: TFileSourceProperties;
 begin
-  Result := [fspUsesConnections, fspListOnMainThread];
+  Result := [fspUsesConnections, fspSynchronizable];
   with FWfxModule do
   begin
     if Assigned(FsLinksToLocalFiles) and FsLinksToLocalFiles() then
@@ -643,6 +751,8 @@ begin
       if (BackgroundFlags and BG_DOWNLOAD = 0) then
         Result:= Result + [fspCopyOutOnMainThread];
     end;
+    if Assigned(FsExtractCustomIcon) or Assigned(FsExtractCustomIconW) then
+      Result := Result + [fspCustomIcon];
     if Assigned(FsContentGetDefaultView) or Assigned(FsContentGetDefaultViewW) then
       Result := Result + [fspDefaultView];
   end;
@@ -932,12 +1042,16 @@ begin
 end;
 
 function TWfxPluginFileSource.CreateDirectory(const Path: String): Boolean;
+var
+  parentPath: String;
 begin
-  Result:= WfxModule.WfxMkDir(ExtractFilePath(Path), Path) = WFX_SUCCESS;
+  parentPath:= ExtractFilePath(Path);
+  Result:= WfxModule.WfxMkDir(parentPath, Path) = WFX_SUCCESS;
   if Result then
   begin
     if (log_vfs_op in gLogOptions) and (log_success in gLogOptions) then
-      logWrite(Format(rsMsgLogSuccess + rsMsgLogMkDir, [Path]), lmtSuccess)
+      logWrite(Format(rsMsgLogSuccess + rsMsgLogMkDir, [Path]), lmtSuccess);
+    self.Reload(parentPath);
   end
   else begin
     if (log_vfs_op in gLogOptions) and (log_errors in gLogOptions) then
@@ -948,6 +1062,58 @@ end;
 function TWfxPluginFileSource.GetDefaultView(out DefaultView: TFileSourceFields): Boolean;
 begin
   Result:= FWFXModule.WfxContentGetDefaultView(DefaultView);
+end;
+
+function TWfxPluginFileSource.GetCustomIcon(aFile: TFile; AIconSize: Integer;
+  out AIcon: TBitmap): PtrInt;
+var
+  Status: Integer;
+  TheIcon: TWfxIcon;
+  AIconName: String;
+  UniqueName: String;
+begin
+  AIconName:= aFile.FullPath;
+  if aFile.IsDirectory then AIconName+= PathDelim;
+  Status:= FWfxModule.WfxExtractCustomIcon(AIconName, AIconSize, TheIcon);
+
+  if Status in [FS_ICON_EXTRACTED, FS_ICON_EXTRACTED_DESTROY] then
+  begin
+    if AIconName <> aFile.FullPath then
+    begin
+      case TheIcon.Format of
+        FS_ICON_FORMAT_HICON,
+        FS_ICON_FORMAT_BINARY:
+        begin
+          UniqueName:= FPluginRootName + AIconName;
+        end
+        else begin
+          UniqueName:= AIconName
+        end;
+      end;
+    end
+    else begin
+      UniqueName:= EmptyStr;
+    end;
+    Result:= PixmapManager.CheckAddPixmap(UniqueName, AIconSize, (Status = FS_ICON_EXTRACTED_DESTROY), @TheIcon, AIcon);
+  end
+  else begin
+    Result:= -1;
+    AIcon:= nil;
+  end;
+end;
+
+function TWfxPluginFileSource.GetCustomIcon(const path: String; const iconSize: Integer): TBitmap;
+var
+  aFile: TFile;
+  index: Integer;
+begin
+  aFile:= TFile.Create( path );
+  index:= self.GetCustomIcon( aFile, iconSize, Result );
+  aFile.Free;
+  if Assigned(result) then
+    Exit;
+  if index >= 0 then
+    Result:= PixMapManager.GetBitmap( index );
 end;
 
 class function TWfxPluginFileSource.IsSupportedPath(const Path: String): Boolean;
@@ -1169,7 +1335,7 @@ initialization
   WfxConnectionsLock := TCriticalSection.Create;
   WfxOperationsQueue := TObjectList.Create(False); // False = don't destroy operations (only store references)
   WfxOperationsQueueLock := TCriticalSection.Create;
-  RegisterVirtualFileSource('WfxPlugin', TWfxPluginFileSource, False);
+  RegisterVirtualFileSource('WfxPlugin', '', TWfxPluginFileSource, False);
 
 finalization
   FreeAndNil(WfxOperationList);

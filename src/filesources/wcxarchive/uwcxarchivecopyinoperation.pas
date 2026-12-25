@@ -12,6 +12,7 @@ uses
   uFileSourceOperation,
   uFile,
   uWcxModule,
+  uArchiveFileSource,
   uWcxArchiveFileSource,
   uArchiveCopyOperation,
   uFileSourceOperationUI,
@@ -26,7 +27,6 @@ type
 
   private
     FWcxArchiveFileSource: IWcxArchiveFileSource;
-    FFileList: TStringHashListUtf8;
 
     {en
       Convert TFiles into a string separated with #0 (format used by WCX).
@@ -37,8 +37,9 @@ type
     procedure LogMessage(const sMessage: String; logOptions: TLogOptions; logMsgType: TLogMsgType);
     procedure DeleteFiles(const aFiles: TFiles);
 
+    function doWcxPackFiles(const files: TFiles): Integer;
+
   protected
-    function Tar: Boolean;
     procedure SetProcessDataProc(hArcData: TArcHandle);
 
   protected
@@ -53,8 +54,6 @@ type
                        aTargetFileSource: IFileSource;
                        var theSourceFiles: TFiles;
                        aTargetPath: String); override;
-
-    destructor Destroy; override;
 
     procedure Initialize; override;
     procedure MainExecute; override;
@@ -72,7 +71,7 @@ implementation
 uses
   LazUTF8, FileUtil, DCStrUtils, uDCUtils, uLng,
   fWcxArchiveCopyOperationOptions, uFileSystemFileSource, DCOSUtils,
-  uTarWriter, uClassesEx, DCConvertEncoding, DCDateTimeUtils,
+  uClassesEx, DCConvertEncoding, DCDateTimeUtils,
   uArchiveFileSourceUtil;
 
 // ----------------------------------------------------------------------------
@@ -108,6 +107,15 @@ begin
       if Size > 0 then
       begin
         DoneBytes := DoneBytes + Size;
+
+        {
+          the calculation in FillAndCount() does not necessarily match that in plugins,
+          particularly regarding the handling of symlinks, so this check has been added
+          to prevent reporting an erroneous progress exceeding 100%
+        }
+        if DoneBytes > TotalBytes then
+          TotalBytes:= DoneBytes + 1;
+
         if TotalFiles = 1 then begin
           CurrentFileDoneBytes := DoneBytes;
           CurrentFileTotalBytes := TotalBytes;
@@ -171,8 +179,6 @@ begin
 
   FNeedsConnection:= (FWcxArchiveFileSource.WcxModule.BackgroundFlags and BACKGROUND_PACK = 0);
 
-  FFileList:= TStringHashListUtf8.Create(True);
-
   // Get initialized statistics; then we change only what is needed.
   FStatistics := RetrieveStatistics;
   with FStatistics do
@@ -183,115 +189,147 @@ begin
   end;
 end;
 
-destructor TWcxArchiveCopyInOperation.Destroy;
-var
-  Index: Integer;
-begin
-  inherited Destroy;
-
-  for Index:= 0 to FFileList.Count - 1 do
-  begin
-    TObject(FFileList.List[Index]^.Data).Free;
-  end;
-
-  FreeAndNil(FFileList);
-  FreeAndNil(FFullFilesTree);
-end;
-
 procedure TWcxArchiveCopyInOperation.Initialize;
-var
-  Index: Integer;
-  Item: TObjectEx;
-  AFileList: TList;
 begin
   // Is plugin allow multiple Operations?
   if FNeedsConnection then
     WcxCopyInOperationG := Self
   else
     WcxCopyInOperationT := Self;
+end;
 
-  // Gets full list of files (recursive)
-  FillAndCount(SourceFiles,
-               FFullFilesTree,
-               FStatistics.TotalFiles,
-               FStatistics.TotalBytes);
+function TWcxArchiveCopyInOperation.doWcxPackFiles(const files: TFiles): Integer;
+var
+  sDestPath: String;
+  currentFullFiles: TFiles = nil;
+  sFileList: String;
+  uselessTotalFiles: Int64;
+  uselessTotalBytes: Int64;
+begin
+  Result:= E_UNKNOWN;
+  sDestPath := ExcludeFrontPathDelimiter(TargetPath);
+  sDestPath := ExcludeTrailingPathDelimiter(sDestPath);
 
-  // Need to check file existence
-  if FFileExistsOption <> fsoofeOverwrite then
-  begin
-    AFileList:= FWcxArchiveFileSource.ArchiveFileList.LockList;
-    try
-      // Populate archive file list
-      for Index:= 0 to AFileList.Count - 1 do
-      begin
-        Item:= TObjectEx(AFileList[Index]).Clone;
-        FFileList.Add(UTF8LowerCase(TWcxHeader(Item).FileName), Item);
-      end;
-    finally
-      FWcxArchiveFileSource.ArchiveFileList.UnlockList;
+  try
+    if Assigned(FFullFilesTree) then begin
+      currentFullFiles:= FFullFilesTree;
+    end else begin
+      FillAndCount(files,
+                   currentFullFiles,
+                   uselessTotalFiles,
+                   uselessTotalBytes);
     end;
+
+    // Convert TFiles into String;
+    sFileList:= GetFileList(currentFullFiles);
+    if sFileList = #0 then begin
+      // if the target path is not empty, an empty subdirectory should be created.
+      // therefore, it should not return here.
+      if sDestPath = EmptyStr then
+        Exit;
+    end;
+
+    Result:= FWcxArchiveFileSource.WcxModule.WcxPackFiles(
+      FWcxArchiveFileSource.ArchiveFileName,
+      sDestPath, // no trailing path delimiter here
+      IncludeTrailingPathDelimiter(files.Path), // end with path delimiter here
+      sFileList,
+      PackingFlags);
+
+    // User aborted operation.
+    if Result = E_EABORTED then
+      RaiseAbortOperation;
+  finally
+    if currentFullFiles <> FFullFilesTree then
+      currentFullFiles.Free;
   end;
 end;
 
 procedure TWcxArchiveCopyInOperation.MainExecute;
+
+  function doPack: Boolean;
+  var
+    resultCode: Integer;
+    WcxModule: TWcxModule;
+  begin
+    Result:= False;
+    WcxModule := FWcxArchiveFileSource.WcxModule;
+
+    with FStatistics do
+    begin
+      if FTarBefore then CurrentFileDoneBytes := -1;
+      CurrentFileTo:= FWcxArchiveFileSource.ArchiveFileName;
+      UpdateStatistics(FStatistics);
+    end;
+
+    SetProcessDataProc(wcxInvalidHandle);
+    WcxModule.WcxSetChangeVolProc(wcxInvalidHandle);
+
+    resultCode:= ProcessFilesWithMultiRootPath( self.SourceFiles, @self.doWcxPackFiles );
+
+    // Check for errors.
+    if resultCode <> 0 then
+    begin
+      ShowError(Format(rsMsgLogError + rsMsgLogPack,
+                       [FWcxArchiveFileSource.ArchiveFileName +
+                        ' : ' + GetErrorMsg(resultCode)]), resultCode, [log_arc_op]);
+    end
+    else
+    begin
+      LogMessage(Format(rsMsgLogSuccess + rsMsgLogPack,
+                        [FWcxArchiveFileSource.ArchiveFileName]), [log_arc_op], lmtSuccess);
+
+      FStatistics.DoneFiles:= FStatistics.TotalFiles;
+      UpdateStatistics(FStatistics);
+      Result:= True;
+    end;
+  end;
+
 var
-  iResult: Integer;
-  sFileList: String;
-  sDestPath: String;
-  WcxModule: TWcxModule;
+  removeFiles: TFiles = nil;
+  success: Boolean;
 begin
-  // Put to TAR archive if needed
-  if FTarBefore and Tar then Exit;
+  // 1. calc statistics
+  FillAndCount( SourceFiles,
+                FFullFilesTree,
+                FStatistics.TotalFiles,
+                FStatistics.TotalBytes);
 
-  WcxModule := FWcxArchiveFileSource.WcxModule;
-
-  sDestPath := ExcludeFrontPathDelimiter(TargetPath);
-  sDestPath := ExcludeTrailingPathDelimiter(sDestPath);
-  sDestPath := sDestPath;
-
-  with FStatistics do
-  begin
-    if FTarBefore then CurrentFileDoneBytes := -1;
-    CurrentFileTo:= FWcxArchiveFileSource.ArchiveFileName;
-    UpdateStatistics(FStatistics);
+  // 2. if MultiRootPath, free FFullFilesTree, only retain statistics
+  if SourceFiles.Path = EmptyStr then begin
+    // in this case, FFullFilesTree is not useful, we will need to expand path by path
+    FreeAndNil( FFullFilesTree );
+    // sorting allows files from the same path to be grouped together,
+    // enabling the processing of more files at once.
+    SourceFiles.sort;
   end;
 
-  SetProcessDataProc(wcxInvalidHandle);
-  WcxModule.WcxSetChangeVolProc(wcxInvalidHandle);
+  try
+    // Put to TAR archive if needed
+    if FTarBefore then begin
+      // save SourceFiles first, it may be changed in Tar()
+      if (PackingFlags and PK_PACK_MOVE_FILES) <> 0 then
+        removeFiles:= SourceFiles.Clone;
 
-  // Convert TFiles into String;
-  sFileList:= GetFileList(FFullFilesTree);
-  // Nothing to pack (user skip all files)
-  if sFileList = #0 then Exit;
+      if self.Tar(FWcxArchiveFileSource, success) then  // Result = True means that TarAndZip is processed by WCX or fail
+        Exit;
 
-  iResult := WcxModule.WcxPackFiles(
-               FWcxArchiveFileSource.ArchiveFileName,
-               sDestPath, // no trailing path delimiter here
-               IncludeTrailingPathDelimiter(FFullFilesTree.Path), // end with path delimiter here
-               sFileList,
-               PackingFlags);
+      // .tar created, don't need PK_PACK_MOVE_FILES anymore in Wcx
+      if (PackingFlags and PK_PACK_MOVE_FILES) <> 0 then
+        PackingFlags:= PackingFlags - PK_PACK_MOVE_FILES;
+    end;
 
-  // Check for errors.
-  if iResult <> E_SUCCESS then
-  begin
-    // User aborted operation.
-    if iResult = E_EABORTED then RaiseAbortOperation;
-
-    ShowError(Format(rsMsgLogError + rsMsgLogPack,
-                     [FWcxArchiveFileSource.ArchiveFileName +
-                      ' : ' + GetErrorMsg(iResult)]), iResult, [log_arc_op]);
-  end
-  else
-  begin
-    LogMessage(Format(rsMsgLogSuccess + rsMsgLogPack,
-                      [FWcxArchiveFileSource.ArchiveFileName]), [log_arc_op], lmtSuccess);
-
-    FStatistics.DoneFiles:= FStatistics.TotalFiles;
-    UpdateStatistics(FStatistics);
+    success:= False;
+    success:= doPack;
+  finally
+    if success and Assigned(removeFiles) then
+      DeleteFiles(removeFiles);
+    removeFiles.Free;
+    FreeAndNil(FFullFilesTree);
+    // Delete temporary TAR archive if needed
+    if FTarFileName <> EmptyStr then
+      mbDeleteFile(FTarFileName);
   end;
-
-  // Delete temporary TAR archive if needed
-  if FTarBefore then mbDeleteFile(FTarFileName);
 end;
 
 procedure TWcxArchiveCopyInOperation.Finalize;
@@ -304,40 +342,49 @@ var
   I: Integer;
   SubPath: String;
   FileName: String;
-  Header: TWCXHeader;
+  ExistFilenameList: TStringHashListUtf8;
   ArchiveExists: Boolean;
+  Header: TWCXHeader;
 begin
   Result := '';
 
-  ArchiveExists := FFileList.Count > 0;
-  SubPath := UTF8LowerCase(ExcludeFrontPathDelimiter(TargetPath));
+  FWcxArchiveFileSource.ArchiveFileList.LockList;
+  try
+    ExistFilenameList := FWcxArchiveFileSource.ArchiveFileNameList;
+    ArchiveExists := ExistFilenameList.Count > 0;
+    SubPath := UTF8LowerCase(ExcludeFrontPathDelimiter(TargetPath));
 
-  for I := 0 to theFiles.Count - 1 do
-    begin
-      // Filenames must be relative to the current directory.
-      FileName := ExtractDirLevel(theFiles.Path, theFiles[I].FullPath);
+    for I := 0 to theFiles.Count - 1 do
+      begin
+        // Filenames must be relative to the current directory.
+        FileName := ExtractDirLevel(theFiles.Path, theFiles[I].FullPath);
+        if FileName = EmptyStr then
+          continue;
 
-      // Special treatment of directories.
-      if theFiles[i].IsDirectory then
-      begin
-        // TC ends paths to directories to be packed with '\'.
-        FileName := IncludeTrailingPathDelimiter(FileName);
-      end
-      // Need to check file existence
-      else if ArchiveExists then
-      begin
-        Header := TWcxHeader(FFileList[SubPath + UTF8LowerCase(FileName)]);
-        if Assigned(Header) then
+        // Special treatment of directories.
+        if theFiles[i].IsDirectory then
         begin
-          if FileExists(theFiles[I], Header) = fsoofeSkip then
-            Continue;
+          // TC ends paths to directories to be packed with '\'.
+          FileName := IncludeTrailingPathDelimiter(FileName);
+        end
+        // Need to check file existence
+        else if ArchiveExists then
+        begin
+          Header := TWcxHeader(ExistFilenameList[SubPath + UTF8LowerCase(FileName)]);
+          if Assigned(Header) then
+          begin
+            if FileExists(theFiles[I], Header) = fsoofeSkip then
+              Continue;
+          end;
         end;
+
+        Result := Result + FileName + #0;
       end;
 
-      Result := Result + FileName + #0;
-    end;
-
-  Result := Result + #0;
+    Result := Result + #0;
+  finally
+    FWcxArchiveFileSource.ArchiveFileList.UnlockList;
+  end;
 end;
 
 procedure TWcxArchiveCopyInOperation.SetTarBefore(const AValue: Boolean);
@@ -394,7 +441,7 @@ begin
   begin
     aFile:= aFiles[I];
     if aFile.IsDirectory then
-      mbRemoveDir(aFile.FullPath)
+      DeleteDirectory(aFile.FullPath, False)
     else
       mbDeleteFile(aFile.FullPath);
   end;
@@ -529,55 +576,6 @@ end;
 class function TWcxArchiveCopyInOperation.GetOptionsUIClass: TFileSourceOperationOptionsUIClass;
 begin
   Result:= TWcxArchiveCopyInOperationOptionsUI;
-end;
-
-function TWcxArchiveCopyInOperation.Tar: Boolean;
-var
-  TarWriter: TTarWriter = nil;
-begin
-  with FWcxArchiveFileSource, FWcxArchiveFileSource.WcxModule do
-  begin
-    if Assigned(PackToMem) and (PluginCapabilities and PK_CAPS_MEMPACK <> 0) then
-      begin
-        FTarFileName:= ArchiveFileName;
-        TarWriter:= TTarWriter.Create(FTarFileName,
-                                      @AskQuestion,
-                                      @RaiseAbortOperation,
-                                      @CheckOperationState,
-                                      @UpdateStatistics,
-                                      WcxModule
-                                     );
-        Result:= True;
-      end
-    else
-      begin
-        FTarFileName:= RemoveFileExt(ArchiveFileName);
-        TarWriter:= TTarWriter.Create(FTarFileName,
-                                      @AskQuestion,
-                                      @RaiseAbortOperation,
-                                      @CheckOperationState,
-                                      @UpdateStatistics
-                                     );
-        Result:= False;
-      end;
-  end;
-
-  try
-    if TarWriter.ProcessTree(FFullFilesTree, FStatistics) then
-    begin
-      if Result and (PackingFlags and PK_PACK_MOVE_FILES <> 0) then
-        DeleteFiles(FFullFilesTree)
-      else
-        begin
-          // Fill file list with tar archive file
-          FFullFilesTree.Clear;
-          FFullFilesTree.Path:= ExtractFilePath(FTarFileName);
-          FFullFilesTree.Add(TFileSystemFileSource.CreateFileFromFile(FTarFileName));
-        end;
-    end;
-  finally
-    FreeAndNil(TarWriter);
-  end;
 end;
 
 end.

@@ -123,7 +123,7 @@ begin
 
       UpdateProgress(aFile.FullPath, aFile.Size);
       // Check for errors.
-      CheckForErrors(aFile.FullPath , FExProcess.ExitStatus);
+      CheckForErrors(aFile.FullPath , FExProcess.ExitCode);
     end
   else  // delete whole file list
     begin
@@ -142,7 +142,7 @@ begin
       FExProcess.Execute;
 
       // Check for errors.
-      CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitStatus);
+      CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitCode);
     end;
 end;
 

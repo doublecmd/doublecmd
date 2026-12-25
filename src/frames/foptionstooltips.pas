@@ -27,7 +27,7 @@ interface
 
 uses
   Classes, SysUtils, FileUtil, DividerBevel, Forms, Controls, StdCtrls, Buttons,
-  Menus, ExtCtrls, Dialogs, fOptionsFrame, uInfoToolTip;
+  Menus, ExtCtrls, Dialogs, KASButton, fOptionsFrame, uInfoToolTip;
 
 type
 
@@ -53,7 +53,7 @@ type
     bvlToolTips1: TDividerBevel;
     lblFieldsMask: TLabel;
     edtFieldsMask: TEdit;
-    btnFieldsSearchTemplate: TBitBtn;
+    btnFieldsSearchTemplate: TKASButton;
     lblFieldsList: TLabel;
     memFieldsList: TMemo;
     btnFieldsList: TButton;
@@ -78,6 +78,7 @@ type
     procedure LoadThisHintWithThisMemo(var sHint: string);
     procedure ActualSaveCurrentToolTips;
     procedure edtAnyChange({%H-}Sender: TObject);
+    procedure edtFieldsMaskChangeBounds({%H-}Sender: TObject);
     procedure SetConfigurationState(bConfigurationSaved: boolean);
     procedure chkShowToolTipChange(Sender: TObject);
     procedure lsbCustomFieldsSelectionChange({%H-}Sender: TObject; {%H-}User: boolean);
@@ -119,7 +120,7 @@ implementation
 
 uses
   //Lazarus, Free-Pascal, etc.
-  StrUtils, LCLProc,
+  StrUtils, LCLProc, IntegerList,
 
   //DC
   DCStrUtils, uShowMsg, uComponentsSignature, fMaskInputDlg, uLng, uGlobs,
@@ -308,6 +309,11 @@ begin
   if not bCurrentlyLoadingSettings then
     if lsbCustomFields.Enabled then
       SetConfigurationState(CONFIG_NOTSAVED);
+end;
+
+procedure TfrmOptionsToolTips.edtFieldsMaskChangeBounds(Sender: TObject);
+begin
+  btnFieldsSearchTemplate.Constraints.MinWidth:= edtFieldsMask.Height;
 end;
 
 { TfrmOptionsToolTips.SetConfigurationState }
@@ -544,14 +550,15 @@ end;
 { TfrmOptionsToolTips.miToolTipsFileTypeExportClick }
 procedure TfrmOptionsToolTips.miToolTipsFileTypeExportClick(Sender: TObject);
 var
-  slValueList, slOutputIndexSelected: TStringList;
+  slValueList: TStringList;
+  slOutputIndexSelected: TIntegerList;
   ExportedFileInfoToolTipTemp: TFileInfoToolTip;
   iIndex, iExportedIndex: integer;
 begin
   if FFileInfoToolTipTemp.HintItemList.Count > 0 then
   begin
     slValueList := TStringList.Create;
-    slOutputIndexSelected := TStringList.Create;
+    slOutputIndexSelected := TIntegerList.Create;
     try
       for iIndex := 0 to pred(FFileInfoToolTipTemp.HintItemList.Count) do
         slValueList.Add(FFileInfoToolTipTemp.HintItemList[iIndex].Name);
@@ -562,7 +569,7 @@ begin
         try
           for iIndex := 0 to pred(slOutputIndexSelected.Count) do
           begin
-            iExportedIndex := StrToIntDef(slOutputIndexSelected.Strings[iIndex], -1);
+            iExportedIndex := slOutputIndexSelected[iIndex];
             if iExportedIndex <> -1 then
               ExportedFileInfoToolTipTemp.HintItemList.Add(FFileInfoToolTipTemp.HintItemList[iExportedIndex].Clone);
           end;
@@ -593,9 +600,10 @@ end;
 { TfrmOptionsToolTips.miToolTipsFileTypeImportClick}
 procedure TfrmOptionsToolTips.miToolTipsFileTypeImportClick(Sender: TObject);
 var
+  slValueList: TStringList;
+  slOutputIndexSelected: TIntegerList;
+  iIndex, iImportedIndex, iNbImported: Integer;
   ImportedFileInfoToolTipTemp: TFileInfoToolTip;
-  slValueList, slOutputIndexSelected: TStringList;
-  iIndex, iImportedIndex, iNbImported: integer;
 begin
   OpenTooltipFileTypeDialog.DefaultExt := '*.tooltip';
   OpenTooltipFileTypeDialog.FilterIndex := 1;
@@ -608,7 +616,7 @@ begin
       if ImportedFileInfoToolTipTemp.HintItemList.Count > 0 then
       begin
         slValueList := TStringList.Create;
-        slOutputIndexSelected := TStringList.Create;
+        slOutputIndexSelected := TIntegerList.Create;
         try
           for iIndex := 0 to pred(ImportedFileInfoToolTipTemp.HintItemList.Count) do
             slValueList.Add(ImportedFileInfoToolTipTemp.HintItemList[iIndex].Name);
@@ -617,7 +625,7 @@ begin
             iNbImported := 0;
             for iIndex := 0 to pred(slOutputIndexSelected.Count) do
             begin
-              iImportedIndex := StrToIntDef(slOutputIndexSelected.Strings[iIndex], -1);
+              iImportedIndex := slOutputIndexSelected[iIndex];
               if iImportedIndex <> -1 then
               begin
                 FFileInfoToolTipTemp.HintItemList.Add(ImportedFileInfoToolTipTemp.HintItemList[iImportedIndex].Clone);

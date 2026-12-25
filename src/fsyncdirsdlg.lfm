@@ -76,42 +76,8 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
       Width = 23
       Anchors = [akTop, akLeft, akBottom]
       BorderSpacing.Left = 3
-      Glyph.Data = {
-        36040000424D3604000000000000360000002800000010000000100000000100
-        2000000000000004000064000000640000000000000000000000000000000000
-        0000000000000000000000000000000000000000000000000000000000330000
-        0033000000330000000000000000000000000000000000000000000000000000
-        00000000000000000000000000000000000000000000000000214F6B83FF4966
-        85FF5191D9FF0000003300000000000000000000000000000000000000000000
-        00000000000000000000000000000000000000000021B07836B75485ABFF7EA7
-        B8FF8FD5FFFF356A9CFF00000033000000000000000000000000000000000000
-        000000000000000000000000000000000022A7753BB9D49849FF3CB4FFFFA3F1
-        FFFF9CE0FEFF109BFFFF306BA2FF000000330000000A00000000000000000000
-        0000000000000000000000000000A7763BBDE9C590FFDFAA5CFFC87F2EFF287B
-        D2FF3FC7FFFF20ACFFFF83B1D8FF807873FF413F3D5B00000000000000000000
-        0000000000000000000000000000B57F3DFFFFF1D0FFDAA85BFFC28236FF0000
-        00002C7DCFFFB3DEF2FF938881FFC2C0BAFF797B71FF00000033000000000000
-        0000000000000000000000000021B37C3AFFFFFFFAFFD6A559FFBA803BFF0000
-        0020000000008E8780FFDAD7D3FF8A8C84FFA27F9BFF9969CCFF000000000000
-        00000000000000000021AA7A3EB6DEAF68FFF3CB8AFFEEC684FFD8AA65FFAC79
-        3AB50000002100000000858884FFE3B3E3FFCB96C7FFAE7DCEFF000000000000
-        000000000021A9783CB9EDC385FFF9D292FFF3CD8BFFEDC380FFE8BE7CFFDDB3
-        74FFAA783BB70000002100000000C28BDCFFBF8AD4FF00000000000000000000
-        0021A77639B9EFCA96FFF8D59CFFF6CF8DFFEEC684FFE7BB77FFE0B26BFFE1BB
-        80FFDBB57FFFA87637B70000002100000000000000000000000000000022BB8D
-        4DB9F0D3ABFFFADFB1FFF5CC88FFEEC480FFE8BC76FFE1B36CFFDBAA61FFD4A1
-        55FFE0BC89FFDCBD8FFFAA7831B8000000220000000000000000A67437BDFFED
-        CAFFFFF1D8FFFBE4BCFFFFF1D9FFFEF4E4FFF6E7CCFFF5E4CAFFF6E9D6FFEFDD
-        C1FFE3C597FFECDABDFFE4CCA6FFA77636BD0000000000000000B57E3AFFFFFA
-        E8FFF5E3C5FFE3C798FFD8B070FFD19E50FFD8A14DFFDCA553FFD19D4AFFD2A7
-        63FFD5AF74FFDDC194FFE9D2B3FFB7813DFF0000000000000000B57E3AFFFFFF
-        FFFFA16100FFB17616FFBF852BFFCB933DFFD9A24FFFDDA755FFCF9A43FFC48B
-        32FFB87E1FFFAA6C08FFF7EDE0FFB7813EFF0000000000000000B67F3DFFFFF9
-        E2FFEBC992FFF3DBB5FFF5E2C0FFF5E1C0FFF6E2BFFFF5DFBDFFEFD9B5FFECD3
-        AFFFE4C9A0FFD4AD73FFE4C9A1FFB88241FF0000000000000000B8834238D19E
-        58A9C99753E0C69351FFC69453FFC5914FFFC6975EFFC49356FFBF8B48FFBF8A
-        46FFBD8946FFBE8844E0BD873FA9BA8545380000000000000000
-      }
+      Images = dmComData.ilButtons
+      ImageIndex = 3
       OnClick = btnSearchTemplateClick
     end
   end
@@ -142,12 +108,12 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     AnchorSideRight.Control = Owner
     AnchorSideRight.Side = asrBottom
     Left = 0
-    Height = 78
-    Top = 29
+    Height = 84
+    Top = 26
     Width = 763
     Anchors = [akTop, akLeft, akRight]
     AutoSize = True
-    ClientHeight = 78
+    ClientHeight = 84
     ClientWidth = 763
     ParentFont = False
     TabOrder = 0
@@ -155,39 +121,42 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
       AnchorSideLeft.Control = TopPanel
       AnchorSideTop.Control = TopPanel
       Left = 1
-      Height = 68
+      Height = 78
       Top = 1
-      Width = 95
+      Width = 129
       AutoSize = True
+      BorderSpacing.Bottom = 4
       BevelOuter = bvNone
-      ClientHeight = 68
-      ClientWidth = 95
+      ClientHeight = 78
+      ClientWidth = 129
       ParentFont = False
       TabOrder = 0
       object btnCompare: TButton
         AnchorSideLeft.Control = LeftPanel1
         AnchorSideTop.Control = LeftPanel1
         Left = 3
-        Height = 25
-        Top = 3
-        Width = 75
+        Height = 26
+        Top = 0
+        Width = 78
         AutoSize = True
-        BorderSpacing.Around = 3
+        BorderSpacing.Left = 3
+        BorderSpacing.Right = 3
         Caption = 'Compare'
         Default = True
-        OnClick = btnCompareClick
         ParentFont = False
         TabOrder = 0
+        OnClick = btnCompareClick
       end
       object chkOnlySelected: TCheckBox
         AnchorSideLeft.Control = LeftPanel1
         AnchorSideTop.Control = btnCompare
         AnchorSideTop.Side = asrBottom
         Left = 3
-        Height = 19
-        Top = 31
-        Width = 89
-        BorderSpacing.Around = 3
+        Height = 18
+        Top = 26
+        Width = 102
+        BorderSpacing.Left = 3
+        BorderSpacing.Right = 3
         Caption = 'only selected'
         Enabled = False
         ParentFont = False
@@ -198,37 +167,49 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
         AnchorSideLeft.Side = asrCenter
         AnchorSideTop.Control = chkOnlySelected
         AnchorSideTop.Side = asrBottom
-        Left = 1
-        Height = 15
-        Top = 53
-        Width = 93
+        Left = 3
+        Height = 16
+        Top = 44
+        Width = 102
         Caption = '(in main window)'
         Enabled = False
         ParentFont = False
+      end
+      object chkEmptyDir: TCheckBox
+        AnchorSideLeft.Control = chkOnlySelected
+        AnchorSideTop.Control = Label1
+        AnchorSideTop.Side = asrBottom
+        Left = 3
+        Height = 18
+        Top = 60
+        Width = 126
+        Caption = 'empty directories'
+        TabOrder = 2
       end
     end
     object LeftPanel2: TPanel
       AnchorSideLeft.Control = LeftPanel1
       AnchorSideLeft.Side = asrBottom
       AnchorSideTop.Control = TopPanel
-      Left = 101
-      Height = 76
+      Left = 140
+      Height = 78
       Top = 1
-      Width = 82
+      Width = 92
       AutoSize = True
-      BorderSpacing.Left = 5
+      BorderSpacing.Left = 10
       BevelOuter = bvNone
-      ClientHeight = 76
-      ClientWidth = 82
+      ClientHeight = 78
+      ClientWidth = 92
       ParentFont = False
       TabOrder = 1
       object chkAsymmetric: TCheckBox
         AnchorSideLeft.Control = LeftPanel2
         AnchorSideTop.Control = LeftPanel2
         Left = 0
-        Height = 19
+        Height = 18
         Top = 0
-        Width = 82
+        Width = 92
+        BorderSpacing.Bottom = 2
         Caption = 'asymmetric'
         Enabled = False
         ParentFont = False
@@ -239,10 +220,11 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
         AnchorSideTop.Control = chkAsymmetric
         AnchorSideTop.Side = asrBottom
         Left = 0
-        Height = 19
-        Top = 19
-        Width = 59
-        Caption = 'Subdirs'
+        Height = 18
+        Top = 20
+        Width = 70
+        BorderSpacing.Bottom = 2
+        Caption = 'subdirs'
         ParentFont = False
         TabOrder = 1
       end
@@ -251,9 +233,10 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
         AnchorSideTop.Control = chkSubDirs
         AnchorSideTop.Side = asrBottom
         Left = 0
-        Height = 19
-        Top = 38
-        Width = 77
+        Height = 18
+        Top = 40
+        Width = 87
+        BorderSpacing.Bottom = 2
         Caption = 'by content'
         ParentFont = False
         TabOrder = 2
@@ -263,9 +246,9 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
         AnchorSideTop.Control = chkByContent
         AnchorSideTop.Side = asrBottom
         Left = 0
-        Height = 19
-        Top = 57
-        Width = 80
+        Height = 18
+        Top = 60
+        Width = 91
         Caption = 'ignore date'
         ParentFont = False
         TabOrder = 3
@@ -275,15 +258,17 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
       AnchorSideLeft.Control = LeftPanel2
       AnchorSideLeft.Side = asrBottom
       AnchorSideTop.Control = TopPanel
-      Left = 188
-      Height = 65
+      AnchorSideBottom.Control = TopPanel
+      AnchorSideBottom.Side = asrBottom
+      Left = 247
+      Height = 64
       Top = 1
-      Width = 228
+      Width = 234
       AutoSize = True
-      BorderSpacing.Left = 5
+      BorderSpacing.Left = 15
       Caption = 'Show:'
       ClientHeight = 45
-      ClientWidth = 198
+      ClientWidth = 224
       ParentFont = False
       TabOrder = 2
       object sbCopyRight: TSpeedButton
@@ -460,7 +445,7 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     AnchorSideRight.Side = asrBottom
     Left = 0
     Height = 20
-    Top = 107
+    Top = 110
     Width = 763
     Anchors = [akTop, akLeft, akRight]
     AutoFillColumns = True
@@ -468,62 +453,62 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     ColCount = 7
     Columns = <    
       item
-        MinSize = 10
-        MaxSize = 200
+        MinSize = 50
+        MaxSize = 0
         SizePriority = 0
         Title.Caption = 'Name'
         Width = 250
       end    
       item
-        MinSize = 10
-        MaxSize = 200
+        MinSize = 50
+        MaxSize = 0
         SizePriority = 0
         Title.Caption = 'Size'
         Width = 150
       end    
       item
-        MinSize = 10
-        MaxSize = 200
+        MinSize = 50
+        MaxSize = 0
         SizePriority = 0
         Title.Caption = 'Date'
         Width = 170
       end    
       item
-        MinSize = 10
-        MaxSize = 200
+        MinSize = 30
+        MaxSize = 0
         SizePriority = 0
+        Title.Alignment = taCenter
         Title.Caption = '<=>'
         Width = 30
       end    
       item
-        MinSize = 10
-        MaxSize = 200
+        MinSize = 50
+        MaxSize = 0
         SizePriority = 0
         Title.Caption = 'Date'
         Width = 170
       end    
       item
-        MinSize = 10
-        MaxSize = 200
+        MinSize = 50
+        MaxSize = 0
         SizePriority = 0
         Title.Caption = 'Size'
         Width = 120
       end    
       item
-        MinSize = 10
-        MaxSize = 200
         Title.Caption = 'Name'
         Width = 0
       end>
     ExtendedSelect = False
     FixedCols = 0
-    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goSmoothScroll, goHeaderPushedLook]
+    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goDblClickAutoSize, goSmoothScroll, goHeaderPushedLook, goFixedColSizing]
     ParentFont = False
     RowCount = 1
     ScrollBars = ssNone
     TabOrder = 5
     TabStop = False
     OnHeaderClick = HeaderDGHeaderClick
+    OnHeaderSized = HeaderDGHeaderSized
     OnHeaderSizing = HeaderDGHeaderSizing
     ColWidths = (
       250
@@ -543,8 +528,8 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     AnchorSideRight.Side = asrBottom
     AnchorSideBottom.Control = StatusBar1
     Left = 0
-    Height = 295
-    Top = 127
+    Height = 297
+    Top = 130
     Width = 763
     Anchors = [akTop, akLeft, akRight, akBottom]
     AutoFillColumns = True
@@ -563,7 +548,7 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     OnDblClick = MainDrawGridDblClick
     OnDrawCell = MainDrawGridDrawCell
     OnKeyDown = MainDrawGridKeyDown
-    OnMouseDown = MainDrawGridMouseDown
+    OnMouseUp = MainDrawGridMouseUp
   end
   object pnlProgress: TPanel
     AnchorSideLeft.Control = Owner
@@ -587,7 +572,7 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     ParentFont = False
     TabOrder = 7
     Visible = False
-    object pnlCopyProgress: TPanel
+    object pnlFileSizeProgress: TPanel
       AnchorSideLeft.Control = pnlProgress
       AnchorSideTop.Control = pnlProgress
       Left = 9
@@ -602,10 +587,10 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
       ClientHeight = 47
       ClientWidth = 238
       TabOrder = 0
-      object lblProgress: TLabel
-        AnchorSideLeft.Control = pnlCopyProgress
-        AnchorSideTop.Control = pnlCopyProgress
-        AnchorSideRight.Control = pnlCopyProgress
+      object lblFileSizeProgress: TLabel
+        AnchorSideLeft.Control = pnlFileSizeProgress
+        AnchorSideTop.Control = pnlFileSizeProgress
+        AnchorSideRight.Control = pnlFileSizeProgress
         AnchorSideRight.Side = asrBottom
         Left = 8
         Height = 1
@@ -615,25 +600,26 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
         Anchors = [akTop, akLeft, akRight]
         ParentFont = False
       end
-      object ProgressBar: TKASProgressBar
-        AnchorSideLeft.Control = pnlCopyProgress
-        AnchorSideTop.Control = lblProgress
+      object pbFileSizeProgress: TKASProgressBar
+        AnchorSideLeft.Control = pnlFileSizeProgress
+        AnchorSideTop.Control = lblFileSizeProgress
         AnchorSideTop.Side = asrBottom
-        AnchorSideRight.Control = pnlCopyProgress
+        AnchorSideRight.Control = pnlFileSizeProgress
         AnchorSideRight.Side = asrBottom
         Left = 8
         Height = 22
         Top = 17
         Width = 222
         Max = 222
+        Smooth = True
         ParentFont = False
         TabOrder = 0
         BarShowText = True
       end
     end
-    object pnlDeleteProgress: TPanel
-      AnchorSideLeft.Control = pnlCopyProgress
-      AnchorSideTop.Control = pnlCopyProgress
+    object pnlFileCountProgress: TPanel
+      AnchorSideLeft.Control = pnlFileSizeProgress
+      AnchorSideTop.Control = pnlFileSizeProgress
       AnchorSideTop.Side = asrBottom
       Left = 9
       Height = 47
@@ -647,10 +633,10 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
       ClientHeight = 47
       ClientWidth = 238
       TabOrder = 1
-      object lblProgressDelete: TLabel
-        AnchorSideLeft.Control = pnlDeleteProgress
+      object lblFileCountProgress: TLabel
+        AnchorSideLeft.Control = pnlFileCountProgress
         AnchorSideTop.Side = asrBottom
-        AnchorSideRight.Control = pnlDeleteProgress
+        AnchorSideRight.Control = pnlFileCountProgress
         AnchorSideRight.Side = asrBottom
         Left = 8
         Height = 1
@@ -660,17 +646,18 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
         Anchors = [akTop, akLeft, akRight]
         ParentFont = False
       end
-      object ProgressBarDelete: TKASProgressBar
-        AnchorSideLeft.Control = pnlDeleteProgress
-        AnchorSideTop.Control = lblProgressDelete
+      object pbFileCountProgress: TKASProgressBar
+        AnchorSideLeft.Control = pnlFileCountProgress
+        AnchorSideTop.Control = lblFileCountProgress
         AnchorSideTop.Side = asrBottom
-        AnchorSideRight.Control = pnlDeleteProgress
+        AnchorSideRight.Control = pnlFileCountProgress
         AnchorSideRight.Side = asrBottom
         Left = 8
         Height = 22
         Top = 17
         Width = 222
         Max = 222
+        Smooth = True
         ParentFont = False
         TabOrder = 0
         BarShowText = True
@@ -679,7 +666,7 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     object btnAbort: TBitBtn
       AnchorSideLeft.Control = pnlProgress
       AnchorSideLeft.Side = asrCenter
-      AnchorSideTop.Control = pnlDeleteProgress
+      AnchorSideTop.Control = pnlFileCountProgress
       AnchorSideTop.Side = asrBottom
       Left = 79
       Height = 26
@@ -751,6 +738,15 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     object miSeparator2: TMenuItem
       Caption = '-'
     end
+    object miCopyPropertiesLeftToRight: TMenuItem
+      Action = actCopyPropertiesLeftToRight
+    end
+    object miCopyPropertiesRightToLeft: TMenuItem
+      Action = actCopyPropertiesRightToLeft
+    end
+    object miSeparator4: TMenuItem
+      Caption = '-'
+    end
     object miSelectDeleteLeft: TMenuItem
       Action = actSelectDeleteLeft
     end
@@ -818,6 +814,14 @@ object frmSyncDirsDlg: TfrmSyncDirsDlg
     end
     object actDeleteBoth: TAction
       Caption = 'Delete on both sides'
+      OnExecute = actExecute
+    end
+    object actCopyPropertiesLeftToRight: TAction
+      Caption = 'Copy file properties -> (left to right)...'
+      OnExecute = actExecute
+    end
+    object actCopyPropertiesRightToLeft: TAction
+      Caption = 'Copy file properties <- (right to left)...'
       OnExecute = actExecute
     end
   end

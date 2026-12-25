@@ -35,7 +35,11 @@ interface
 
 uses
   SysUtils, Graphics,
-  Classes, SynEditHighlighter, Contnrs, Laz2_DOM;
+  Classes, SynEditHighlighter, Contnrs, Laz2_DOM, LCLVersion
+{$IF DEFINED(LCL_VER_599)}
+  , LazEditHighlighter
+{$ENDIF}
+  ;
 
 type
   TSymbSet  = set of char;
@@ -94,6 +98,10 @@ type
     procedure WriteParam(Key, Value: string; CloseTag: string = '');
     procedure WriteBoolParam(Key: string; Value, Default: boolean; CloseTag: string = '');
   end;
+
+{$if lcl_fullversion >= 5990000}
+  TSynHighlighterAttributes = TLazEditHighlighterAttributes;
+{$endif}
 
   TSynAttributes = class (TSynHighlighterAttributes)
   public
@@ -489,10 +497,16 @@ end;
 function TSynAttributes.GetHashCode: PtrInt;
 var
   ACrc: Cardinal = 0;
+  AStyle: TFontStyles;
+  ABackground: TColor;
+  AForeground: TColor;
 begin
-  ACrc:= CRC32(ACrc, @Background, SizeOf(TColor));
-  ACrc:= CRC32(ACrc, @Foreground, SizeOf(TColor));
-  ACrc:= CRC32(ACrc, @Style, SizeOf(TFontStyles));
+  AStyle:= Style;
+  ABackground:= Background;
+  AForeground:= Foreground;
+  ACrc:= CRC32(ACrc, @ABackground, SizeOf(TColor));
+  ACrc:= CRC32(ACrc, @AForeground, SizeOf(TColor));
+  ACrc:= CRC32(ACrc, @AStyle, SizeOf(TFontStyles));
   ACrc:= CRC32(ACrc, @ParentForeground, SizeOf(Boolean));
   Result:= PtrInt(CRC32(ACrc, @ParentBackground, SizeOf(Boolean)));
 end;

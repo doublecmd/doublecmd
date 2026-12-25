@@ -46,7 +46,7 @@ unit AbGzTyp;
 interface
 
 uses
-  Classes, AbUtils, AbArcTyp, AbTarTyp;
+  Classes, AbUtils, AbArcTyp, AbTarTyp, DCBasicTypes;
 
 type
   { pre-defined "operating system" (really more FILE system)
@@ -138,16 +138,14 @@ type
 
     function GetExternalFileAttributes : LongWord; override;
     function GetIsEncrypted : Boolean; override;
-    function GetLastModFileDate : Word; override;
-    function GetLastModFileTime : Word; override;
+    function GetLastWriteTime: TWinFileTime; override;
     function GetLastModTimeAsDateTime: TDateTime; override;
     function GetNativeLastModFileTime: Longint; override;
 
     procedure SetExternalFileAttributes( Value : LongWord ); override;
     procedure SetFileName(const Value : string); override;
     procedure SetIsEncrypted(Value : Boolean); override;
-    procedure SetLastModFileDate(const Value : Word); override;
-    procedure SetLastModFileTime(const Value : Word); override;
+    procedure SetLastWriteTime(AValue: TWinFileTime); override;
     procedure SetLastModTimeAsDateTime(const Value: TDateTime); override;
 
     procedure SaveGzHeaderToStream(AStream : TStream);
@@ -294,8 +292,8 @@ implementation
 
 uses
   SysUtils, BufStream,
-  AbBitBkt, AbDfBase, AbGz, AbZlibPrc, AbExcept, AbResString, AbProgress,
-  AbVMStrm, DCOSUtils, DCClassesUtf8, DCConvertEncoding;
+  AbBitBkt, AbGz, AbZlibPrc, AbExcept, AbResString, AbProgress,
+  AbVMStrm, DCOSUtils, DCClassesUtf8, DCConvertEncoding, DCDateTimeUtils;
 
 const
   { Header Signature Values}
@@ -533,8 +531,7 @@ var
 begin
   Helper := TAbDeflateHelper.Create;
   try
-    if (AStream is TAbBitBucketStream) then
-      Helper.Options := Helper.Options or dfc_TestOnly;
+    Helper.InflateChecksum := True;
     FItem.CRC32 := Inflate(FStream, AStream, Helper);
     FItem.UncompressedSize := Helper.NormalSize;
   finally
@@ -582,12 +579,7 @@ var
 begin
   Helper := TAbDeflateHelper.Create;
   try
-    case FArchive.CompressionLevel of
-      1 : Helper.PKZipOption := 's';
-      3 : Helper.PKZipOption := 'f';
-      6 : Helper.PKZipOption := 'n';
-      9 : Helper.PKZipOption := 'x';
-    end;
+    Helper.CompressionLevel:= TCompressionLevel(FArchive.CompressionLevel);
     FItem.CRC32 := Deflate(AStream, FStream, Helper);
     FItem.UncompressedSize := AStream.Size;
   finally
@@ -706,16 +698,9 @@ begin
   Result := (FGZHeader.Flags and AB_GZ_FLAG_FTEXT) = AB_GZ_FLAG_FTEXT;
 end;
 
-function TAbGzipItem.GetLastModFileDate: Word;
+function TAbGzipItem.GetLastWriteTime: TWinFileTime;
 begin
-  { convert to local DOS file Date }
-  Result := LongRec(AbDateTimeToDosFileDate(LastModTimeAsDateTime)).Hi;
-end;
-
-function TAbGzipItem.GetLastModFileTime: Word;
-begin
-  { convert to local DOS file Time }
-  Result := LongRec(AbDateTimeToDosFileDate(LastModTimeAsDateTime)).Lo;
+  Result := UnixFileTimeToWinTime(TUnixFileTime(FGZHeader.ModTime));
 end;
 
 function TAbGzipItem.GetLastModTimeAsDateTime: TDateTime;
@@ -724,16 +709,10 @@ begin
 end;
 
 function TAbGzipItem.GetNativeLastModFileTime: Longint;
-{$IFDEF MSWINDOWS}
-var
-  DateTime: TDateTime;
-{$ENDIF}
 begin
   Result   := FGZHeader.ModTime;
-
 {$IFDEF MSWINDOWS}
-  DateTime := AbUnixTimeToLocalDateTime(Result);
-  Result   := AbDateTimeToDosFileDate(DateTime);
+  Result   := UnixFileTimeToDosTime(Result);
 {$ENDIF}
 end;
 
@@ -863,26 +842,18 @@ begin
     FGzHeader.Flags := FGzHeader.Flags and not AB_GZ_FLAG_FTEXT;
 end;
 
-procedure TAbGzipItem.SetLastModFileDate(const Value: Word);
+procedure TAbGzipItem.SetLastWriteTime(AValue: TWinFileTime);
+var
+  ATime: TUnixFileTime;
 begin
-  { replace date, keep existing time }
-  LastModTimeAsDateTime :=
-    EncodeDate(
-      Value shr 9 + 1980,
-      Value shr 5 and 15,
-      Value and 31) +
-    Frac(LastModTimeAsDateTime);
-end;
-
-procedure TAbGzipItem.SetLastModFileTime(const Value: Word);
-begin
-  { keep current date, replace time }
-  LastModTimeAsDateTime :=
-    Trunc(LastModTimeAsDateTime) +
-    EncodeTime(
-      Value shr 11,
-      Value shr 5 and 63,
-      Value and 31 shl 1, 0);
+  ATime:= WinFileTimeToUnixTime(AValue);
+  if ATime < Low(LongInt) then
+    FGZHeader.ModTime := Low(LongInt)
+  else if ATime > High(LongInt) then
+    FGZHeader.ModTime := High(LongInt)
+  else begin
+    FGZHeader.ModTime := LongInt(ATime);
+  end;
 end;
 
 procedure TAbGzipItem.SetLastModTimeAsDateTime(const Value: TDateTime);
@@ -976,7 +947,7 @@ begin
       finally {OutStream}
         OutStream.Free;
       end; {OutStream}
-      AbSetFileTime(UseName, CurItem.LastModTimeAsDateTime);
+      AbSetFileTime(UseName, CurItem.LastWriteTime);
       AbSetFileAttr(UseName, CurItem.NativeFileAttributes);
     except
       on E : EAbUserAbort do begin
@@ -1105,7 +1076,12 @@ begin
         FGzStream.Seek(-SizeOf(TAbGzTailRec), soEnd);
         GZHelp.ReadTail;
         Item.CRC32 := GZHelp.TailCRC;
-        Item.UncompressedSize := GZHelp.TailSize;
+
+        if FGzStream.Size > High(UInt32) then
+          Item.UncompressedSize := -1
+        else begin
+          Item.UncompressedSize := GZHelp.TailSize;
+        end;
 
         Item.Action := aaNone;
         FGZItem.Add(Item);
@@ -1236,7 +1212,7 @@ begin
                   OutGzHelp.WriteArchiveTail;
                 end
                 else begin
-                  CurItem.LastModTimeAsDateTime := AbGetFileTime(CurItem.DiskFileName);
+                  CurItem.LastWriteTime := AbGetFileTime(CurItem.DiskFileName);
                   UncompressedStream := TFileStreamEx.Create(CurItem.DiskFileName,
                       fmOpenRead or fmShareDenyWrite);
 
@@ -1326,7 +1302,10 @@ begin
     DoArchiveProgress( 100, Abort );
   finally {NewStream}
     OutGzHelp.Free;
-    if (FStream <> NewStream) then
+    { Use FGzStream (not FStream) so the comparison is correct even when
+      SwapToTar was called and an exception prevented SwapToGzip from running.
+      FGzStream always holds the original gzip stream reference. }
+    if (FGzStream <> NewStream) then
       NewStream.Free;
   end;
 end;

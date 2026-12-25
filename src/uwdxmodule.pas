@@ -68,6 +68,8 @@ type
     FFileName: String;
     FMutex: TRTLCriticalSection;
   protected
+    procedure callDoLoadMoudleFromMainThread(const objParam: TObject);
+    function doLoadModule: Boolean; virtual; abstract;
     procedure Translate;
     function GetADetectStr: String; virtual;
     procedure SetADetectStr(const AValue: String); virtual;
@@ -82,7 +84,7 @@ type
     constructor Create; virtual;
     destructor Destroy; override;
     //---------------------
-    function LoadModule: Boolean; virtual; abstract;
+    function LoadModule: Boolean;
     procedure UnloadModule; virtual; abstract;
     function IsLoaded: Boolean; virtual; abstract;
     //---------------------
@@ -144,9 +146,10 @@ type
     ContentStopGetValueW: TContentStopGetValueW;
     ContentSetValueW:     TContentSetValueW;
     ContentSendStateInformationW: TContentSendStateInformationW;
+  protected
+    function doLoadModule: Boolean; override;
   public
     //---------------------
-    function LoadModule: Boolean; override;
     procedure UnloadModule; override;
     function IsLoaded: Boolean; override;
     //---------------------
@@ -185,10 +188,11 @@ type
     function DoScript(AName: String): Integer;
     function WdxLuaContentGetSupportedField(Index: Integer; var xFieldName, xUnits: String): Integer;
     procedure WdxLuaContentPluginUnloading;
+  protected
+    function doLoadModule: Boolean; override;
   public
     constructor Create; override;
     //---------------------
-    function LoadModule: Boolean; override;
     procedure UnloadModule; override;
     function IsLoaded: Boolean; override;
     //---------------------
@@ -216,11 +220,12 @@ type
     procedure SetAFileName({%H-}AValue: String); override;
   protected
     procedure AddField(const AName, XName: String; AType: Integer);
+  protected
+    function doLoadModule: Boolean; override;
   public
     //---------------------
     constructor Create; override;
     //---------------------
-    function LoadModule: Boolean; override;
     procedure UnloadModule; override;
     function IsLoaded: Boolean; override;
     //---------------------
@@ -274,7 +279,7 @@ uses
   Math, StrUtils, LazUTF8, FileUtil,
 
   //DC
-  DCClassesUtf8, DCStrUtils,
+  DCClassesUtf8, DCStrUtils, uThreadCoordinator,
   uComponentsSignature, uGlobs, uGlobsPaths, uDebug, uDCUtils, uOSUtils,
   DCBasicTypes, DCOSUtils, DCDateTimeUtils, DCConvertEncoding, uLuaPas;
 
@@ -622,7 +627,7 @@ begin
   FFileName := AValue;
 end;
 
-function TPluginWDX.LoadModule: Boolean;
+function TPluginWDX.doLoadModule: Boolean;
 var
   AHandle: TLibHandle;
 begin
@@ -961,7 +966,7 @@ begin
     LoadLuaLib(mbExpandFileName(gLuaLib)); //Todo вынести загрузку либы в VmClass
 end;
 
-function TLuaWdx.LoadModule: Boolean;
+function TLuaWdx.doLoadModule: Boolean;
 var
   sAbsolutePathFilename: string;
 begin
@@ -976,6 +981,13 @@ begin
       exit;
 
     luaL_openlibs(L);
+
+    {$IFDEF TURN_OFF_LUA_JIT}
+    // in Unix-like OS, there is a conflict between LuaJIT and cthreads
+    // regarding multi-threading. under high concurrency, this may trigger
+    // eg. EXC_BAD_INSTRUCTION error.
+    TurnOffLuaJit(L);
+    {$ENDIF}
 
     RegisterPackages(L);
 
@@ -1296,7 +1308,7 @@ begin
   CallContentGetSupportedField;
 end;
 
-function TEmbeddedWDX.LoadModule: Boolean;
+function TEmbeddedWDX.doLoadModule: Boolean;
 begin
   Result:= True;
 end;
@@ -1411,6 +1423,28 @@ begin
   Self.UnloadModule;
   inherited Destroy;
   DoneCriticalSection(FMutex);
+end;
+
+type
+  TLoadModuleParam = class
+    ret: Boolean;
+  end;
+
+function TWDXModule.LoadModule: Boolean;
+var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  TMTCoordinator.ui(self.callDoLoadMoudleFromMainThread, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWDXModule.callDoLoadMoudleFromMainThread(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
+begin
+  param.ret:= self.doLoadModule;
 end;
 
 function TWDXModule.FieldList: TStringList;

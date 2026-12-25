@@ -19,6 +19,32 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
+
+   to make the FileView non-blocking, a mechanism was developed through a series
+   of steps — from NonBlocking step-1 to step-57 — as outlined below:
+
+   1. moved the FileView task — previously executed on the main thread — to
+      a Task Background Thread, thereby fundamentally preventing it from blocking
+      the main thread.
+
+   2. the Workers remain unchanged; within the Worker Thread, individual Workers
+      are executed sequentially.
+
+   3. the worker thread already had a synchronization mechanism in place to ensure
+      thread safety with the main thread. the underlying logic remains unchanged;
+      it has simply been adapted to ensure thread safety with the `FileView`
+      background thread instead.
+
+   4. each FileView only have one Background Thread because Tasks are currently
+      prohibited from running simultaneously. while a "Worker Queue" approach was
+      considered, it was ultimately deemed unnecessary. this approach ensures that
+      other FileViews and UI remain unblocked, while also significantly reducing
+      unnecessary complexity.
+
+   5. although each FileView is associated with only one background thread —
+      like the original Main Thread — it is not the real Main Thread. therefore,
+      any operations involving UI must be synchronized to the Main Thread via
+      `TMTCoordinator.ui()`.
 }
 
 unit uFileView;
@@ -28,10 +54,10 @@ unit uFileView;
 interface
 
 uses
-  uFindFiles, Classes, SysUtils, Controls, ExtCtrls, Graphics, ComCtrls, contnrs, fgl, LMessages,
+  uFindFiles, Classes, SysUtils, Controls, ExtCtrls, Graphics, ComCtrls, contnrs, syncobjs, LMessages,
   uFile, uDisplayFile, uFileSource, uFormCommands, uDragDropEx, DCXmlConfig, DCBasicTypes,
   DCClassesUtf8, uFileSorting, uFileViewHistory, uFileProperty, uFileViewWorker,
-  uFunctionThread, uFileSystemWatcher, fQuickSearch, DCStringHashListUtf8, uGlobs;
+  uFunctionThread, uFileSourceWatcher, fQuickSearch, DCStringHashListUtf8, uGlobs;
 
 type
 
@@ -62,7 +88,12 @@ type
   // in the panel (external, internal and via menu).
   TDragDropOperation = (ddoCopy, ddoMove, ddoSymLink, ddoHardLink);
 
-  TFileViewWorkers = specialize TFPGObjectList<TFileViewWorker>;
+  // the state of loading file list
+  TFileViewLoadProcessState = (
+    lpsNotLoading,            // not loading
+    lpsLoadingInMainThread,   // loading in Main Thread (sync/blocking)
+    lpsLoadingInBackground    // loading in Separate Thread (async/non-blocking)
+  );
 
   TFileViewFlag = (fvfDelayLoadingFiles, fvfDontLoadFiles, fvfDontWatch);
   TFileViewFlags = set of TFileViewFlag;
@@ -92,6 +123,42 @@ type
 
   TFileView = class(TCustomControl)
   private
+    procedure doSafeFree(Data: PtrInt);
+  protected
+    FLoadProcessState: TFileViewLoadProcessState;
+    FLoadProcessLock: TCriticalSection;
+    {en
+       try to begin a new loading process and get the loading state.
+       for thread safe, `isLoadProcessing` and `beginLoadProcess` are grouped
+       together within a critical section.
+       @returns(True  a new loading process has been began.
+            @br False already in a loading process; no new process was began.)
+    }
+    function tryNewLoadProcess: Boolean;
+    procedure beginLoadProcess;
+    procedure endLoadProcess;
+    procedure onLoadProcessStarting; virtual;
+    procedure onLoadProcessFinished; virtual;
+
+  protected
+    procedure callChooseFileFromNewThread(const objParam: TObject);
+    procedure callAddFileSourceFromNewThread(const objParam: TObject);
+    procedure callSetCurrentPathFromNewThread(const objParam: TObject);
+    procedure callSetURIFromNewThread(const objParam: TObject);
+    procedure callGoToHistoryIndexFromNewThread(const objParam: TObject);
+    procedure callOnAfterChangePathFromMainThread;
+    procedure doUpdateViewInMainThread;
+    procedure doUpdateTitleInMainThread;
+    procedure doOnAfterChangePathInMainThread;
+  public
+    procedure ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean = False);
+    function AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
+    procedure SetCurrentPathInNewThread(const NewPath: String; const ActiveFileName: String = '');
+    procedure SetURIInNewThread(const uri: String);
+    procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
+    procedure SetActiveFileInMainThread(aFilePath: String);
+    procedure SetCurrentPathCallback(const objParam: TObject);
+  private
     {en
        History of viewed paths and file sources.
 
@@ -112,10 +179,11 @@ type
     FFilePropertiesNeeded: TFilePropertiesTypes;
     FFileViewWorkers: TFileViewWorkers;
     FFlags: TFileViewFlags;
-    FHashedFiles: TBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
+    FPathAvailable: Boolean;     //<en Cached availability of the current path (used by the tab marker)
+    FHashedFiles: TCustomBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
     FHashedNames: TStringHashListUtf8;
+    FPendingFilesLockObject: TCriticalSection;
     FPendingFilesChanges: TFPList;
-    FPendingFilesTimer: TTimer;
     FReloadNeeded: Boolean;     //<en If file list should be reloaded
     FWorkersThread: TFunctionThread;
     FReloadTimer: TTimer;
@@ -127,8 +195,6 @@ type
     FRecentlyUpdatedFilesTimer: TTimer;
     FRequests: TFileViewRequests;
     FUpdateCount: Integer;           //<en Nr of times BeginUpdate was called without corresponding EndUpdate
-    FWatcherEventLastTime: TDateTime;
-    FWatcherEventsApplied: Integer;  //<en How many filesystem watcher events have been applied immediately before postponing them
 
     FActive: Boolean;             //<en Is this view active
     FLastActiveFile: String;      //<en Last active file (cursor)
@@ -202,11 +268,10 @@ type
     procedure SetFlags(AValue: TFileViewFlags);
     procedure SetLoadingFileListLongTime(AValue: Boolean);
     procedure StartRecentlyUpdatedTimerIfNeeded;
-    procedure StartUpdatePendingTimer;
     procedure UpdateFile(const FileName, APath: String; NewFilesPosition: TNewFilesPosition; UpdatedFilesPosition: TUpdatedFilesPosition);
     procedure UpdatedFilesTimerEvent(Sender: TObject);
     procedure UpdatePath({%H-}UpdateAddressToo: Boolean);
-    procedure UpdatePendingTimerEvent(Sender: TObject);
+    procedure UpdatePendingOnIdle(Sender: TObject; var Done: Boolean);
     procedure UpdateTitle;
     procedure VisualizeFileUpdate(AFile: TDisplayFile);
     {en
@@ -215,6 +280,8 @@ type
     procedure SetFileList(var NewAllDisplayFiles: TDisplayFiles;
                           var NewFilteredDisplayFiles: TDisplayFiles);
     procedure SetFlatView(AFlatView: Boolean);
+    procedure checkUpdatePathAvailability(const objParam: TObject);
+    procedure onUpdatePathAvailability(const objParam: TObject);
 
     procedure ActivateEvent(Sender: TObject);
     function CheckIfDelayReload: Boolean;
@@ -223,7 +290,7 @@ type
                                    NewFilesPosition: TNewFilesPosition;
                                    UpdatedFilesPosition: TUpdatedFilesPosition);
     procedure LoadingFileListTimer(Sender: TObject);
-    procedure ReloadEvent(const aFileSource: IFileSource; const ReloadedPaths: TPathsArray);
+    procedure FileSourceEventListener(var params: TFileSourceEventParams);
     procedure ReloadTimerEvent(Sender: TObject);
     procedure WatcherEvent(const EventData: TFSWatcherEventData);
 
@@ -258,7 +325,8 @@ type
     }
     procedure DisplayFileListChanged; virtual;
     procedure EndUpdate;
-    procedure EnsureDisplayProperties; virtual; abstract;
+    procedure EnsureDisplayProperties;
+    procedure DoEnsureDisplayProperties; virtual; abstract;
     {en
        Called after file list has been retrieved from file source.
        Runs from GUI thread.
@@ -269,11 +337,12 @@ type
     }
     procedure FileSourceFileListUpdated; virtual;
     function GetCurrentPath: String; virtual;
+    function GetCurrentRealPath: String; virtual;
     procedure SetCurrentPath(NewPath: String); virtual;
+    procedure SetURI(const uri: String);
     function GetActiveDisplayFile: TDisplayFile; virtual; abstract;
     function GetWorkersThread: TFunctionThread;
     procedure InvertFileSelection(AFile: TDisplayFile; bNotify: Boolean = True);
-    function IsLoadingFileList: Boolean; inline;
     function IsVisibleToUser: Boolean;
     procedure Notify(NewNotifications: TFileViewNotifications);
     procedure PropertiesRetrieverOnUpdate(const UpdatedFile: TDisplayFile;
@@ -288,11 +357,6 @@ type
     }
     procedure SetActiveFile(const {%H-}aFile: TFile); virtual; overload;
 
-    {en
-       Executed before file list has been retrieved.
-       Runs from GUI thread.
-    }
-    procedure BeforeMakeFileList; virtual;
     function BeginDragExternal(DragFile: TDisplayFile; DragDropSource: uDragDropEx.TDragDropSource;
                                MouseButton: TMouseButton; ScreenStartPoint: TPoint): Boolean;
     procedure ChooseFile(const AFile: TDisplayFile; FolderMode: Boolean = False); virtual;
@@ -384,10 +448,16 @@ type
                        AFlags: TFileViewFlags = []); virtual reintroduce;
 
     destructor Destroy; override;
+    procedure safeFree;
+
     procedure Clear;
+    procedure clearFilesOnly;
 
     function Clone({%H-}NewParent: TWinControl): TFileView; virtual;
     procedure CloneTo(AFileView: TFileView); virtual;
+
+    function isLoadProcessing: Boolean; inline;
+    function isCreateWorkerWorking: Boolean; inline;
 
     function AddHistory(aFileSource: IFileSource; aPath: String): Boolean;
     function AddFileSource(aFileSource: IFileSource; aPath: String): Boolean; virtual;
@@ -443,6 +513,11 @@ type
     procedure Reload(AForced: Boolean);
     procedure ReloadIfNeeded;
     procedure StopWorkers; virtual;
+    {en
+       Re-checks availability of the current path (single stat) and refreshes
+       the tab title, so that the tab marker is up to date.
+    }
+    procedure UpdatePathAvailability;
 
     // For now we use here the knowledge that there are tabs.
     // Config should be independent of that in the future.
@@ -457,7 +532,7 @@ type
        Moves the selection focus to the file specified by aFilePath.
        @param(aFilePath may be an absolute path to the file or just a file name.)
     }
-    procedure SetActiveFile({%H-}aFilePath: String); virtual; overload;
+    procedure SetActiveFilename({%H-}aFilePath: String); virtual; overload;
 
     {en
        If given path is a path to the directory, then changes current path
@@ -504,6 +579,7 @@ type
     procedure MarkGroup(const sMask: String; bSelect: Boolean; pbCaseSensitive:PBoolean = nil; pbIgnoreAccents: PBoolean = nil; pbWindowsInterpretation: PBoolean = nil; pMarkFileChecks: TPFindFileChecks = nil);
     procedure MarkGroup(bSelect: Boolean; pbCaseSensitive:PBoolean = nil; pbIgnoreAccents: PBoolean = nil; pbWindowsInterpretation: PBoolean = nil; psAttribute:PString = nil);
     procedure OpenActiveFile;
+    procedure UpdateSelection;
     procedure RestoreSelection;
     procedure SaveSelection;
     procedure SaveSelectionToFile(const AFileName: String);
@@ -517,7 +593,10 @@ type
                                   var DropParams: TDropParams); virtual abstract;
 
     procedure GoToHistoryIndex(aFileSourceIndex, aPathIndex: Integer);
+    procedure GoToPrevFileSourceHistory;
+    function hasPrevHistory: Boolean;
     procedure GoToPrevHistory;
+    function hasNextHistory: Boolean;
     procedure GoToNextHistory;
 
     procedure SetDragCursor(Shift: TShiftState); virtual; abstract;
@@ -527,6 +606,7 @@ type
     property CurrentAddress: String read GetCurrentAddress;
     property CurrentFileSourceIndex: Integer read GetCurrentFileSourceIndex;
     property CurrentPath: String read GetCurrentPath write SetCurrentPath;
+    property CurrentRealPath: String read GetCurrentRealPath;
     property CurrentPathIndex: Integer read GetCurrentPathIndex;
     property CurrentLocation: String read GetCurrentLocation;
     property FileFilter: String read FFileFilter;
@@ -539,6 +619,7 @@ type
     property FlatView: Boolean read FFlatView write SetFlatView;
     property Path[FileSourceIndex, PathIndex: Integer]: String read GetPath;
     property PathsCount[FileSourceIndex: Integer]: Integer read GetPathsCount;
+    property PathAvailable: Boolean read FPathAvailable;
 
     property Sorting: TFileSortings read FSortings write SetSorting;
     property WatcherActive: Boolean read GetWatcherActive;
@@ -606,14 +687,318 @@ implementation
 
 uses
   Clipbrd, Dialogs, LCLProc, LCLType, Forms, dmCommonData,
-  uShellExecute, fMaskInputDlg, uMasks, DCOSUtils, uOSUtils, DCStrUtils,
-  uDCUtils, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
+  uThreadCoordinator, uShellExecute, fMaskInputDlg, uMasks, DCOSUtils, uOSUtils, DCStrUtils,
+  uDCUtils, uLog, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
   uFileViewNotebook, uSearchTemplate, uKeyboard, uFileFunctions,
-  fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels;
+  fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels,
+  DCClasses, LCLVersion;
 
 const
   MinimumReloadInterval  = 1000; // 1 second
-  UpdateFilelistInterval =  500;
+
+function TFileView.isLoadProcessing: Boolean;
+begin
+  Result:= FLoadProcessState <> lpsNotLoading;
+end;
+
+function TFileView.isCreateWorkerWorking: Boolean;
+begin
+  Result := GetCurrentWorkType = fvwtCreate;
+end;
+
+function TFileView.tryNewLoadProcess: Boolean;
+begin
+  FLoadProcessLock.Acquire;
+  try
+    if FLoadProcessState <> lpsNotLoading then
+      Exit( False );
+    if gListFilesInThread then begin
+      FLoadProcessState:= lpsLoadingInBackground
+    end else
+      FLoadProcessState:= lpsLoadingInMainThread;
+  finally
+    FLoadProcessLock.Release;
+  end;
+  self.onLoadProcessStarting;
+  Result:= True;
+end;
+
+procedure TFileView.beginLoadProcess;
+begin
+  FLoadProcessLock.Acquire;
+  try
+    if gListFilesInThread then begin
+      if FLoadProcessState <> lpsNotLoading then
+        LogWrite( 'TFileView.beginLoadProcess: Non-Blocking: Reentrancy error occurred!', lmtError );
+      {$IFDEF DEVELOPER_ASSERT}Assert( FLoadProcessState=lpsNotLoading, 'Non-Blocking: Reentrancy error occurred!' );{$ENDIF}
+      FLoadProcessState:= lpsLoadingInBackground;
+    end else
+      FLoadProcessState:= lpsLoadingInMainThread;
+  finally
+    FLoadProcessLock.Release;
+  end;
+  self.onLoadProcessStarting;
+end;
+
+procedure TFileView.endLoadProcess;
+begin
+  self.onLoadProcessFinished;
+  FLoadProcessLock.Acquire;
+  try
+    FLoadProcessState:= lpsNotLoading;
+  finally
+    FLoadProcessLock.Release;
+  end;
+end;
+
+procedure TFileView.onLoadProcessStarting;
+begin
+  FLoadingFileListLongTimer.Enabled := True;
+end;
+
+procedure TFileView.onLoadProcessFinished;
+begin
+  SetLoadingFileListLongTime(False);
+end;
+
+type
+  TChooseFileParam = class
+    AFile: TDisplayFile;
+    FolderMode: Boolean;
+    isNewLoading: Boolean;
+  end;
+
+procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
+var
+  isNewLoading: Boolean;
+  param: TChooseFileParam;
+  task: TBGTask;
+begin
+  isNewLoading:= self.tryNewLoadProcess;
+  if TMTCoordinator.isMainThread then begin
+    if NOT isNewLoading then begin
+      LogWrite( 'in TFileView.ChooseFileInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
+  param:= TChooseFileParam.Create;
+  param.AFile:= AFile.Clone(True);
+  param.FolderMode:= FolderMode;
+  param.isNewLoading:= isNewLoading;
+
+  task:= TBGTask.Create(self, @self.callChooseFileFromNewThread, param);
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+procedure TFileView.callChooseFileFromNewThread(const objParam: TObject);
+var
+  param: TChooseFileParam absolute objParam;
+begin
+  self.ChooseFile(param.AFile, param.FolderMode);
+  if param.isNewLoading then
+    self.endLoadProcess;
+  param.AFile.Free;
+end;
+
+type
+  TAddFileSourceParam = class
+    aFileSource: IFileSource;
+    aPath: String;
+    isNewLoading: Boolean;
+  end;
+
+function TFileView.AddFileSourceInNewThread(aFileSource: IFileSource; aPath: String): Boolean;
+var
+  isNewLoading: Boolean;
+  param: TAddFileSourceParam;
+  task: TBGTask;
+begin
+  isNewLoading:= self.tryNewLoadProcess;
+  if TMTCoordinator.isMainThread then begin
+    if NOT isNewLoading then begin
+      LogWrite( 'in TFileView.AddFileSourceInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Result:= False;
+      Exit;
+    end;
+  end;
+
+  param:= TAddFileSourceParam.Create;
+  param.aFileSource:= aFileSource;
+  param.aPath:= aPath;
+  param.isNewLoading:= isNewLoading;
+
+  task:= TBGTask.Create(self, @self.callAddFileSourceFromNewThread, param);
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+
+  Result:= True;
+end;
+
+procedure TFileView.callAddFileSourceFromNewThread(const objParam: TObject);
+var
+  param: TAddFileSourceParam absolute objParam;
+begin
+  self.AddFileSource(param.aFileSource, param.aPath);
+  if param.isNewLoading then
+    self.endLoadProcess;
+end;
+
+type
+  TSetCurrentPathParam = class
+    NewPath: String;
+    ActiveFileName: String;
+    isNewLoading: Boolean;
+  end;
+
+procedure TFileView.SetCurrentPathInNewThread(const NewPath: String; const ActiveFileName: String);
+var
+  isNewLoading: Boolean;
+  param: TSetCurrentPathParam;
+  task: TBGTask;
+begin
+  isNewLoading:= self.tryNewLoadProcess;
+  if TMTCoordinator.isMainThread then begin
+    if NOT isNewLoading then begin
+      LogWrite( 'in TFileView.SetCurrentPathInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
+  param:= TSetCurrentPathParam.Create;
+  param.NewPath:= NewPath;
+  param.ActiveFileName:= ActiveFileName;
+  param.isNewLoading:= isNewLoading;
+
+  task:= TBGTask.Create(self, @self.callSetCurrentPathFromNewThread, param);
+  if ActiveFileName <> EmptyStr then
+    task.onFinishedUIWithData:= @self.SetCurrentPathCallback;
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+procedure TFileView.callSetCurrentPathFromNewThread(const objParam: TObject);
+var
+  param: TSetCurrentPathParam absolute objParam;
+begin
+  self.SetCurrentPath(param.NewPath);
+  if param.isNewLoading then
+    self.endLoadProcess;
+end;
+
+procedure TFileView.SetCurrentPathCallback(const objParam: TObject);
+var
+  param: TSetCurrentPathParam absolute objParam;
+begin
+  if param.ActiveFileName <> EmptyStr then
+    self.SetActiveFilename(param.ActiveFileName);
+end;
+
+type
+  TSetURIParam = class
+    uri: String;
+    isNewLoading: Boolean;
+  end;
+
+procedure TFileView.SetURIInNewThread(const uri: String);
+var
+  isNewLoading: Boolean;
+  param: TSetURIParam;
+  task: TBGTask;
+begin
+  isNewLoading:= self.tryNewLoadProcess;
+  if TMTCoordinator.isMainThread then begin
+    if NOT isNewLoading then begin
+      LogWrite( 'in TFileView.SetURIInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
+  param:= TSetURIParam.Create;
+  param.uri:= uri;
+  param.isNewLoading:= isNewLoading;
+
+  task:= TBGTask.Create(self, @self.callSetURIFromNewThread, param);
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+procedure TFileView.callSetURIFromNewThread(const objParam: TObject);
+var
+  param: TSetURIParam absolute objParam;
+begin
+  self.SetURI(param.uri);
+  if param.isNewLoading then
+    self.endLoadProcess;
+end;
+
+type
+  TGoToHistoryIndexParam = class
+    aFileSourceIndex: Integer;
+    aPathIndex: Integer;
+    isNewLoading: Boolean;
+  end;
+
+procedure TFileView.GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
+var
+  isNewLoading: Boolean;
+  param: TGoToHistoryIndexParam;
+  task: TBGTask;
+begin
+  isNewLoading:= self.tryNewLoadProcess;
+  if TMTCoordinator.isMainThread then begin
+    if NOT isNewLoading then begin
+      LogWrite( 'in TFileView.GoToHistoryIndexInNewThread: a running task has been detected in the current tab; please try again later!', lmtError );
+      Exit;
+    end;
+  end;
+
+  param:= TGoToHistoryIndexParam.Create;
+  param.aFileSourceIndex:= aFileSourceIndex;
+  param.aPathIndex:= aPathIndex;
+  param.isNewLoading:= isNewLoading;
+
+  task:= TBGTask.Create(self, @self.callGoToHistoryIndexFromNewThread, param);
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+procedure TFileView.callGoToHistoryIndexFromNewThread(const objParam: TObject);
+var
+  param: TGoToHistoryIndexParam absolute objParam;
+begin
+  self.GoToHistoryIndex(param.aFileSourceIndex, param.aPathIndex);
+  if param.isNewLoading then
+    self.endLoadProcess;
+end;
+
+procedure TFileView.doUpdateViewInMainThread;
+begin
+  TThread.Synchronize(nil, @self.doUpdateView);
+end;
+
+procedure TFileView.doUpdateTitleInMainThread;
+begin
+  TThread.Synchronize(nil, @self.updateTitle);
+end;
+
+procedure TFileView.doOnAfterChangePathInMainThread;
+begin
+  if Assigned(OnAfterChangePath) then begin
+    TThread.Synchronize(nil, @self.callOnAfterChangePathFromMainThread);
+  end;
+end;
+
+procedure TFileView.callOnAfterChangePathFromMainThread;
+begin
+  self.OnAfterChangePath(Self);
+end;
+
+procedure TFileView.SetActiveFileInMainThread(aFilePath: String);
+begin
+  TMTCoordinator.ui(TThreadStringParamMethod(@self.SetActiveFilename), aFilePath);
+end;
 
 constructor TFileView.Create(AOwner: TWinControl; AFileSource: IFileSource; APath: String; AFlags: TFileViewFlags = []);
 begin
@@ -624,7 +1009,7 @@ begin
 
     FHistory.AddFileSource(AFileSource);
     ChangePathAndSetActiveFile(aPath);
-    FileSource.AddReloadEventListener(@ReloadEvent);
+    FileSource.AddEventListener(@FileSourceEventListener);
 
     // Update view before making file source file list,
     // so that file list isn't unnecessarily displayed twice.
@@ -643,7 +1028,7 @@ begin
     CreateDefault(AOwner);
     AFileView.CloneTo(Self);
     if Assigned(FileSource) then
-      FileSource.AddReloadEventListener(@ReloadEvent);
+      FileSource.AddEventListener(@FileSourceEventListener);
     UpdateView;
   finally
     EnableAutoSizing;
@@ -674,16 +1059,21 @@ end;
 
 procedure TFileView.CreateDefault(AOwner: TWinControl);
 begin
+  FLoadProcessLock:= syncobjs.TCriticalSection.Create;
   FMethods := TFormCommands.Create(Self);
   FHistory := TFileViewHistory.Create;
   FSavedSelection:= TStringListEx.Create;
   FLastMark := '*';
+  FPathAvailable := True;
   FLastMarkCaseSensitive := gbMarkMaskCaseSensitive;
   FLastMarkIgnoreAccents := gbMarkMaskIgnoreAccents;
   FFiles := TDisplayFiles.Create(False);
   FFilterOptions := gQuickSearchOptions;
   FHashedNames := TStringHashListUtf8.Create(True);
-  FFileViewWorkers := TFileViewWorkers.Create(False);
+  FPendingFilesLockObject := syncobjs.TCriticalSection.Create;
+  FPendingFilesChanges := TFPList.Create;
+  Application.AddOnIdleHandler(@UpdatePendingOnIdle);
+  FFileViewWorkers := TFileViewWorkers.Create;
   FReloadTimer := TTimer.Create(Self);
   FReloadTimer.Enabled := False;
   FReloadTimer.OnTimer := @ReloadTimerEvent;
@@ -706,10 +1096,12 @@ var
   i: Integer;
   DbgWorkersThread: TFunctionThread;
 begin
-  Clear;
+  if self.isLoadProcessing then
+    raise EThreadError.Create('Fatal Error: FileView is destroyed while loading file list!');
 
   if Assigned(FWorkersThread) then
   begin
+    StopWorkers;
     // Wait until all the workers finish.
     FWorkersThread.Finish;
     DCDebug('Waiting for workers thread ', hexStr(FWorkersThread));
@@ -718,22 +1110,10 @@ begin
     DCDebug('Finalized workers thread   ', hexStr(DbgWorkersThread));
   end;
 
+  Clear;
+
   // Now all the workers can be safely freed.
-  if Assigned(FFileViewWorkers) then
-  begin
-    for i := 0 to FFileViewWorkers.Count - 1 do
-    begin
-      with FFileViewWorkers[i] do
-      begin
-        if Working then
-          DCDebug('Error: Worker still working.')
-        else if not CanBeDestroyed then
-          DCDebug('Error: Worker cannot be destroyed.');
-        Free;
-      end;
-    end;
-    FreeAndNil(FFileViewWorkers);
-  end;
+  FreeAndNil(FFileViewWorkers);
 
   inherited Destroy;
 
@@ -741,8 +1121,28 @@ begin
   FreeAndNil(FHashedNames);
   FreeAndNil(FHistory);
   FreeAndNil(FSavedSelection);
-  FreeAndNil(FPendingFilesChanges);
   FreeAndNil(FRecentlyUpdatedFiles);
+  FreeAndNil(FPendingFilesChanges);
+  FreeAndNil(FPendingFilesLockObject);
+  FreeAndNil(FLoadProcessLock);
+end;
+
+procedure TFileView.safeFree;
+begin
+  Application.QueueAsyncCall(@self.doSafeFree, 0);
+end;
+
+procedure TFileView.doSafeFree(Data: PtrInt);
+begin
+  // since FileView already supports fully non-blocking loading, other threads
+  // may access it at this time.
+  // consequently, the validity of the FileView must be maintained, it cannot be
+  // arbitrarily destroyed — which necessitates the addition of a retry mechanism.
+  if self.isLoadProcessing then begin
+    Application.QueueAsyncCall(@self.doSafeFree, 0);
+    Sleep(50);
+  end else
+    self.Free;
 end;
 
 function TFileView.Clone(NewParent: TWinControl): TFileView;
@@ -804,6 +1204,7 @@ begin
   else begin
     FHistory.Add(aFileSource, aPath);
   end;
+  Result := True;
 end;
 
 procedure TFileView.AddEventToPendingFilesChanges(const EventData: TFSWatcherEventData);
@@ -834,53 +1235,88 @@ procedure TFileView.AddEventToPendingFilesChanges(const EventData: TFSWatcherEve
       end;
     end;
   end;
+
+  function shouldReload: Boolean; inline;
+  begin
+    Result := False;
+    if NOT Assigned(FAllDisplayFiles) then
+      Exit;
+    if FAllDisplayFiles.Count = 0 then
+      Exit;
+    if FPendingFilesChanges.Count < 10 then
+      Exit;
+    if FPendingFilesChanges.Count > 100 then
+      Exit( True );
+    Result := FPendingFilesChanges.Count > FAllDisplayFiles.Count div 4;
+  end;
 var
   pEvent: PFSWatcherEventData;
 begin
-  if not Assigned(FPendingFilesChanges) then
-    FPendingFilesChanges := TFPList.Create;
-
-  if (Assigned(FAllDisplayFiles) and (FAllDisplayFiles.Count > 0) and
-      (FPendingFilesChanges.Count > FAllDisplayFiles.Count div 4)) or
-     (FPendingFilesChanges.Count > 100) then
-  begin
-    // Too many changes. Reload the whole file list again.
-    Reload(EventData.Path);
-  end
-  else
-  begin
-    // Remove obsolete events if they exist.
-    case EventData.EventType of
-      fswFileCreated:
-        CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated, fswFileDeleted], True);
-      fswFileDeleted:
-        CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated, fswFileDeleted], True);
-      fswFileChanged:
-        // If FileChanged or FileCreated already exists then new one is not scheduled.
-        // FileCreated will cause update anyway if a file already exists in the filelist.
-        if CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated], False) then
-          Exit;
-      fswFileRenamed:
-        CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated, fswFileDeleted], True);
-    end;
+  FPendingFilesLockObject.Acquire;
+  try
     New(pEvent);
-    FPendingFilesChanges.Add(pEvent);
     pEvent^ := EventData;
+
+    if shouldReload then
+    begin
+      // Too many changes. Reload the whole file list again.
+      pEvent^.EventType := fswNeedReload;
+    end
+    else
+    begin
+      // Remove obsolete events if they exist.
+      case EventData.EventType of
+        fswFileCreated:
+          CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated, fswFileDeleted], True);
+        fswFileDeleted:
+          CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated, fswFileDeleted], True);
+        fswFileChanged:
+          // If FileChanged or FileCreated already exists then new one is not scheduled.
+          // FileCreated will cause update anyway if a file already exists in the filelist.
+          if CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated], False) then
+            Exit;
+        fswFileRenamed:
+          CheckLast(EventData.FileName, [fswFileChanged, fswFileCreated, fswFileDeleted], True);
+        fswUnknownChange:
+           pEvent^.EventType := fswNeedReload;
+      end;
+    end;
+
+    if pEvent^.EventType = fswNeedReload then
+      ClearPendingFilesChanges;
+    FPendingFilesChanges.Add(pEvent);
+  finally
+    FPendingFilesLockObject.Release;
   end;
+  WakeMainThread(self);
 end;
 
 procedure TFileView.ApplyPendingFilesChanges(NewFilesPosition: TNewFilesPosition;
                                              UpdatedFilesPosition: TUpdatedFilesPosition);
+  function isReloadEvent: Boolean; inline;
+  begin
+    if FPendingFilesChanges.Count > 0 then
+      Result := PFSWatcherEventData(FPendingFilesChanges[0])^.EventType = fswNeedReload
+    else
+      Result := False;
+  end;
 var
   i: Integer;
   pEvent: PFSWatcherEventData;
 begin
-  if Assigned(FPendingFilesChanges) then
-  begin
+  if FPendingFilesChanges.Count = 0 then
+    Exit;
+
+  FPendingFilesLockObject.Acquire;
+  try
     BeginUpdate;
     try
+      if isReloadEvent then
+      begin
+        Reload;
+      end
       // Check if another reload was not issued.
-      if FileListLoaded and (GetCurrentWorkType <> fvwtCreate) then
+      else if FileListLoaded and NOT isCreateWorkerWorking then
       begin
         for i := 0 to FPendingFilesChanges.Count - 1 do
         begin
@@ -890,7 +1326,7 @@ begin
           HandleFSWatcherEvent(pEvent^, NewFilesPosition, UpdatedFilesPosition);
 
           // HandleFSWatcherEvent might call Reload which clears FPendingFilesChanges, so check for it.
-          if not Assigned(FPendingFilesChanges) then
+          if FPendingFilesChanges.Count = 0 then
             Break;
         end;
       end;
@@ -898,6 +1334,8 @@ begin
     finally
       EndUpdate;
     end;
+  finally
+    FPendingFilesLockObject.Release;
   end;
 end;
 
@@ -906,17 +1344,16 @@ var
   pEvent: PFSWatcherEventData;
   i: Integer;
 begin
-  if Assigned(FPendingFilesTimer) then
-    FPendingFilesTimer.Enabled := False;
-
-  if Assigned(FPendingFilesChanges) then
-  begin
+  FPendingFilesLockObject.Acquire;
+  try
     for i := 0 to FPendingFilesChanges.Count - 1 do
     begin
       pEvent := PFSWatcherEventData(FPendingFilesChanges[i]);
       Dispose(pEvent);
     end;
-    FreeAndNil(FPendingFilesChanges);
+    FPendingFilesChanges.Clear;
+  finally
+    FPendingFilesLockObject.Release;
   end;
 end;
 
@@ -955,6 +1392,8 @@ begin
 end;
 
 procedure TFileView.DoHandleKeyDown(var Key: Word; Shift: TShiftState);
+var
+  ACommand: String;
 begin
   case Key of
 
@@ -971,7 +1410,7 @@ begin
           // Only if there are items in the panel.
           if not IsEmpty then
           begin
-            ChooseFile(GetActiveDisplayFile);
+            ChooseFileInNewThread(GetActiveDisplayFile);
             Key := 0;
           end;
         end
@@ -980,7 +1419,8 @@ begin
         begin
           if IsActiveItemValid then
           begin
-            ProcessExtCommandFork(CurrentPath + GetActiveDisplayFile.FSFile.Name, '', CurrentPath, nil, True, True);
+            ACommand:= QuoteStr(GetActiveDisplayFile.FSFile.FullPath);
+            ProcessExtCommandFork(ACommand, '', CurrentPath, nil, True, True);
             Key := 0;
           end;
         end;
@@ -1012,6 +1452,7 @@ end;
 procedure TFileView.FileSourceFileListLoaded;
 begin
   FLoadingFileListLongTimer.Enabled := False;
+  UpdatePathAvailability;
 end;
 
 procedure TFileView.FileSourceFileListUpdated;
@@ -1023,10 +1464,11 @@ procedure TFileView.Clear;
 var
   i: Integer;
 begin
+  Application.RemoveOnIdleHandler(@UpdatePendingOnIdle);
   StopWorkers;
 
   for i := 0 to FHistory.Count - 1 do
-    FHistory.FileSource[i].RemoveReloadEventListener(@ReloadEvent);
+    FHistory.FileSource[i].RemoveEventListener(@FileSourceEventListener);
 
   ClearRecentlyUpdatedFiles;
   ClearPendingFilesChanges;
@@ -1037,15 +1479,22 @@ begin
   HashFileList;
 end;
 
+procedure TFileView.clearFilesOnly;
+begin
+  if Assigned(FFiles) then
+    FFiles.Clear;
+  if Assigned(FAllDisplayFiles) then
+    FAllDisplayFiles.Clear;
+  HashFileList;
+end;
+
 procedure TFileView.ClearFiles;
 begin
   if Assigned(FAllDisplayFiles) then
   begin
     ClearRecentlyUpdatedFiles;
     ClearPendingFilesChanges;
-    FFiles.Clear;
-    FAllDisplayFiles.Clear; // Clear references to files from the source.
-    HashFileList;
+    clearFilesOnly;
     Notify([fvnDisplayFileListChanged]);
   end;
 end;
@@ -1059,16 +1508,13 @@ begin
 end;
 
 function TFileView.calcFileHashKey(const FileName, APath: String): String;
-var
-  subPath: String;
 begin
-  if not FFlatView then begin
+  if FileName = EmptyStr then
+    Result := APath
+  else if FFlatView then
+    Result := ExcludeTrailingPathDelimiter( IncludeTrailingPathDelimiter(APath) + FileName )
+  else
     Result := FileName;
-  end else begin
-    subPath := APath.Substring( currentPath.Length );
-    if subPath<>EmptyStr then subPath := IncludeTrailingPathDelimiter(subPath);
-    Result := subPath + FileName;
-  end;
 end;
 
 procedure TFileView.AddFile(const FileName, APath: String; NewFilesPosition: TNewFilesPosition; UpdatedFilesPosition: TUpdatedFilesPosition);
@@ -1096,10 +1542,11 @@ begin
         end;
     end;
     ADisplayFile := TDisplayFile.Create(AFile);
+    ADisplayFile.DisplayName:= FileSource.GetDisplayFileName(AFile);
     FHashedFiles.Add(ADisplayFile, nil);
     FHashedNames.Add(AFileKey, ADisplayFile);
     InsertFile(ADisplayFile, FAllDisplayFiles, NewFilesPosition);
-    if not TFileListBuilder.MatchesFilter(ADisplayFile.FSFile, FileFilter, FFilterOptions) then
+    if not TFileListBuilder.MatchesFilter(FileSource, ADisplayFile, FileFilter, FFilterOptions) then
     begin
       InsertFile(ADisplayFile, FFiles, NewFilesPosition);
       VisualizeFileUpdate(ADisplayFile);
@@ -1151,7 +1598,9 @@ begin
       ADisplayFile.FSFile.Name := NewFileName;
       FHashedNames.Remove(OldFileKey);
       FHashedNames.Add(NewFileKey, ADisplayFile);
+      ADisplayFile.DisplayName:= FileSource.GetDisplayFileName(ADisplayFile.FSFile);
       ADisplayFile.Busy:= [];
+      ADisplayFile.Icon:= nil;
       ADisplayFile.IconID := -1;
       ADisplayFile.Selected := False;
       ADisplayFile.IconOverlayID := -1;
@@ -1221,18 +1670,6 @@ begin
   end;
 end;
 
-procedure TFileView.StartUpdatePendingTimer;
-begin
-  if not Assigned(FPendingFilesTimer) then
-  begin
-    FPendingFilesTimer := TTimer.Create(Self);
-    FPendingFilesTimer.Interval := UpdateFilelistInterval;
-    FPendingFilesTimer.OnTimer := @UpdatePendingTimerEvent;
-  end;
-
-  FPendingFilesTimer.Enabled := True;
-end;
-
 procedure TFileView.UpdateFile(const FileName, APath: String; NewFilesPosition: TNewFilesPosition; UpdatedFilesPosition: TUpdatedFilesPosition);
 var
   AFile: TFile;
@@ -1273,7 +1710,7 @@ var
     // there are two cases of file update
     // 1. modified: VisualizeFileUpdate() should be called
     // 2. no modified: need not Visual Blink
-    if TFileSystemWatcher.CanWatch(FWatchPath) and
+    if FileSource.GetWatcher.canWatch(FWatchPath) and
        ((propertiesChanged+[fpLastAccessTime,fpChangeTime])=[fpLastAccessTime,fpChangeTime]) then
          exit;
     VisualizeFileUpdate(ADisplayFile);
@@ -1306,7 +1743,13 @@ begin
           Exit;
         end;
     end;
+    ADisplayFile.DisplayName:= FileSource.GetDisplayFileName(AFile);
     ADisplayFile.TextColor := clNone;
+    {$IFDEF DARWIN}
+    // on macOS, Icon of file maybe changed after updated.
+    // setting IconID to -1 forces the Icon of the file to be refreshed.
+    ADisplayFile.IconID := -1;
+    {$ENDIF}
     ADisplayFile.IconOverlayID := -1;
     ADisplayFile.DisplayStrings.Clear;
     ADisplayFile.Busy := ADisplayFile.Busy - [bsProp];
@@ -1358,9 +1801,8 @@ begin
   UpdateView;
 end;
 
-procedure TFileView.UpdatePendingTimerEvent(Sender: TObject);
+procedure TFileView.UpdatePendingOnIdle(Sender: TObject; var Done: Boolean);
 begin
-  FPendingFilesTimer.Enabled := False;
   ApplyPendingFilesChanges(gNewFilesPosition, gUpdatedFilesPosition);
 end;
 
@@ -1412,12 +1854,17 @@ end;
 
 procedure TFileView.AddWorker(const Worker: TFileViewWorker; SetEvents: Boolean = True);
 begin
-  FFileViewWorkers.Add(Worker);
+  FLoadProcessLock.Acquire;
+  try
+    FFileViewWorkers.Add(Worker);
 
-  if SetEvents then
-  begin
-    Worker.OnStarting := @WorkerStarting;
-    Worker.OnFinished := @WorkerFinished;
+    if SetEvents then
+    begin
+      Worker.OnStarting := @WorkerStarting;
+      Worker.OnFinished := @WorkerFinished;
+    end;
+  finally
+    FLoadProcessLock.Release;
   end;
 end;
 
@@ -1456,7 +1903,7 @@ procedure TFileView.CalculateSpace(var AFileList: TFVWorkerFileList);
 var
   Worker: TFileViewWorker;
 begin
-  if GetCurrentWorkType = fvwtCreate then
+  if isCreateWorkerWorking then
     Exit;
 
   if AFileList.Count > 0 then
@@ -1480,7 +1927,7 @@ var
   AFileList: TFVWorkerFileList;
   AFile: TDisplayFile;
 begin
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 
   AFileList := TFVWorkerFileList.Create;
   try
@@ -1570,9 +2017,24 @@ begin
   end;
 end;
 
+procedure TFileView.EnsureDisplayProperties;
+begin
+  FLoadProcessLock.Acquire;
+  try
+    DoEnsureDisplayProperties;
+  finally
+    FLoadProcessLock.Release;
+  end;
+end;
+
 function TFileView.GetCurrentPath: String;
 begin
   Result := FHistory.CurrentPath;
+end;
+
+function TFileView.GetCurrentRealPath: String;
+begin
+  Result:= FileSource.GetRealPath( CurrentPath );
 end;
 
 procedure TFileView.SetCurrentPath(NewPath: String);
@@ -1587,6 +2049,25 @@ begin
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
     {$ENDIF}
+  end;
+end;
+
+procedure TFileView.SetURI(const uri: String);
+var
+  AClass: TFileSourceClass;
+begin
+  AClass:= gVfsModuleList.GetFileSource(uri);
+
+  // Check file name on the local file system only
+  if not ((AClass = nil) and FileExists(FileSource,uri)) then
+  begin
+    if not ChooseFileSource(self, IncludeTrailingPathDelimiter(uri), True) then
+      Exit;
+  end
+  else begin
+    if not ChooseFileSource(self, IncludeTrailingPathDelimiter(ExtractFileDir(uri)), True) then
+      Exit;
+    self.SetActiveFileInMainThread(ExtractFileName(uri));
   end;
 end;
 
@@ -1605,7 +2086,7 @@ begin
 
   if ([fvfDelayLoadingFiles, fvfDontLoadFiles] * RemovedFlags <> []) then
   begin
-    if not (FileListLoaded or (GetCurrentWorkType = fvwtCreate)) then
+    if not (FileListLoaded or isCreateWorkerWorking) then
       Reload;
     EnableWatcher(True);
   end;
@@ -1620,7 +2101,7 @@ begin
   if FLoadingFileListLongTime <> AValue then
   begin
     FLoadingFileListLongTime := AValue;
-    DoLoadingFileListLongTime;
+    TThread.Synchronize(nil, @self.DoLoadingFileListLongTime);
   end;
 end;
 
@@ -1743,6 +2224,11 @@ begin
           msgError(rsMsgErrSaveFile + '-' + E.Message);
       end;
   end;
+end;
+
+procedure TFileView.UpdateSelection;
+begin
+  Notify([fvnSelectionChanged]);
 end;
 
 procedure TFileView.RestoreSelection;
@@ -2023,6 +2509,12 @@ begin
       aFile.Properties[propType] := UpdatedFile.FSFile.ReleaseProperty(propType);
     end;
 
+  if UpdatedFile.Icon <> nil then
+  begin
+    OrigDisplayFile.Icon := TBitmap.Create;
+    OrigDisplayFile.Icon.Assign(UpdatedFile.Icon);
+  end;
+
   if UpdatedFile.IconID <> -1 then
     OrigDisplayFile.IconID := UpdatedFile.IconID;
 
@@ -2053,7 +2545,7 @@ procedure TFileView.SetActiveFile(const aFile: TFile);
 begin
 end;
 
-procedure TFileView.SetActiveFile(aFilePath: String);
+procedure TFileView.SetActiveFilename(aFilePath: String);
 begin
 end;
 
@@ -2094,7 +2586,7 @@ var
   SortingProperties: TFilePropertiesTypes;
 begin
   FSortings := CloneSortings(NewSortings);
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
   begin
     SortingProperties:= GetSortingProperties;
     // Force reload if new sorting properties needed
@@ -2135,7 +2627,7 @@ begin
 
   StopWorkers;
 
-  if gListFilesInThread and not (fspListOnMainThread in FileSource.GetProperties) then
+  if gListFilesInThread and (GetCurrentThreadID=MainThreadID) then
     AThread := GetWorkersThread;
 
   if FileSource.Equals(FLastLoadedFileSource) and
@@ -2174,15 +2666,13 @@ begin
 
   ClearPendingFilesChanges;
 
-  if gListFilesInThread and not (fspListOnMainThread in FileSource.GetProperties) then
+  if gListFilesInThread and (GetCurrentThreadID=MainThreadID) then
   begin
     ClearRecentlyUpdatedFiles;
-    BeforeMakeFileList;
     AThread.QueueFunction(@Worker.StartParam);
   end
   else
   begin
-    BeforeMakeFileList;
     Worker.Start;
   end;
 end;
@@ -2192,7 +2682,7 @@ var
   bFilterOut: Boolean;
   FilteredFilesIndex: Integer;
 begin
-  bFilterOut := TFileListBuilder.MatchesFilter(ADisplayFile.FSFile, FileFilter, FFilterOptions);
+  bFilterOut := TFileListBuilder.MatchesFilter(FileSource, ADisplayFile, FileFilter, FFilterOptions);
   FilteredFilesIndex := FFiles.Find(ADisplayFile);
   if FilteredFilesIndex >= 0 then
   begin
@@ -2214,11 +2704,6 @@ begin
   end
   else
     Result := fvaprNotExisting;
-end;
-
-procedure TFileView.BeforeMakeFileList;
-begin
-  FLoadingFileListLongTimer.Enabled := True;
 end;
 
 function TFileView.BeginDragExternal(DragFile: TDisplayFile; DragDropSource: uDragDropEx.TDragDropSource; MouseButton: TMouseButton; ScreenStartPoint: TPoint): Boolean;
@@ -2245,12 +2730,11 @@ begin
           fileNamesList.Add(DragFile.FSFile.FullPath);
 
         // Initiate external drag&drop operation.
+        // Note that this does not necessarily block until the drag has finished:
+        // on GTK and Cocoa the drag session is asynchronous and this returns
+        // right after the drag has been started. Anything that has to happen
+        // after the drop belongs into the drag-end event, not here.
         Result := DragDropSource.DoDragDrop(fileNamesList, MouseButton, ScreenStartPoint);
-
-        // Refresh source file panel after drop to (possibly) another application
-        // (files could have been moved for example).
-        // 'draggedFileItem' is invalid after this.
-        Reload;
       end;
 
     finally
@@ -2263,7 +2747,7 @@ procedure TFileView.ChooseFile(const AFile: TDisplayFile; FolderMode: Boolean = 
 var
   FSFile: TFile;
 begin
-  if Assigned(AFile) and not IsLoadingFileList then
+  if Assigned(AFile) and not isCreateWorkerWorking then
   begin
     FSFile := AFile.FSFile.Clone;
     try
@@ -2278,9 +2762,9 @@ begin
           uFileSourceUtil.ChooseFile(Self, FileSource, FSFile);
         except
           on e: EInvalidCommandLine do
-            MessageDlg(rsMsgInvalidCommandLine, rsMsgInvalidCommandLine + ': ' + e.Message, mtError, [mbOK], 0);
+            msgError(nil, rsMsgInvalidCommandLine + ': ' + e.Message);
           on e: Exception do
-            MessageDlg('Error', e.Message, mtError, [mbOK], 0);
+            msgError(nil, rsSimpleWordError + ': ' + e.Message);
         end;
     finally
       FSFile.Free;
@@ -2314,16 +2798,13 @@ begin
 end;
 
 function TFileView.GetCurrentWorkType: TFileViewWorkType;
-var
-  i: Integer;
 begin
-  if Assigned(FFileViewWorkers) then
-  begin
-    for i := 0 to FFileViewWorkers.Count - 1 do
-      if FFileViewWorkers[i].Working then
-        Exit(FFileViewWorkers[i].WorkType);
+  FLoadProcessLock.Acquire;
+  try
+    Result:= FFileViewWorkers.GetCurrentWorkType;
+  finally
+    FLoadProcessLock.Release;
   end;
-  Result := fvwtNone;
 end;
 
 procedure TFileView.HashFileList;
@@ -2333,16 +2814,23 @@ var
 begin
   // Cannot use FHashedFiles.Clear because it also destroys the buckets.
   FHashedFiles.Free;
-  // TBucketList seems to do fairly well without needing a proper hash table.
-  FHashedFiles := TBucketList.Create(bl256);
+  if Assigned(FAllDisplayFiles) then
+    FHashedFiles := THashedBucketList.Create(FAllDisplayFiles.Count)
+  else
+    FHashedFiles := THashedBucketList.Create(0);
   FHashedNames.Clear;
   if Assigned(FAllDisplayFiles) then
   begin
-    for i := 0 to FAllDisplayFiles.Count - 1 do
-    begin
-      AFile := FAllDisplayFiles[i].FSFile;
-      FHashedFiles.Add(FAllDisplayFiles[i], nil);
-      FHashedNames.Add( calcFileHashKey(AFile.Name,AFile.Path) , FAllDisplayFiles[i] );
+    FHashedNames.BeginUpdate;
+    try
+      for i := 0 to FAllDisplayFiles.Count - 1 do
+      begin
+        AFile := FAllDisplayFiles[i].FSFile;
+        FHashedFiles.Add(FAllDisplayFiles[i], nil);
+        FHashedNames.Add( calcFileHashKey(AFile.Name,AFile.Path) , FAllDisplayFiles[i] );
+      end;
+    finally
+      FHashedNames.EndUpdate;
     end;
   end;
 end;
@@ -2430,11 +2918,6 @@ begin
     Result := False;
 end;
 
-function TFileView.IsLoadingFileList: Boolean;
-begin
-  Result := GetCurrentWorkType = fvwtCreate;
-end;
-
 function TFileView.Reload(const PathsToReload: TPathsArray = nil): Boolean;
 var
   i: Integer;
@@ -2446,7 +2929,7 @@ begin
   begin
     Result := False;
     for i := Low(PathsToReload) to High(PathsToReload) do
-      if IsInPath(PathsToReload[i], CurrentPath, True, True) then
+      if FileSource.needReload(PathsToReload[i], CurrentPath) then
       begin
         Result := True;
         Break;
@@ -2469,7 +2952,7 @@ begin
   end
   else
   begin
-    if GetCurrentWorkType = fvwtCreate then
+    if isCreateWorkerWorking then
     begin
       Result := False;
 
@@ -2511,10 +2994,12 @@ end;
 
 function TFileView.Reload(const PathToReload: String): Boolean;
 var
-  Paths: TPathsArray;
+  Paths: TPathsArray = nil;
 begin
-  SetLength(Paths, 1);
-  Paths[0] := PathToReload;
+  if PathToReload <> EmptyStr then begin
+    SetLength(Paths, 1);
+    Paths[0] := PathToReload;
+  end;
   Result := Reload(Paths);
 end;
 
@@ -2531,28 +3016,28 @@ begin
 end;
 
 procedure TFileView.StopWorkers;
-var
-  i: Integer = 0;
 begin
-  // Abort any working workers and destroy those that have finished.
-  while i < FFileViewWorkers.Count do
-  begin
-    if FFileViewWorkers[i].CanBeDestroyed then
-    begin
-      FFileViewWorkers[i].Free;
-      FFileViewWorkers.Delete(i);
-    end
-    else
-    begin
-      if FFileViewWorkers[i].Working then
-        FFileViewWorkers[i].Abort;
-      Inc(i);
-    end;
+  FLoadProcessLock.Acquire;
+  try
+    FFileViewWorkers.RemoveOrStopAll;
+  finally
+    FLoadProcessLock.Release;
   end;
-  SetLoadingFileListLongTime(False);
 end;
 
 procedure TFileView.LoadConfiguration(AConfig: TXmlConfig; ANode: TXmlNode);
+  procedure asyncUpdatePathAvailability;
+  var
+    param: TUpdatePathAvailabilityParam;
+    task: TBGTask;
+  begin
+    param:= TUpdatePathAvailabilityParam.Create;
+    task:= TBGTask.Create(self, @self.checkUpdatePathAvailability, param);
+    task.onFinishedUIWithData:= @self.onUpdatePathAvailability;
+    task.forceCurrentThread:= NOT gListFilesInThread;
+    BGManager.background(task);
+  end;
+
 var
   HistoryNode, EntryNode, FSNode, PathsNode: TXmlNode;
   SortingsNode, SortingSubNode, SortFunctionNode: TXmlNode;
@@ -2619,7 +3104,7 @@ begin
               aFileSource := TFileSystemFileSource.GetFileSource
             else begin
               FileSourceClass := gVfsModuleList.FindFileSource(sFSType);
-              if Assigned(FileSourceClass) then aFileSource := FileSourceClass.Create;
+              if Assigned(FileSourceClass) then aFileSource := FileSourceClass.GetFileSource;
             end;
 
             if Assigned(aFileSource) then
@@ -2702,24 +3187,40 @@ begin
     end;
     if TFileSystemFileSource.ClassNameIs(aFileSource.ClassName) then
     begin
-      // Go to upper directory if current doesn't exist
-      sPath := GetDeepestExistingPath(FHistory.CurrentPath);
-      if Length(sPath) = 0 then sPath := mbGetCurrentDir;
-      if not mbCompareFileNames(sPath, FHistory.CurrentPath) then
-        FHistory.Add(aFileSource, sPath);
+      if (fvfDelayLoadingFiles in Flags) then
+      begin
+        // The tab is not being loaded yet (e.g. inactive tab at startup).
+        // Keep the saved path even if the target is temporarily unavailable
+        // (removable media, network share): correcting it here would make the
+        // corrected path the saved one. Only cache the path availability for
+        // the tab marker ('?' on the tab title).
+
+        // update Path Availability asynchronously via Background Task to eliminate
+        // the risk of the entire DC instance being blocked during startup.
+        asyncUpdatePathAvailability;
+      end
+      else
+      begin
+        // Go to upper directory if current doesn't exist
+        sPath := GetDeepestExistingPath(FHistory.CurrentPath);
+        if Length(sPath) = 0 then sPath := mbGetCurrentDir;
+        if not mbCompareFileNames(sPath, FHistory.CurrentPath) then
+          FHistory.Add(aFileSource, sPath);
+        FPathAvailable := True;
+      end;
     end;
   end;
 
   if Assigned(aFileSource) then
   begin
     FSortingProperties := GetSortingProperties;
-    FileSource.AddReloadEventListener(@ReloadEvent);
+    FileSource.AddEventListener(@FileSourceEventListener);
   end;
 
   //TODO: probably it's not the best place for calling SetActiveFile() :
   //      initially-active file should be set in the same place where
   //      initial path is set
-  SetActiveFile(FHistory.CurrentFilename);
+  SetActiveFilename(FHistory.CurrentFilename);
 
   // No automatic reload here.
 end;
@@ -2742,6 +3243,9 @@ begin
     OpenDialog.DefaultExt := '.txt';
     OpenDialog.Filter     := '*.txt|*.txt';
     OpenDialog.FileName   := AFileName;
+{$if lcl_fullversion >= 4990000}
+    OpenDialog.OptionsEx:= [];
+{$endif}
     if ((AFileName <> EmptyStr) and mbFileExists(AFileName)) or OpenDialog.Execute then
       try
         FSavedSelection.LoadFromFile(OpenDialog.FileName);
@@ -2818,8 +3322,7 @@ begin
 
   for i := 0 to FileSourcesCount - 1 do
   begin
-    // Currently saves only FileSystem.
-    if FHistory.FileSource[i].IsClass(TFileSystemFileSource) then
+    if fspSaveableLoadable in FHistory.FileSource[i].Properties then
     begin
       EntryNode := AConfig.AddNode(HistoryNode, 'Entry');
       if FHistory.CurrentFileSourceIndex = i then
@@ -2872,10 +3375,10 @@ procedure TFileView.UpdateView;
 var
   bLoadingFilelist: Boolean;
 begin
-  bLoadingFilelist := GetCurrentWorkType = fvwtCreate;
+  bLoadingFilelist := isCreateWorkerWorking;
   StopWorkers;
 
-  DoUpdateView;
+  doUpdateViewInMainThread;
 
   if bLoadingFilelist then
     MakeFileSourceFileList
@@ -2887,7 +3390,7 @@ begin
   end;
 
   EnableWatcher(IsFileSystemWatcher);
-  UpdateTitle;
+  doUpdateTitleInMainThread;
 end;
 
 procedure TFileView.ApplySettings;
@@ -2925,7 +3428,7 @@ begin
       AForm:= GetParentForm(Self);
       if Assigned(AForm) and AForm.Visible then
       begin
-        msgError(Format(rsMsgChDirFailed, [NewPath]));
+        msgError(nil, Format(rsMsgChDirFailed, [NewPath]));
       end;
       DCDebug(rsMsgChDirFailed, [NewPath]);
       Exit(False);
@@ -2948,12 +3451,11 @@ begin
   FLoadFilesFinishTime := 0;
   FLoadFilesNoDelayCount := 0;
 
-  if Assigned(OnAfterChangePath) then
-    OnAfterChangePath(Self);
-
-  UpdateTitle;
+  doOnAfterChangePathInMainThread;
+  doUpdateTitleInMainThread;
 
   MakeFileSourceFileList;
+  UpdatePathAvailability;
 end;
 
 procedure TFileView.ChangePathToParent(AllowChangingFileSource: Boolean);
@@ -2969,19 +3471,19 @@ begin
     // If there is a higher level file source then change to it.
     if (FileSourcesCount > 1) and AllowChangingFileSource then
     begin
-      RemoveCurrentFileSource;
+      // use GoToPrevFileSourceHistory instead of RemoveCurrentFileSource to navigate
+      // to the parent when the current FileSource is at the Root.
+      // in this way, for example, in SearchResults, after clicking "..",
+      // we can navigation by cm_ViewHistoryPrev/cm_ViewHistoryNext.
+      GoToPrevFileSourceHistory;
     end;
   end
   else
   begin
     PreviousSubDirectory := ExtractFileName(ExcludeTrailingPathDelimiter(CurrentPath));
-
     sUpLevel:= FileSource.GetParentDir(CurrentPath);
     if sUpLevel <> EmptyStr then
-    begin
-      CurrentPath := sUpLevel;
-      SetActiveFile(PreviousSubDirectory);
-    end;
+      self.SetCurrentPathInNewThread(sUpLevel, PreviousSubDirectory);
   end;
 end;
 
@@ -2990,11 +3492,10 @@ begin
   if Assigned(aFile) and aFile.IsNameValid and
      (aFile.IsDirectory or aFile.IsLinkToDirectory) then
   begin
-    // Workaround for Search Result File Source
-    if FileSource is TSearchResultFileSource then
+    if fspDontChangePath in FileSource.Properties then
       SetFileSystemPath(Self, aFile.FullPath)
     else
-      CurrentPath := CurrentPath + IncludeTrailingPathDelimiter(aFile.Name);
+      CurrentPath := CurrentPath + IncludeTrailingPathDelimiter(FileSource.GetFileName(aFile));
   end;
 end;
 
@@ -3015,9 +3516,11 @@ begin
     FFlatView := False;
 
     if Assigned(FileSource) and IsNewFileSource then
-      FileSource.RemoveReloadEventListener(@ReloadEvent);
+      FileSource.RemoveEventListener(@FileSourceEventListener);
 
     EnableWatcher(False);
+
+    TThread.Synchronize(nil, @self.clearFilesOnly);
 
     FHistory.Add(aFileSource, aPath);
 
@@ -3025,8 +3528,8 @@ begin
 
     if Assigned(FileSource) and IsNewFileSource then
     begin
-      UpdatePath(True);
-      FileSource.AddReloadEventListener(@ReloadEvent);
+      doUpdateViewInMainThread;
+      FileSource.AddEventListener(@FileSourceEventListener);
     end;
 
     EnableWatcher(True);
@@ -3055,7 +3558,7 @@ begin
     PrevIndex := FHistory.CurrentFileSourceIndex - 1;
     if PrevIndex < 0 then
       begin
-        FileSource.RemoveReloadEventListener(@ReloadEvent);
+        FileSource.RemoveEventListener(@FileSourceEventListener);
         EnableWatcher(False);
 
         FHistory.Clear;
@@ -3071,9 +3574,11 @@ begin
           IsNewFileSource := not NewFileSource.Equals(FileSource);
 
           if IsNewFileSource then
-            FileSource.RemoveReloadEventListener(@ReloadEvent);
+            FileSource.RemoveEventListener(@FileSourceEventListener);
 
           EnableWatcher(False);
+
+          TThread.Synchronize(nil, @self.clearFilesOnly);
 
           FHistory.DeleteFromCurrentFileSource;
 
@@ -3082,12 +3587,12 @@ begin
           if Assigned(FileSource) and IsNewFileSource then
           begin
             UpdatePath(True);
-            FileSource.AddReloadEventListener(@ReloadEvent);
+            FileSource.AddEventListener(@FileSourceEventListener);
           end;
 
           EnableWatcher(True);
 
-          SetActiveFile(FocusedFile);
+          SetActiveFileInMainThread(FocusedFile);
 
           {$IFDEF DEBUG_HISTORY}
           FHistory.DebugShow;
@@ -3101,7 +3606,7 @@ procedure TFileView.RemoveAllFileSources;
 begin
   if FileSourcesCount > 0 then
   begin
-    FileSource.RemoveReloadEventListener(@ReloadEvent);
+    FileSource.RemoveEventListener(@FileSourceEventListener);
     EnableWatcher(False);
     FHistory.Clear;
 
@@ -3115,11 +3620,11 @@ end;
 
 procedure TFileView.AssignFileSources(const otherFileView: TFileView);
 begin
-  FileSource.RemoveReloadEventListener(@ReloadEvent);
+  FileSource.RemoveEventListener(@FileSourceEventListener);
   EnableWatcher(False);
   FHistory.Assign(otherFileView.FHistory);
   UpdatePath(True);
-  FileSource.AddReloadEventListener(@ReloadEvent);
+  FileSource.AddEventListener(@FileSourceEventListener);
   AfterChangePath;
   EnableWatcher(True);
 end;
@@ -3362,14 +3867,14 @@ begin
       if WatchFilter <> [] then
       begin
         FWatchPath := CurrentPath;
-        if TFileSystemWatcher.AddWatch(FWatchPath, WatchFilter, @WatcherEvent, self) = False then
+        if FileSource.GetWatcher.addWatch(FWatchPath, WatchFilter, @WatcherEvent, self) = False then
           FWatchPath := EmptyStr;
       end;
     end;
   end
   else
   begin
-    TFileSystemWatcher.RemoveWatch(FWatchPath, @WatcherEvent);
+    FileSource.GetWatcher.removeWatch(FWatchPath, @WatcherEvent);
     FWatchPath := EmptyStr;
   end;
 end;
@@ -3377,15 +3882,50 @@ end;
 procedure TFileView.SetFlatView(AFlatView: Boolean);
 begin
   FFlatView:= AFlatView;
-  {$IFDEF DARWIN}
-  TFileSystemWatcher.UpdateWatch;
-  {$ENDIF}
+  FileSource.GetWatcher.UpdateWatch;
+end;
+
+procedure TFileView.checkUpdatePathAvailability(const objParam: TObject);
+var
+  param: TUpdatePathAvailabilityParam absolute objParam;
+begin
+  param.fs:= self.FileSource;
+  param.path:= self.CurrentPath;
+  param.available:= FileOrDirExists(self.FileSource, self.CurrentPath);
+end;
+
+procedure TFileView.onUpdatePathAvailability(const objParam: TObject);
+var
+  param: TUpdatePathAvailabilityParam absolute objParam;
+begin
+  if (self.FileSource=param.fs) and (self.CurrentPath=param.path) then begin
+    FPathAvailable:= param.available;
+    doUpdateTitleInMainThread;
+  end;
+end;
+
+procedure TFileView.UpdatePathAvailability;
+var
+  worker: TCheckPathAvailabilityWorker;
+begin
+  if Assigned(FileSource) and TFileSystemFileSource.ClassNameIs(FileSource.ClassName) then begin
+    worker:= TCheckPathAvailabilityWorker.Create(
+               self.FileSource,
+               WorkersThread,
+               @self.onUpdatePathAvailability,
+               CurrentPath);
+    AddWorker(worker);
+    WorkersThread.QueueFunction(@Worker.StartParam);
+  end else
+    FPathAvailable := True;
+  doUpdateTitleInMainThread;
 end;
 
 procedure TFileView.ActivateEvent(Sender: TObject);
 begin
   SetFlags(Flags - [fvfDelayLoadingFiles]);
   ReloadIfNeeded;
+  UpdatePathAvailability;
 end;
 
 function TFileView.CheckIfDelayReload: Boolean;
@@ -3425,20 +3965,39 @@ begin
   Key := 0;
 end;
 
-procedure TFileView.ReloadEvent(const aFileSource: IFileSource; const ReloadedPaths: TPathsArray);
-var
-  NoWatcher: Boolean;
-begin
-  if aFileSource.Equals(FileSource) then
+procedure TFileView.FileSourceEventListener(var params: TFileSourceEventParams);
+
+  procedure handleReload;
+  var
+    NoWatcher: Boolean;
   begin
-    // Reload file view but only if the file source is
-    // currently viewed and FileSystemWatcher is not being used.
+    // Reload file view but only if the file source is currently viewed
+    // and FileSourceWatcher is not being used.
     NoWatcher:= not (WatcherActive and
-                     TFileSystemWatcher.CanWatch(ReloadedPaths) and
-                     TFileSystemFileSource.ClassNameIs(FileSource.ClassName)
-                     );
-    if (NoWatcher or FlatView) then Reload(ReloadedPaths);
+                     FileSource.GetWatcher.canWatch(params.paths));
+    if (NoWatcher or FlatView) then Reload(params.paths);
   end;
+
+  procedure handleRelocation;
+  begin
+    RequestedActiveFile:= params.newPath;
+  end;
+
+  procedure handleQueryActive;
+  begin
+    params.resultDisplayFile:= GetActiveDisplayFile;
+  end;
+
+begin
+  if NOT params.fs.Equals(FileSource) then
+    Exit;
+
+  if params.eventType = TFileSourceEventType.reload then
+    handleReload
+  else if params.eventType = TFileSourceEventType.relocation then
+    handleRelocation
+  else if params.eventType = TFileSourceEventType.queryActive then
+    handleQueryActive;
 end;
 
 procedure TFileView.ReloadTimerEvent(Sender: TObject);
@@ -3449,8 +4008,7 @@ end;
 
 procedure TFileView.WatcherEvent(const EventData: TFSWatcherEventData);
 var
-  CurrentTime: TDateTime;
-  AddToPending: Boolean;
+  virtualPath: String;
 begin
   if (not FReloadNeeded) and CheckIfDelayReload then
   begin
@@ -3458,47 +4016,14 @@ begin
     FReloadNeeded:= True;
     Exit;
   end;
+  virtualPath:= (FileSource as TFileSystemFileSource).GetVirtualPath(EventData.Path);
   if not (csDestroying in ComponentState) and
      not FReloadNeeded and
-     String(IncludeTrailingPathDelimiter(EventData.Path)).StartsWith(CurrentPath) then
+     String(IncludeTrailingPathDelimiter(virtualPath)).StartsWith(CurrentPath) then
   begin
-    if GetCurrentWorkType = fvwtCreate then
-    begin
-      // If some unknown change then we can only reload the whole file list.
-      if EventData.EventType <> fswUnknownChange then
-        AddEventToPendingFilesChanges(EventData)
-      else
-        Reload();
-    end
-    else
-    begin
-      if FileListLoaded then
-      begin
-        AddToPending := Assigned(FPendingFilesTimer) and FPendingFilesTimer.Enabled;
-        if not AddToPending then
-        begin
-          CurrentTime := SysUtils.Now;
-          if DateTimeToTimeStamp(CurrentTime - FWatcherEventLastTime).Time > UpdateFilelistInterval then
-            FWatcherEventsApplied := 0;
-
-          FWatcherEventLastTime := CurrentTime;
-          if FWatcherEventsApplied < 5 then
-          begin
-            Inc(FWatcherEventsApplied);
-            HandleFSWatcherEvent(EventData, gNewFilesPosition, gUpdatedFilesPosition);
-          end
-          else
-            AddToPending := True;
-        end;
-
-        if AddToPending then
-        begin
-          AddEventToPendingFilesChanges(EventData);
-          StartUpdatePendingTimer;
-        end;
-      end
-      // else filelist not loaded and not even started loading - discard the event
-    end;
+    if FileListLoaded then
+      AddEventToPendingFilesChanges(EventData);
+    // else filelist not loaded and not even started loading - discard the event
   end;
 end;
 
@@ -3532,27 +4057,49 @@ begin
     FilenameFromHistory := FHistory.Filename[aFileSourceIndex, aPathIndex];
 
     if Assigned(FileSource) and IsNewFileSource then
-      FileSource.RemoveReloadEventListener(@ReloadEvent);
+      FileSource.RemoveEventListener(@FileSourceEventListener);
     EnableWatcher(False);
+
+    TThread.Synchronize(nil, @self.clearFilesOnly);
 
     FHistory.SetIndexes(aFileSourceIndex, aPathIndex);
 
     if Assigned(FileSource) and IsNewFileSource then
     begin
-      UpdatePath(True);
-      FileSource.AddReloadEventListener(@ReloadEvent);
+      doUpdateViewInMainThread;
+      FileSource.AddEventListener(@FileSourceEventListener);
     end;
 
     AfterChangePath;
     EnableWatcher(True);
 
     if FilenameFromHistory <> '' then
-      SetActiveFile(FilenameFromHistory)
+      SetActiveFileInMainThread(FilenameFromHistory);
 
     {$IFDEF DEBUG_HISTORY}
     FHistory.DebugShow;
     {$ENDIF}
   end;
+end;
+
+procedure TFileView.GoToPrevFileSourceHistory;
+var
+  aFileSourceIndex, aPathIndex: Integer;
+begin
+  if FHistory.CurrentFileSourceIndex > 0 then begin
+    aFileSourceIndex := FHistory.CurrentFileSourceIndex - 1;
+    aPathIndex := FHistory.PathsCount[aFileSourceIndex] - 1;
+    GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex);
+  end;
+end;
+
+function TFileView.hasPrevHistory: Boolean;
+begin
+  Result:= False;
+  if FHistory.CurrentPathIndex > 0 then
+    Result:= True
+  else if FHistory.CurrentFileSourceIndex > 0 then
+    Result:= True;
 end;
 
 procedure TFileView.GoToPrevHistory;
@@ -3572,7 +4119,18 @@ begin
   else
     Exit;
 
-  GoToHistoryIndex(aFileSourceIndex, aPathIndex);
+  GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex);
+end;
+
+function TFileView.hasNextHistory: Boolean;
+begin
+  Result:= False;
+  if FHistory.CurrentFileSourceIndex >= 0 then begin
+    if FHistory.CurrentPathIndex < FHistory.PathsCount[FHistory.CurrentFileSourceIndex] - 1 then
+      Result:= True
+    else if FHistory.CurrentFileSourceIndex < FHistory.Count - 1 then
+      Result:= True;
+  end;
 end;
 
 procedure TFileView.GoToNextHistory;
@@ -3594,34 +4152,39 @@ begin
     else
       Exit;
 
-    GoToHistoryIndex(aFileSourceIndex, aPathIndex);
+    GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex);
   end;
 end;
 
 procedure TFileView.ReDisplayFileList;
 begin
-  case GetCurrentWorkType of
-    fvwtNone: ; // Ok to continue.
-    fvwtCreate:
-      // File list is being loaded from file source - cannot display yet.
-      Exit;
-    fvwtUpdate:
-      StopWorkers;
-    else
-      Exit;
-  end;
+  FLoadProcessLock.Acquire;
+  try
+    case GetCurrentWorkType of
+      fvwtNone: ; // Ok to continue.
+      fvwtCreate:
+        // File list is being loaded from file source - cannot display yet.
+        Exit;
+      fvwtUpdate:
+        StopWorkers;
+      else
+        Exit;
+    end;
 
-  // Redisplaying file list is done in the main thread because it takes
-  // relatively short time, so the user usually won't notice it and it is
-  // a bit faster this way.
-  TFileListBuilder.MakeDisplayFileList(
-    FAllDisplayFiles, FFiles, FileFilter, FFilterOptions);
-  Notify([fvnDisplayFileListChanged]);
+    // Redisplaying file list is done in the main thread because it takes
+    // relatively short time, so the user usually won't notice it and it is
+    // a bit faster this way.
+    TFileListBuilder.MakeDisplayFileList(
+      FileSource, FAllDisplayFiles, FFiles, FileFilter, FFilterOptions);
+    Notify([fvnDisplayFileListChanged]);
+  finally
+    FLoadProcessLock.Release;
+  end;
 end;
 
 procedure TFileView.WorkerStarting(const Worker: TFileViewWorker);
 begin
-  if (Worker.WorkType = fvwtCreate) and not Worker.Aborted then
+  if isCreateWorkerWorking and not Worker.Aborted then
   begin
     FLoadFilesStartTime := SysUtils.Now;
   end;
@@ -3631,7 +4194,7 @@ procedure TFileView.WorkerFinished(const Worker: TFileViewWorker);
 var
   Interval: Integer;
 begin
-  if (Worker.WorkType = fvwtCreate) and not Worker.Aborted then
+  if isCreateWorkerWorking and not Worker.Aborted then
   begin
     FLoadFilesFinishTime := SysUtils.Now;
 
@@ -3645,8 +4208,6 @@ begin
       FReloadTimer.Interval := Interval;
       FReloadTimer.Enabled  := True;
     end;
-
-    SetLoadingFileListLongTime(False);
   end;
 
   if (Worker is TCalculateSpaceWorker) and (Worker.Aborted = False) then

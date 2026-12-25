@@ -31,6 +31,7 @@ type
     FTag: PtrInt;            //<en File view related info
     FSelected: Boolean;      //<en If is selected
     FBusy: TDisplayFileBusy; //<en File properties is busy
+    FIcon: TBitmap;          //<en File icon (local cache)
     FIconID: PtrInt;         //<en Icon ID for PixmapManager
     FIconOverlayID: PtrInt;  //<en Overlay icon ID for PixmapManager
     FTextColor: TColor;      //<en Text color in file list
@@ -42,6 +43,11 @@ type
 
     // Cache of displayed strings.
     FDisplayStrings: TStringList;
+    FDisplayName: String;
+    FDisplayNameNoExt: String;
+    FDisplayExt: String;
+    procedure SetIcon(AValue: TBitmap);
+    procedure SetDisplayName(const AName: String);
 
   public
     {en
@@ -72,10 +78,14 @@ type
     property FSFile: TFile read FFSFile write FFSFile;
     property DisplayItem: TDisplayItemPtr read FDisplayItem write FDisplayItem;
     property Selected: Boolean read FSelected write FSelected;
+    property Icon: TBitmap read FIcon write SetIcon;
     property IconID: PtrInt read FIconID write FIconID;
     property IconOverlayID: PtrInt read FIconOverlayID write FIconOverlayID;
     property TextColor: TColor read FTextColor write FTextColor;
     property DisplayStrings: TStringList read FDisplayStrings;
+    property DisplayName: String read FDisplayName write SetDisplayName;
+    property DisplayNameNoExt: String read FDisplayNameNoExt;
+    property DisplayExt: String read FDisplayExt;
     property RecentlyUpdatedPct: Integer read FRecentlyUpdatedPct write FRecentlyUpdatedPct;
     property Busy: TDisplayFileBusy read FBusy write FBusy;
     property Tag: PtrInt read FTag write FTag;
@@ -126,6 +136,48 @@ type
 
 implementation
 
+procedure TDisplayFile.SetIcon(AValue: TBitmap);
+begin
+  FIcon.Free;
+  FIcon:= AValue;
+end;
+
+// TFile and TDisplayFile each perform their respective functions.
+// in TDisplayFile, `Extension` and `NameNoExt` no longer depend on TFile.
+// display-related adjustments are made based on factors such as whether the
+// item is a directory.
+procedure TDisplayFile.SetDisplayName(const AName: String);
+
+  function isDir: Boolean; inline;
+  begin
+    Result:= Assigned(FSFile);
+    if NOT Result then
+      Exit;
+    Result:= FSFile.IsDirectory or FSFile.IsLinkToDirectory or FSFile.IsSpecial;
+    if NOT Result then
+      Exit;
+    {$IFDEF DARWIN}
+    Result:= NOT FSFile.MacOSSpecificProperty.IsPackage;
+    if NOT Result then
+      Exit;
+    {$ENDIF}
+    Result:= True;
+  end;
+
+begin
+  if (AName = EmptyStr) and Assigned(FSFile) then
+    FDisplayName:= FSFile.Name
+  else
+    FDisplayName:= AName;
+
+  if isDir then begin
+    FDisplayExt:= '';
+    FDisplayNameNoExt:= FDisplayName;
+  end else begin
+    TFile.SplitIntoNameAndExtension(FDisplayName, FDisplayNameNoExt, FDisplayExt);
+  end;
+end;
+
 constructor TDisplayFile.Create(ReferenceFile: TFile);
 begin
   FTag := -1;
@@ -141,6 +193,7 @@ begin
   inherited Destroy;
   FDisplayStrings.Free;
   FSFile.Free;
+  FIcon.Free;
 end;
 
 function TDisplayFile.Clone(NewReferenceFile: TFile): TDisplayFile;
@@ -170,10 +223,19 @@ begin
     AFile.FIconOverlayID := FIconOverlayID;
     AFile.FTextColor := FTextColor;
 
-    if Assigned(AFile.FFSFile) then
-    begin
-      AFile.FDisplayStrings.AddStrings(FDisplayStrings);
+    if (FIcon = nil) then
+      AFile.Icon:= nil
+    else begin
+      AFile.Icon:= TBitmap.Create;
+      AFile.FIcon.Assign(FIcon);
     end;
+
+    if Assigned(AFile.FFSFile) then
+      AFile.FDisplayStrings.AddStrings(FDisplayStrings);
+
+    AFile.FDisplayExt:= FDisplayExt;
+    AFile.FDisplayName:= FDisplayName;
+    AFile.FDisplayNameNoExt:= FDisplayNameNoExt;
   end;
 end;
 
