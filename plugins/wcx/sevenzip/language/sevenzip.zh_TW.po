@@ -1,0 +1,117 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Double Commander Plugin 'sevenzip'\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-15 00:35+0800\n"
+"Last-Translator: Peter Dave Hello <hsu@peterdavehello.org>\n"
+"Language-Team: Traditional Chinese (Taiwan)\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tdialogbox.btnapply.caption
+msgid "Apply"
+msgstr "套用"
+
+#: tdialogbox.caption
+msgid "Options"
+msgstr "選項"
+
+#: tdialogbox.lblarchiveformat.caption
+msgid "Archive &format:"
+msgstr "壓縮檔格式(&F)："
+
+#: tdialogbox.lblcompressiondictionary.caption
+msgid "&Dictionary size:"
+msgstr "字典大小(&D)："
+
+#: tdialogbox.lblcompressionlevel.caption
+msgid "Compression &level:"
+msgstr "壓縮等級(&L)："
+
+#: tdialogbox.lblcompressionmethod.caption
+msgid "Compression &method:"
+msgstr "壓縮方法(&M)："
+
+#: tdialogbox.lblcompressionsolid.caption
+msgid "&Solid Block size:"
+msgstr "固實區塊大小(&S)："
+
+#: tdialogbox.lblcompressionword.caption
+msgid "&Word size:"
+msgstr "字組大小(&W)："
+
+#: tdialogbox.lblmemorycompression.caption
+msgid "Memory usage for Compressing:"
+msgstr "壓縮時的記憶體用量："
+
+#: tdialogbox.lblmemorydecompression.caption
+msgid "Memory usage for Decompressing:"
+msgstr "解壓縮時的記憶體用量："
+
+#: tdialogbox.lblparameters.caption
+msgid "&Parameters:"
+msgstr "參數(&P)："
+
+#: tdialogbox.lblthreads.caption
+msgid "&Number of CPU threads:"
+msgstr "CPU 執行緒數量(&N)："
+
+#: tpasswordbox.caption
+msgid "Enter password"
+msgstr "輸入密碼"
+
+#: tpasswordbox.cbencryptnames.caption
+msgid "Encrypt file &names"
+msgstr "加密檔名(&N)"
+
+#: tpasswordbox.cbshowpassword.caption
+msgid "&Show password"
+msgstr "顯示密碼(&S)"
+
+#: tpasswordbox.lblpassword.caption
+msgid "&Enter password:"
+msgstr "輸入密碼(&E)："
+
+#: sevenziplng.rscompressionlevelfast
+msgid "Fast"
+msgstr "快速"
+
+#: sevenziplng.rscompressionlevelfastest
+msgid "Fastest"
+msgstr "最快"
+
+#: sevenziplng.rscompressionlevelmaximum
+msgid "Maximum"
+msgstr "最大"
+
+#: sevenziplng.rscompressionlevelnormal
+msgid "Normal"
+msgstr "一般"
+
+#: sevenziplng.rscompressionlevelstore
+msgid "Store"
+msgstr "僅儲存"
+
+#: sevenziplng.rscompressionlevelultra
+msgid "Ultra"
+msgstr "極致"
+
+#: sevenziplng.rssevenziploaderror
+#, object-pascal-format
+msgid "Failed to load 7-Zip library (%s)!"
+msgstr "無法載入 7-Zip 程式庫 (%s)！"
+
+#: sevenziplng.rssevenzipsfxnotfound
+msgid "Cannot find specified SFX module!"
+msgstr "找不到指定的 SFX 模組！"
+
+#: sevenziplng.rssolidblocknonsolid
+msgid "Non-solid"
+msgstr "非固實"
+
+#: sevenziplng.rssolidblocksolid
+msgid "Solid"
+msgstr "固實"
