@@ -504,6 +504,7 @@ var
   ItemURL: NSUrl;
   ItemIcon: NSImage;
   ItemFrame: NSRect;
+  StartPoint: NSPoint;
   Source: TCocoaDragSource;
 begin
   Result := False;
@@ -527,8 +528,16 @@ begin
     View := View.lclContentView;
   {$ENDIF}
 
-  // One fixed frame, shared by all items.
-  ItemFrame:= NSMakeRect(0, 0, DragImageSize, DragImageSize);
+  StartEvent:= MouseEventForDrag(View);
+  if StartEvent = nil then Exit;
+
+  // One frame, shared by all items. It is in the view's coordinates and
+  // places the image relative to the pointer for the whole drag, so center
+  // it on the point where the drag starts, not on the view's origin.
+  StartPoint:= View.convertPoint_fromView(StartEvent.locationInWindow, nil);
+  ItemFrame:= NSMakeRect(StartPoint.x - DragImageSize / 2,
+                         StartPoint.y - DragImageSize / 2,
+                         DragImageSize, DragImageSize);
 
   // Build one NSDraggingItem per file, each backed by its own file URL
   // pasteboard writer. This -- instead of a single item carrying all paths
@@ -556,9 +565,6 @@ begin
     DragItems.addObject(DragItem);
     DragItem.release;
   end;
-
-  StartEvent:= MouseEventForDrag(View);
-  if StartEvent = nil then Exit;
 
   // A previous session, if any, must not report back into this object anymore.
   if Assigned(FActiveSource) then
