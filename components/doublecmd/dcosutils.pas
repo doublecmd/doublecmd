@@ -57,6 +57,8 @@ const
   ERROR_NOT_SAME_DEVICE = Windows.ERROR_NOT_SAME_DEVICE;
 {$ENDIF}
 
+  FileNameNormalized = {$IFDEF DARWIN}True{$ELSE}False{$ENDIF};
+
 type
   TFileMapRec = record
     FileHandle : System.THandle;
@@ -104,7 +106,7 @@ type
 
 const
   faInvalidAttributes = TFileAttrs(-1);
-  CopyAttributesOptionCopyAll = [caoCopyAttributes, caoCopyTime, caoCopyOwnership];
+  CopyAttributesOptionCopyAll = [caoCopyAttributes, caoCopyXattributes, caoCopyTime, caoCopyOwnership];
 
 {en
    Is file a directory
@@ -276,6 +278,12 @@ function mbUnsetEnvironmentVariable(const sName: String): Boolean;
 function mbSysErrorMessage: String; overload; inline;
 function mbSysErrorMessage(ErrorCode: Integer): String; overload;
 {en
+   Error code which a plugin and the application both can access:
+   GetLastError under Windows, errno of the C library under Unix
+}
+function GetLastLibraryError: Integer;
+procedure SetLastLibraryError(ErrorCode: Integer);
+{en
    Get current module name
 }
 function mbGetModuleName(Address: Pointer = nil): String;
@@ -316,6 +324,13 @@ function CreateHardLink(const Path, LinkName: String) : Boolean;
 }
 function CreateSymLink(const Path, LinkName: string; Attr: UInt32 = faInvalidAttributes) : Boolean;
 {en
+   Creates a Unix symbolic link.
+   @param(Path Name of file)
+   @param(LinkName Name of symbolic link)
+   @returns(The function returns @true if successful, @false otherwise)
+}
+function CreateSymLinkUnix(const Path, LinkName: String): Boolean;
+{en
    Read destination of symbolic link
    @param(LinkName Name of symbolic link)
    @returns(The file name/path the symbolic link name is pointing to.
@@ -337,7 +352,7 @@ uses
   DCDateTimeUtils, DCWindows, DCNtfsLinks,
 {$ENDIF}
 {$IF DEFINED(UNIX)}
-  Unix, dl,
+  Unix, dl, InitC,
 {$ENDIF}
 {$IF DEFINED(DARWIN)}
   LazFileUtils,
@@ -617,6 +632,14 @@ begin
           if Assigned(Errors) then Errors^[caoCopyOwnership]:= GetLastOSError;
         end;
       end;
+      if caoCopyTime in Options then
+      begin
+        if DC_SymLinkSetTime(sDst, StatInfo.mtime, StatInfo.atime) = false then
+        begin
+          Include(Result, caoCopyTime);
+          if Assigned(Errors) then Errors^[caoCopyTime]:= GetLastOSError;
+        end;
+      end;
 {$IF DEFINED(HAIKU)}
       if caoCopyXattributes in Options then
       begin
@@ -885,7 +908,7 @@ begin
   if (Mode and fmOpenNoATime <> 0) then
   begin
     if (Result <> feInvalidHandle) then
-      SetFileTime(Result, nil, @ft, @ft)
+      SetFileTime(Result, nil, @ft, nil)
     else if GetLastError = ERROR_ACCESS_DENIED then
       Result := mbFileOpen(FileName, Mode and not fmOpenNoATime);
   end;
@@ -1114,11 +1137,17 @@ end;
 var
   CurrentModificationTime, CurrentCreationTime, CurrentLastAccessTime: DCBasicTypes.TFileTimeEx;
 begin
+  if (ModificationTime=TFileTimeExNull) and (CreationTime=TFileTimeExNull) and (LastAccessTime=TFileTimeExNull) then
+    Exit(True);
+
   if mbFileGetTime(FileName, CurrentModificationTime, CurrentCreationTime, CurrentLastAccessTime) then
   begin
-    if ModificationTime<>TFileTimeExNull then CurrentModificationTime:= ModificationTime;
-    if CreationTime<>TFileTimeExNull then CurrentCreationTime:= CreationTime;
-    if LastAccessTime<>TFileTimeExNull then CurrentLastAccessTime:= LastAccessTime;
+    if ModificationTime<>TFileTimeExNull then
+      CurrentModificationTime:= ModificationTime;
+    if CreationTime<>TFileTimeExNull then
+      CurrentCreationTime:= CreationTime;
+    if LastAccessTime<>TFileTimeExNull then
+      CurrentLastAccessTime:= LastAccessTime;
     Result := DC_FileSetTime(FileName, CurrentModificationTime, CurrentCreationTime, CurrentLastAccessTime);
   end
   else
@@ -1840,8 +1869,16 @@ begin
   Result:= SetEnvironmentVariableW(PWideChar(wsName), PWideChar(wsValue));
 end;
 {$ELSE}
+var
+  asName,
+  asValue: String;
 begin
-  Result:= (setenv(PAnsiChar(CeUtf8ToSys(sName)), PAnsiChar(CeUtf8ToSys(sValue)), 1) = 0);
+  asName:= CeUtf8ToSys(sName);
+  asValue:= CeUtf8ToSys(sValue);
+  Result:= (setenv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$IF DEFINED(LINUX)}
+  Result:= Result and (fpSetEnv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$ENDIF}
 end;
 {$ENDIF}
 
@@ -1869,6 +1906,24 @@ begin
   Result := SysErrorMessage(ErrorCode);
 {$IF (FPC_FULLVERSION < 30004)}
   Result := CeSysToUtf8(Result);
+{$ENDIF}
+end;
+
+function GetLastLibraryError: Integer;
+begin
+{$IFDEF MSWINDOWS}
+  Result := Integer(Windows.GetLastError);
+{$ELSE}
+  Result := fpgetCerrno;
+{$ENDIF}
+end;
+
+procedure SetLastLibraryError(ErrorCode: Integer);
+begin
+{$IFDEF MSWINDOWS}
+  Windows.SetLastError(DWORD(ErrorCode));
+{$ELSE}
+  fpsetCerrno(ErrorCode);
 {$ENDIF}
 end;
 
@@ -2093,6 +2148,17 @@ begin
   wsPath:= CeUtf8ToUtf16(Path);
   wsLinkName:= UTF16LongName(LinkName);
   Result:= DCNtfsLinks.CreateSymlink(wsPath, wsLinkName, Attr);
+end;
+{$ELSE}
+begin
+  Result := (fpsymlink(PAnsiChar(CeUtf8ToSys(Path)), PAnsiChar(CeUtf8ToSys(LinkName)))=0);
+end;
+{$ENDIF}
+
+function CreateSymLinkUnix(const Path, LinkName: String): Boolean;
+{$IFDEF MSWINDOWS}
+begin
+  Result:= DCNtfsLinks.CreateSymLinkUnix(Path, UTF16LongName(LinkName));
 end;
 {$ELSE}
 begin

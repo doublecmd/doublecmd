@@ -47,7 +47,7 @@ uses
 {$ELSEIF DEFINED(LCLGTK2)}
   , glib2, gdk2, gtk2
 {$ELSEIF DEFINED(LCLGTK3)}
-  , Glib2, LazGdk3, LazGtk3
+  , LazGObject2, LazGLib2, LazGdk3, LazGtk3
 {$ENDIF}
   ;
 
@@ -61,6 +61,10 @@ begin
 end;
 {$ELSEIF DEFINED(LCLGTK2) OR DEFINED(LCLGTK3)}
 function GetGtkIconTheme: String;
+{$IFDEF LCLGTK3}
+const
+  G_TYPE_STRING = TGType(16 shl G_TYPE_FUNDAMENTAL_SHIFT);
+{$ENDIF}
 var
   ATheme: Pgchar;
   AValue: TGValue;
@@ -108,6 +112,7 @@ end;
 
 function GetKdeIconTheme: String;
 var
+  S: String;
   I: Integer;
   FileName: String;
   iniCfg: TIniFileEx;
@@ -131,16 +136,26 @@ begin
       iniCfg:= TIniFileEx.Create(FileName, fmOpenRead);
       try
         Result:= iniCfg.ReadString('Icons', 'Theme', EmptyStr);
-        if (Length(Result) > 0) then Break;
+        if (Length(Result) = 0) then
+        begin
+          S:= iniCfg.ReadString('KDE', 'LookAndFeelPackage', EmptyStr);
+          if (Length(S) > 0) then
+          begin
+            if (S = 'org.kde.breezedark.desktop') then
+              Result:= 'breeze-dark'
+            else begin
+              Result:= 'breeze';
+            end;
+          end;
+        end;
       finally
         iniCfg.Free;
       end;
+      Break;
     except
       // Skip
     end;
   end;
-  if Length(Result) = 0 then
-    Result:= 'breeze';
 end;
 
 function GetGnomeIconTheme: String;
@@ -300,23 +315,34 @@ end;
 
 procedure InitIconThemesBaseDirList;
 var
+  I: Integer;
   Home: String;
-  I: Integer = 1;
+  DirList: TStringList;
+  SystemDataDirs: TDynamicStringArray;
 begin
   Home := GetHomeDir;
-  SetLength(UnixIconThemesBaseDirList, 6);
-  UnixIconThemesBaseDirList[0] := Home + '/.icons';
-  UnixIconThemesBaseDirList[1] := Home + '/.local/share/icons';
-  if DesktopEnv = DE_KDE then
-  begin
-    I:= 2;
-    SetLength(UnixIconThemesBaseDirList, 7);
-    UnixIconThemesBaseDirList[2] := Home + '/.kde/share/icons';
+  DirList := TStringList.Create;
+  try
+    DirList.Add(Home + '/.icons');
+    // Respect $XDG_DATA_HOME instead of assuming the default '~/.local/share'
+    DirList.Add(IncludeTrailingBackslash(GetUserDataDir) + 'icons');
+
+    // Legacy KDE 4 path
+    if DesktopEnv = DE_KDE then
+      DirList.Add(Home + '/.kde/share/icons');
+
+    // Respect $XDG_DATA_DIRS instead of hardcoding '/usr/local/share' and
+    // '/usr/share' (falls back to the same two paths when unset, per spec)
+    SystemDataDirs := GetSystemDataDirs;
+    for I := Low(SystemDataDirs) to High(SystemDataDirs) do
+      DirList.Add(IncludeTrailingBackslash(SystemDataDirs[I]) + 'icons');
+
+    SetLength(UnixIconThemesBaseDirList, DirList.Count);
+    for I := 0 to DirList.Count - 1 do
+      UnixIconThemesBaseDirList[I] := DirList[I];
+  finally
+    DirList.Free;
   end;
-  UnixIconThemesBaseDirList[I + 1] := '/usr/local/share/icons';
-  UnixIconThemesBaseDirList[I + 2] := '/usr/local/share/pixmaps';
-  UnixIconThemesBaseDirList[I + 3] := '/usr/share/icons';
-  UnixIconThemesBaseDirList[I + 4] := '/usr/share/pixmaps';
 end;
 
 initialization

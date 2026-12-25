@@ -30,15 +30,6 @@ unit uPixMapManager;
 
 interface
 
-{
-  GTK2 is used directly in PixmapManager, because FPC/Lazarus draws bitmaps
-  without alpha channel under GTK2, so bitmaps looks ugly.
-  If this problem will be fixed then GTK2 specific code could be dropped.
-}
-{$IF DEFINED(LCLGTK2) AND DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
-  {$DEFINE GTK2_FIX}
-{$ENDIF}
-
 // Use freedesktop.org specifications
 {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
   {$DEFINE XDG}
@@ -48,7 +39,7 @@ uses
   Classes, SysUtils,
   Graphics, ImgList, Controls, ExtCtrls, Buttons, syncobjs, uFileSorting, DCStringHashListUtf8,
   uFile, uIconTheme, uDrive, uDisplayFile, uGlobs, uDCReadPSD, uOSUtils, FPImage,
-  LCLVersion, uVectorImage, uMultiArc, uFileSource, WfxPlugin
+  LCLVersion, uVectorImage, uMultiArc, uFileSource, WfxPlugin, uDCIconTheme
   {$IF DEFINED(MSWINDOWS)}
   , ShlObj
   {$ELSEIF DEFINED(MSWINDOWS) and DEFINED(LCLQT5)}
@@ -56,14 +47,10 @@ uses
   {$ELSEIF DEFINED(UNIX)}
   , DCFileAttributes
     {$IF DEFINED(DARWIN)}
-    , CocoaAll, MacOSAll, CocoaUtils, uDarwinUtil, uDarwinFile
+    , CocoaAll, MacOSAll
+    , uDarwinImage, uDarwinUtil, uDarwinFile
     {$ELSEIF NOT DEFINED(HAIKU)}
-    , Math, Contnrs, uGio, uXdg
-      {$IFDEF GTK2_FIX}
-      , gtk2
-      {$ELSE}
-      , uUnixIconTheme
-      {$ENDIF}
+    , Math, Contnrs, FileUtil, uGio, uXdg, uUnixIconTheme
     {$ENDIF}
   {$ENDIF};
 
@@ -75,6 +62,11 @@ type
     Size: Integer;
     Bitmap: array[TDriveType] of TBitmap;
   end;
+
+  TIconThemeType = (
+    ittInternal,        // DCTheme only
+    ittSystemOrInternal // System theme, DCTheme
+  );
 
   { TfromWhatBitmapWasLoaded }
   //Used to indicate from where the icon was loaded from.
@@ -108,8 +100,6 @@ type
 
     FDriveIconList : array[0..2] of TDriveIconList;
     FiDirIconID : PtrInt;
-    FiDirLinkBrokenIconID : PtrInt;
-    FiLinkBrokenIconID : PtrInt;
     FiEmblemLinkID: PtrInt;
     FiEmblemUnreadableID: PtrInt;
     FiUpDirIconID : PtrInt;
@@ -127,25 +117,20 @@ type
     FiEmblemOffline: PtrInt;
     FiShortcutIconID: PtrInt;
     FOneDrivePath: TStringList;
-    {$ELSEIF DEFINED(DARWIN)}
-    FUseSystemTheme: Boolean;
-    {$ELSEIF DEFINED(UNIX) AND NOT DEFINED(HAIKU)}
+    {$ELSEIF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
+    FPixmaps: TStringList;
     {en
        Maps file extension to MIME icon name(s).
     }
     FExtToMimeIconName: TFPDataHashTable;
-    {$IFDEF GTK2_FIX}
-    FIconTheme: PGtkIconTheme;
-    {$ELSE}
     FIconTheme: TIconTheme;
-    {$ENDIF}
     FHomeFolder: String;
     {$ENDIF}
     {en
        Maps theme icon name to index of bitmap (in FPixmapList) for this icon.
     }
     FThemePixmapsFileNames: TStringHashListUtf8;
-    FDCIconTheme: TIconTheme;
+    FDCIconTheme: TDCIconTheme;
     {$IF DEFINED(MSWINDOWS) and DEFINED(LCLQT5)}
     type
       TPtrIntMap = specialize TFPGMap<PtrInt, PtrInt>;
@@ -228,6 +213,11 @@ type
   {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
     function GetSystemFolderIcon: PtrInt;
     function GetSystemArchiveIcon: PtrInt;
+    {en
+       Loads legacy pixmaps from /usr/share/pixmaps
+    }
+    procedure LoadLegacyPixmaps;
+    function LoadLegacyIcon(const AIconName: String; AIconSize: Integer): TBitmap;
     {en
        Loads MIME icons names and creates a mapping: file extension -> MIME icon name.
        Doesn't need to be synchronized as long as it's only called from Load().
@@ -329,15 +319,12 @@ type
               its index regardless of LoadIcon parameter.)
        @param(IconsMode
               Whether to retrieve only standard icon, also from file resources, etc.)
-       @param(GetIconWithLink
-              If the file is a link and GetLinkIcon is @true it retrieves icon
-              with embedded link bitmap. If @false it only retrieves the file icon itself.)
     }
     function GetIconByFile(AFile: TFile; DirectAccess: Boolean; LoadIcon: Boolean;
-                           IconsMode: TShowIconsMode; GetIconWithLink: Boolean): PtrInt;
+                           IconsMode: TShowIconsMode): PtrInt;
     function GetIconByFile(constref AFileSource: IFileSource; AFile: TDisplayFile; DirectAccess: Boolean; LoadIcon: Boolean;
-                           IconsMode: TShowIconsMode; GetIconWithLink: Boolean): PtrInt; overload;
-    {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS)}
+                           IconsMode: TShowIconsMode): PtrInt; overload;
+    {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS) OR DEFINED(XDG)}
     {en
        Retrieves overlay icon index for a file.
 
@@ -351,7 +338,9 @@ type
     function CheckAddFileUniqueIcon(AFullPath: String; AIconSize : Integer = 0): PtrInt;
     {$ENDIF}
     function GetIconByName(const AIconName: String): PtrInt;
-    function GetThemeIcon(const AIconName: String; AIconSize: Integer) : Graphics.TBitmap;
+    function GetThemeIcon(const AIconName: String; AIconSize: Integer) : Graphics.TBitmap; overload;
+    function GetThemeIcon(const AIconName: String; AIconSize: Integer; AScaleSize: Boolean) : Graphics.TBitmap; overload;
+    function GetThemeIcon(AThemeType: TIconThemeType; const AIconName: String; AIconSize: Integer) : Graphics.TBitmap; overload;
     function GetDriveIcon(Drive : PDrive; IconSize : Integer; clBackColor : TColor; LoadIcon: Boolean = True) : Graphics.TBitmap;
     function GetDefaultDriveIcon(IconSize : Integer; clBackColor : TColor) : Graphics.TBitmap;
     function GetArchiveIcon(IconSize: Integer; clBackColor : TColor) : Graphics.TBitmap;
@@ -376,9 +365,6 @@ procedure LoadPixMapManager;
 
 function AdjustIconSize(ASize: Integer; APixelsPerInch: Integer): Integer;
 
-function StretchBitmap(var bmBitmap : Graphics.TBitmap; iIconSize : Integer;
-                       clBackColor : TColor; bFreeAtEnd : Boolean = False) : Graphics.TBitmap;
-
 procedure AssignRetinaBitmapForControl(
   const button: TCustomSpeedButton;
   const imageSize: Integer;
@@ -389,10 +375,8 @@ procedure AssignRetinaBitmapForControl(
   const imageSize: Integer;
   bitmap: Graphics.TBitmap);
 
-{$IF DEFINED(DARWIN)}
-function NSImageToTBitmap( const image:NSImage ): TBitmap;
-function getBestNSImageWithSize( const srcImage:NSImage; const size:Integer ): NSImage;
-{$ENDIF}
+function StretchBitmap(var bmBitmap : Graphics.TBitmap; iIconSize : Integer;
+                       clBackColor : TColor; bFreeAtEnd : Boolean = False) : Graphics.TBitmap;
 
 implementation
 
@@ -400,9 +384,6 @@ uses
   GraphType, LCLIntf, LCLType, LCLProc, Forms, uGlobsPaths, WcxPlugin, uClassesEx,
   DCStrUtils, uDCUtils, uFileSystemFileSource, uReSample, uDebug, uFileSourceProperty,
   IntfGraphics, DCOSUtils, DCClassesUtf8, LazUTF8, uGraphics, uHash, uSysFolders
-  {$IFDEF GTK2_FIX}
-    , uPixMapGtk, gdk2pixbuf, gdk2, glib2
-  {$ENDIF}
   {$IFDEF MSWINDOWS}
     , ActiveX, CommCtrl, ShellAPI, Windows, DCFileAttributes, uBitmap, uGdiPlus,
       DCConvertEncoding, uShlObjAdditional, uShellFolder, uMyWindows,
@@ -420,7 +401,7 @@ type
   TBitmap = Graphics.TBitmap;
 {$ENDIF}
 
-{$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS)}
+{$IF DEFINED(MSWINDOWS)}
 const
   SystemIconIndexStart: PtrInt = High(PtrInt) div 2;
 {$ENDIF}
@@ -469,6 +450,15 @@ begin
       raise;
     end;
   end;
+end;
+
+function StretchRetinaBitmap(var bmBitmap : Graphics.TBitmap; iIconSize : Integer;
+                       clBackColor : TColor; bFreeAtEnd : Boolean = False) : Graphics.TBitmap;
+var
+  bitmapSize: Integer;
+begin
+  bitmapSize := Round(iIconSize * findScaleFactorByFirstForm());
+  Result := StretchBitmap( bmBitmap, bitmapSize, clBackColor, bFreeAtEnd );
 end;
 
 procedure AssignRetinaBitmapForControl(
@@ -523,29 +513,10 @@ end;
 { TPixMapManager.LoadBitmapFromFile }
 function TPixMapManager.LoadBitmapFromFile(AIconFileName: String; out ABitmap: Graphics.TBitmap): Boolean;
 var
-  {$IFDEF GTK2_FIX}
-  pbPicture : PGdkPixbuf;
-  {$ELSE}
   Picture: TPicture;
-  {$ENDIF}
 begin
   Result:= False;
 
-  {$IFDEF GTK2_FIX}
-  pbPicture := gdk_pixbuf_new_from_file(PChar(AIconFileName), nil);
-  if pbPicture <> nil then
-  begin
-    ABitmap := PixBufToBitmap(pbPicture);
-    gdk_pixmap_unref(pbPicture);
-
-    // if unsupported BitsPerPixel then exit
-    if (ABitmap = nil) or (ABitmap.RawImage.Description.BitsPerPixel > 32) then
-      raise EInvalidGraphic.Create('Unsupported bits per pixel');
-
-    Result:= True;
-  end;
-
-  {$ELSE}
   Picture := TPicture.Create;
   try
     ABitmap := Graphics.TBitmap.Create;
@@ -554,9 +525,9 @@ begin
       //Picture.Graphic.Transparent := True;
       ABitmap.Assign(Picture.Graphic);
 
-      // if unsupported BitsPerPixel then exit
+      // if unsupported BitsPerPixel
       if ABitmap.RawImage.Description.BitsPerPixel > 32 then
-        raise EInvalidGraphic.Create('Unsupported bits per pixel');
+        BitmapConvert(ABitmap);
 
       Result:= True;
     except
@@ -569,7 +540,6 @@ begin
   finally
     FreeAndNil(Picture);
   end;
-  {$ENDIF}
 end;
 
 function TPixMapManager.LoadBitmapEnhanced(sFileName : String; iIconSize : Integer; Stretch: Boolean; clBackColor : TColor; fromWhatItWasLoaded:PTfromWhatBitmapWasLoaded) : Graphics.TBitmap;
@@ -586,6 +556,7 @@ var
   AIcon: TIcon;
   iIndex : PtrInt;
   FileExt: String;
+  bitmapSize: Integer;
   GraphicClass: TGraphicClass;
   bmStandartBitmap : Graphics.TBitMap = nil;
 begin
@@ -637,7 +608,8 @@ begin
           AIcon:= TIcon.Create;
           try
             AIcon.LoadFromFile(sFileName);
-            AIcon.Current:= AIcon.GetBestIndexForSize(TSize.Create(iIconSize, iIconSize));
+            bitmapSize:= Round(iIconSize * findScaleFactorByFirstForm());
+            AIcon.Current:= AIcon.GetBestIndexForSize(TSize.Create(bitmapSize, bitmapSize));
             bmStandartBitmap:= Graphics.TBitmap.Create;
             try
               if AIcon.RawImage.Description.AlphaPrec <> 0 then
@@ -656,7 +628,8 @@ begin
         else if (GraphicClass = TScalableVectorGraphics) then
         begin
           Stretch := False;
-          bmStandartBitmap := TScalableVectorGraphics.CreateBitmap(sFileName, iIconSize, iIconSize)
+          bitmapSize:= Round(iIconSize * findScaleFactorByFirstForm());
+          bmStandartBitmap := TScalableVectorGraphics.CreateBitmap(sFileName, bitmapSize, bitmapSize)
         end
         else begin
           LoadBitmapFromFile(sFileName, bmStandartBitmap);
@@ -671,28 +644,37 @@ begin
       begin
         AFile := TFileSystemFileSource.CreateFileFromFile(sFileName);
         try
-          iIndex := GetIconByFile(AFile, True, True, sim_all_and_exe, False);
-          bmStandartBitmap := GetBitmap(iIndex);
-          if fromWhatItWasLoaded<> nil then fromWhatItWasLoaded^ := fwbwlFileIconByExtension;
+          iIndex := GetIconByFile(AFile, True, True, sim_all_and_exe);
+          if (iIndex > -1) then
+          begin
+            bmStandartBitmap := GetBitmap(iIndex);
+            if Assigned(fromWhatItWasLoaded) then fromWhatItWasLoaded^ := fwbwlFileIconByExtension;
+          end;
         finally
           FreeAndNil(AFile);
         end;
-      end
-    else  // file not found
+      end;
+    if (bmStandartBitmap = nil) then
       begin
-        bmStandartBitmap := GetBitmap(FiDefaultIconID);
-        if fromWhatItWasLoaded<> nil then fromWhatItWasLoaded^ := fwbwlFiDefaultIconID;
+        if gIconsSize = iIconSize then
+          bmStandartBitmap := GetBitmap(FiDefaultIconID)
+        else begin
+          bmStandartBitmap := LoadIconThemeBitmap('unknown', iIconSize);
+        end;
+        if Assigned(fromWhatItWasLoaded) then fromWhatItWasLoaded^ := fwbwlFiDefaultIconID;
       end;
   end;
 
   if Stretch and Assigned(bmStandartBitmap) then
-    Result := StretchBitmap(bmStandartBitmap, iIconSize, clBackColor, True)
+    Result := StretchRetinaBitmap(bmStandartBitmap, iIconSize, clBackColor, True)
   else
     Result := bmStandartBitmap;
 end;
 
 function TPixMapManager.LoadIconThemeBitmap(AIconName: String; AIconSize: Integer): Graphics.TBitmap;
 begin
+  if AIconSize = 0 then AIconSize := gIconsSize;
+
   FPixmapsLock.Acquire;
   try
     Result := LoadIconThemeBitmapLocked(AIconName, AIconSize);
@@ -728,11 +710,7 @@ end;
 function TPixMapManager.CheckAddPixmapLocked(AIconName: String; AIconSize: Integer): PtrInt;
 var
   fileIndex: PtrInt;
-  {$IFDEF GTK2_FIX}
-  pbPicture : PGdkPixbuf;
-  {$ELSE}
   bmpBitmap: Graphics.TBitmap;
-  {$ENDIF}
 begin
   Result:= -1;
   if Length(AIconName) = 0 then Exit;
@@ -743,41 +721,16 @@ begin
         fileIndex := FPixmapsFileNames.Find(AIconName);
         if fileIndex < 0 then
         begin
-        {$IFDEF GTK2_FIX}
-            if not mbFileExists(AIconName) then
-              begin
-                DCDebug(Format('Warning: pixmap [%s] not exists!', [AIconName]));
-                Exit;
-              end;
-            pbPicture := gdk_pixbuf_new_from_file_at_size(PChar(AIconName), AIconSize, AIconSize, nil);
-            if Assigned(pbPicture) then
-              begin
-                Result := FPixmapList.Add(pbPicture);
-                FPixmapsFileNames.Add(AIconName, Pointer(Result));
-              end
-            else
-              DCDebug(Format('Error: pixmap [%s] not loaded!', [AIconName]));
-        {$ELSE}
             {$IFDEF DARWIN}
             bmpBitmap := LoadImageFileBitmap(AIconName, AIconSize);
             {$ELSE}
-            bmpBitmap := LoadBitmapEnhanced(AIconName, AIconSize, False, clNone, nil);
+            bmpBitmap := LoadBitmapEnhanced(AIconName, AIconSize, True, clNone, nil);
             {$ENDIF}
             if Assigned(bmpBitmap) then
             begin
-              // MacOS' high resolution screen parameters are different from other operating systems
-              {$IF NOT DEFINED(DARWIN)}
-              // Shrink big bitmaps before putting them into PixmapManager,
-              // to speed up later drawing.
-              if (bmpBitmap.Width > 48) or (bmpBitmap.Height > 48) then
-              begin
-                bmpBitmap := StretchBitmap(bmpBitmap, AIconSize, clBlack, True);
-              end;
-              {$ENDIF}
               Result := FPixmapList.Add(bmpBitmap);
               FPixmapsFileNames.Add(AIconName, Pointer(Result));
             end;
-        {$ENDIF}
           end
         else begin
             Result:= PtrInt(FPixmapsFileNames.List[fileIndex]^.Data);
@@ -806,18 +759,9 @@ var
   DirList: array of string;
 begin
 {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
-  {$IFDEF GTK2_FIX}
-  // get current gtk theme
-  FIconTheme:= gtk_icon_theme_get_for_screen(gdk_screen_get_default);
-  { // load custom theme
-  FIconTheme:= gtk_icon_theme_new;
-  gtk_icon_theme_set_custom_theme(FIconTheme, 'oxygen');
-  }
-  {$ELSE}
   FIconTheme:= TIconTheme.Create(GetCurrentIconTheme,
                                  GetUnixIconThemeBaseDirList,
                                  GetUnixDefaultTheme);
-  {$ENDIF}
 {$ENDIF}
 
   // Create DC theme.
@@ -825,18 +769,13 @@ begin
     AddString(DirList, IncludeTrailingBackslash(GetAppDataDir) + 'pixmaps');
   end;
   AddString(DirList, ExcludeTrailingPathDelimiter(gpPixmapPath));
-  FDCIconTheme := TIconTheme.Create(gIconTheme, DirList, DC_THEME_NAME);
+  FDCIconTheme := TDCIconTheme.Create(gIconTheme, DirList, DC_THEME_NAME);
 end;
 
 procedure TPixMapManager.DestroyIconTheme;
 begin
 {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
-  {$IFDEF GTK2_FIX}
-  FIconTheme:= nil;
-  {$ELSE}
-  if Assigned(FIconTheme) then
-    FreeAndNil(FIconTheme);
-  {$ENDIF}
+  FreeAndNil(FIconTheme);
 {$ENDIF}
   FreeAndNil(FDCIconTheme);
 end;
@@ -877,13 +816,8 @@ begin
     finally
       ABitmap.Free;
     end;
-{$IF DEFINED(GTK2_FIX)}
-    Result := FPixmapList.Add(ImageToPixBuf(Target));
-    AIcon.Free;
-{$ELSE}
     BitmapAssign(AIcon, Target);
     Result := FPixmapList.Add(AIcon);
-{$ENDIF}
   finally
     Target.Free;
   end;
@@ -898,7 +832,7 @@ const
   mime_generic_icons = 'generic-icons';
   pixmaps_cache = 'pixmaps.cache';
   cache_signature: DWord = $44435043; // 'DCPC'
-  cache_version: DWord = 1;
+  cache_version: DWord = 2;
 var
   I, J, K: Integer;
   mTime: TFileTime;
@@ -908,7 +842,7 @@ var
   node: THTDataNode = nil;
   cache: TFileStreamEx = nil;
   EntriesCount, IconsCount: Cardinal;
-  GlobalMime: String = '/usr/share/mime/';
+  SystemMimeDirs: TDynamicStringArray;
   sMimeType, sMimeIconName, sExtension: String;
 
   procedure LoadGlobs(const APath: String);
@@ -949,12 +883,14 @@ var
            (globs.Strings[I][1] <> '#') then // and comments
         begin
           sMimeType := globs.Names[I];
-          sExtension:= ExtractFileExt(globs.ValueFromIndex[I]);
+          sExtension:= globs.ValueFromIndex[I];
 
-          // Support only extensions, not full file name masks.
-          if (sExtension <> '') and (sExtension <> '.*') then
+          // Only plain "*.ext" masks are supported,
+          // other patterns are ignored (like "*.kcrash.txt", "Makefile" etc).
+          if (Length(sExtension) > 2) and (sExtension[1] = '*') and (sExtension[2] = '.') and
+             (LastDelimiter('.*?[', Copy(sExtension, 3, MaxInt)) = 0) then
           begin
-            Delete(sExtension, 1, 1);
+            Delete(sExtension, 1, 2);
 
             node := THTDataNode(FExtToMimeIconName.Find(sExtension));
             if Assigned(node) then
@@ -1008,9 +944,15 @@ var
 
 begin
   LocalMime:= IncludeTrailingBackslash(GetUserDataDir) + 'mime/';
+  // Respect $XDG_DATA_DIRS instead of hardcoding '/usr/share/mime/'
+  SystemMimeDirs:= GetSystemDataDirs;
 
-  mTime:= Max(mbFileAge(LocalMime + mime_globs),
-              mbFileAge(GlobalMime + mime_globs));
+  mTime:= mbFileAge(LocalMime + mime_globs);
+  for K:= Low(SystemMimeDirs) to High(SystemMimeDirs) do
+  begin
+    SystemMimeDirs[K]:= IncludeTrailingBackslash(SystemMimeDirs[K]) + 'mime/';
+    mTime:= Max(mTime, mbFileAge(SystemMimeDirs[K] + mime_globs));
+  end;
 
   // Try to load from cache.
   if (mbFileAge(gpCfgDir + pixmaps_cache) = mTime) and
@@ -1051,7 +993,8 @@ begin
 
   EntriesCount := 0;
   LoadGlobs(LocalMime);
-  LoadGlobs(GlobalMime);
+  for K:= Low(SystemMimeDirs) to High(SystemMimeDirs) do
+    LoadGlobs(SystemMimeDirs[K]);
 
   // save to cache
   if EntriesCount > 0 then
@@ -1130,6 +1073,65 @@ begin
   Result:= CheckAddThemePixmap('package-x-generic');
 end;
 
+procedure TPixMapManager.LoadLegacyPixmaps;
+var
+  Index: Integer;
+  AObject: IntPtr;
+  AName, AExt: String;
+  AFiles: TStringList;
+begin
+  AFiles:= FindAllFiles('/usr/share/pixmaps', '', False);
+  try
+    AFiles.Sorted:= True;
+    for Index:= 0 to AFiles.Count - 1 do
+    begin
+      AExt:= ExtractOnlyFileExt(AFiles[Index]);
+      if (AExt = 'png') then
+        AObject:= 0
+      else if (AExt = 'xpm') then
+        AObject:= 1
+      else if (AExt = 'svg') then
+        AObject:= 2
+      else begin
+        Continue;
+      end;
+      AName:= ExtractOnlyFileName(AFiles[Index]);
+      FPixmaps.AddObject(AName, TObject(AObject));
+    end;
+    FPixmaps.Sorted:= True;
+  finally
+    AFiles.Free;
+  end;
+end;
+
+function TPixMapManager.LoadLegacyIcon(const AIconName: String; AIconSize: Integer): TBitmap;
+const
+  ICON_EXT: array[0..2] of String = ('png', 'xpm', 'svg');
+var
+  AExt: String;
+  Index: Integer;
+  FileName: String;
+  bitmapSize: Integer;
+begin
+  Result:= nil;
+  if FPixmaps.Find(AIconName, Index) then
+  begin
+    AExt:= ICON_EXT[IntPtr(FPixmaps.Objects[Index])];
+    FileName:= '/usr/share/pixmaps/' + AIconName + '.' + AExt;
+    bitmapSize:= Round(AIconSize * findScaleFactorByFirstForm());
+
+    if TScalableVectorGraphics.IsFileExtensionSupported(AExt) then
+      Result:= TScalableVectorGraphics.CreateBitmap(FileName, bitmapSize, bitmapSize)
+    else
+    begin
+      Result:= CheckLoadPixmapFromFile(FileName);
+      if Assigned(Result) then begin
+        Result:= StretchBitmap(Result, bitmapSize, clNone, True);
+      end;
+    end;
+  end;
+end;
+
 function TPixMapManager.GetIconByDesktopFile(sFileName: String; iDefaultIcon: PtrInt): PtrInt;
 var
   I: PtrInt;
@@ -1164,78 +1166,13 @@ end;
 
 {$ELSEIF DEFINED(DARWIN)}
 
-function getBestNSImageWithSize( const srcImage:NSImage; const size:Integer ): NSImage;
-var
-  bestRect: NSRect;
-  bestImageRep: NSImageRep;
-  bestImage: NSImage;
-begin
-  Result := nil;
-  if srcImage=nil then exit;
-
-  bestRect.origin.x := 0;
-  bestRect.origin.y := 0;
-  bestRect.size.width := size;
-  bestRect.size.height := size;
-  bestImageRep:= srcImage.bestRepresentationForRect_context_hints( bestRect, nil, nil );
-
-  bestImage:= NSImage.Alloc.InitWithSize( bestImageRep.size );
-  bestImage.AddRepresentation( bestImageRep );
-
-  Result := bestImage;
-end;
-
-function getImageFileBestNSImage( const filename:NSString; const size:Integer ): NSImage;
-var
-  srcImage: NSImage;
-begin
-  Result:= nil;
-  try
-    srcImage:= NSImage.Alloc.initByReferencingFile( filename );
-    Result:= getBestNSImageWithSize( srcImage, size );
-  finally
-    if Assigned(srcImage) then srcImage.release;
-  end;
-end;
-
-function NSImageToTBitmap( const image:NSImage ): TBitmap;
-var
-  nsbitmap: NSBitmapImageRep;
-  tempData: NSData;
-  tempStream: TBlobStream = nil;
-  tempBitmap: TPortableNetworkGraphic = nil;
-  bitmap: TBitmap;
-begin
-  Result:= nil;
-  if image=nil then exit;
-
-  try
-    nsbitmap:= NSBitmapImageRep.imageRepWithData( image.TIFFRepresentation );
-    tempData:= nsbitmap.representationUsingType_properties( NSPNGFileType, nil );
-    tempStream:= TBlobStream.Create( tempData.Bytes, tempData.Length );
-    tempBitmap:= TPortableNetworkGraphic.Create;
-    tempBitmap.LoadFromStream( tempStream );
-    bitmap:= TBitmap.Create;
-    bitmap.Assign( tempBitmap );
-    Result:= bitmap;
-  finally
-    FreeAndNil(tempBitmap);
-    FreeAndNil(tempStream);
-  end;
-end;
-
 function TPixMapManager.LoadImageFileBitmap( const filename:String; const size:Integer ): TBitmap;
 var
   image: NSImage;
 begin
   Result:= nil;
-  image:= nil;
-  try
-    image:= getImageFileBestNSImage( StringToNSString(filename), size );
-    if Assigned(image) then Result:= NSImageToTBitmap( image );
-  finally
-    if Assigned(image) then image.release;
-  end;
+  image:= TDarwinImageUtil.getBestFromFileContentWithSize( filename, size );
+  Result:= TDarwinImageUtil.toBitmap( image );
 end;
 
 function TPixMapManager.CheckAddFileUniqueIcon(AFullPath: String;
@@ -1256,22 +1193,29 @@ begin
 
   FPixmapsLock.Acquire;
   try
-    image:= TDarwinFileUtil.getUniqueIcon(AFullPath);
-    if image = nil then
-      Exit;
+    // This runs while the file list is built: an icon that cannot be
+    // converted must not stop the whole listing, the file keeps its usual icon
+    try
+      image:= TDarwinFileUtil.getUniqueIcon(AFullPath);
+      if image = nil then
+        Exit;
 
-    image:= getBestNSImageWithSize(image, AIconSize);
-    bmpBitmap:= NSImageToTBitmap(image);
+      image:= TDarwinImageUtil.getBestWithSize( image, AIconSize );
+      bmpBitmap:= TDarwinImageUtil.toBitmap(image);
 
-    fileIndex := FPixmapsFileNames.Find(key);
-    if fileIndex >= 0 then begin
-      Result:= PtrInt(FPixmapsFileNames.List[fileIndex]^.Data);
-      oldBmpBitmap:= Graphics.TBitmap(FPixmapList[Result]);
-      FPixmapList[Result]:= bmpBitmap;
-      oldBmpBitmap.Free;
-    end else begin
-      Result := FPixmapList.Add(bmpBitmap);
-      FPixmapsFileNames.Add(key, Pointer(Result));
+      fileIndex := FPixmapsFileNames.Find(key);
+      if fileIndex >= 0 then begin
+        Result:= PtrInt(FPixmapsFileNames.List[fileIndex]^.Data);
+        oldBmpBitmap:= Graphics.TBitmap(FPixmapList[Result]);
+        FPixmapList[Result]:= bmpBitmap;
+        oldBmpBitmap.Free;
+      end else begin
+        Result := FPixmapList.Add(bmpBitmap);
+        FPixmapsFileNames.Add(key, Pointer(Result));
+      end;
+    except
+      on E: Exception do
+        DCDebug(Format('Error: Cannot load icon [%s] : %s', [AFullPath, E.Message]));
     end;
   finally
     FPixmapsLock.Release;
@@ -1283,41 +1227,13 @@ end;
 function TPixMapManager.CheckAddThemePixmapLocked(AIconName: String; AIconSize: Integer): PtrInt;
 var
   fileIndex: PtrInt;
-{$IFDEF GTK2_FIX}
-  pbPicture: PGdkPixbuf = nil;
-  sIconFileName: String;
-{$ELSE}
   bmpBitmap: Graphics.TBitmap;
-{$ENDIF}
 begin
   // This function must be called under FPixmapsLock.
 
   fileIndex := FThemePixmapsFileNames.Find(AIconName);
   if fileIndex < 0 then
     begin
-    {$IF DEFINED(GTK2_FIX) AND DEFINED(UNIX) AND NOT DEFINED(DARWIN)}
-      if gShowIcons > sim_standart then
-        begin
-          pbPicture:= gtk_icon_theme_load_icon(FIconTheme, Pgchar(AIconName),
-                                               AIconSize, GTK_ICON_LOOKUP_USE_BUILTIN, nil);
-        end;
-      // If not found in system theme or using of system theme is disabled look in DC theme.
-      if not Assigned(pbPicture) then
-        begin
-          sIconFileName := FDCIconTheme.FindIcon(AIconName, AIconSize);
-          if sIconFileName <> EmptyStr then
-            pbPicture := gdk_pixbuf_new_from_file_at_size(
-                PChar(sIconFileName), AIconSize, AIconSize, nil);
-        end;
-
-      if Assigned(pbPicture) then
-        begin
-          Result := FPixmapList.Add(pbPicture);
-          FThemePixmapsFileNames.Add(AIconName, Pointer(Result));
-        end
-      else
-        Result := -1;
-    {$ELSE}
       bmpBitmap := LoadIconThemeBitmapLocked(AIconName, AIconSize);
       if Assigned(bmpBitmap) then
         begin
@@ -1326,7 +1242,6 @@ begin
         end
       else
         Result := -1;
-    {$ENDIF}
     end
   else
     Result := PtrInt(FThemePixmapsFileNames.List[fileIndex]^.Data);
@@ -1336,18 +1251,9 @@ function TPixMapManager.AddDefaultThemePixmap(const AIconName: String;
   AIconSize: Integer): PtrInt;
 var
   bmpBitmap: Pointer;
-{$IF DEFINED(GTK2_FIX)}
-  sIconFileName: String;
-{$ENDIF}
 begin
   if AIconSize = 0 then AIconSize := gIconsSize;
-{$IF DEFINED(GTK2_FIX)}
-  sIconFileName := FDCIconTheme.FindIcon(AIconName, AIconSize);
-  if Length(sIconFileName) = 0 then Exit(-1);
-  bmpBitmap := gdk_pixbuf_new_from_file_at_size(PChar(sIconFileName), AIconSize, AIconSize, nil);
-{$ELSE}
-  bmpBitmap := LoadThemeIcon(FDCIconTheme, AIconName, AIconSize);
-{$ENDIF}
+  bmpBitmap := FDCIconTheme.LoadThemeIcon(AIconName, AIconSize);
   if (bmpBitmap = nil) then
     Result := -1
   else begin
@@ -1376,10 +1282,6 @@ begin
 end;
 
 function TPixMapManager.LoadIconThemeBitmapLocked(AIconName: String; AIconSize: Integer): Graphics.TBitmap;
-{$IFDEF GTK2_FIX}
-var
-  pbPicture: PGdkPixbuf = nil;
-{$ENDIF}
 begin
   // This function must be called under FPixmapsLock.
 
@@ -1388,18 +1290,12 @@ begin
   // Try to load icon from system theme
   if gShowIcons > sim_standart then
   begin
-  {$IFDEF GTK2_FIX}
-    pbPicture:= gtk_icon_theme_load_icon(FIconTheme, Pgchar(PChar(AIconName)),
-                                         AIconSize, GTK_ICON_LOOKUP_USE_BUILTIN, nil);
-    if pbPicture <> nil then
-      Result := PixBufToBitmap(pbPicture);
-  {$ELSE}
   Result:= LoadThemeIcon(FIconTheme, AIconName, AIconSize);
-  {$ENDIF}
+  if (Result = nil) then Result:= LoadLegacyIcon(AIconName, AIconSize);
   end;
   if not Assigned(Result) then
 {$ENDIF}
-    Result:= LoadThemeIcon(FDCIconTheme, AIconName, AIconSize);
+    Result:= FDCIconTheme.LoadThemeIcon(AIconName, AIconSize);
 end;
 
 function TPixMapManager.GetPluginIcon(const AIconName: String; ADefaultIcon: PtrInt): PtrInt;
@@ -1463,12 +1359,6 @@ begin
     if Result >= 0 then
       AResult:= FPixmapsFileNames.List[Result]^.Data
     else begin
-{$IF DEFINED(GTK2_FIX)}
-      AResult := gdk_pixbuf_new_from_file_at_size(PChar(AFileName), gIconsSize, gIconsSize, nil);
-      if (AResult = nil) then Exit(ADefaultIcon);
-      Result := FPixmapList.Add(AResult);
-      FPixmapsFileNames.Add(AFileName, AResult);
-{$ELSE}
       AIcon:= TIcon.Create;
       try
         AIcon.LoadFromFile(AFileName);
@@ -1485,7 +1375,6 @@ begin
         Result:= ADefaultIcon;
       end;
       AIcon.Free;
-{$ENDIF}
     end;
   finally
     FPixmapsLock.Release;
@@ -1509,58 +1398,12 @@ end;
 
 function TPixMapManager.GetMimeIcon(AFileExt: String; AIconSize: Integer): PtrInt;
 var
-  I: Integer;
-  nData: NSData;
-  nImage: NSImage;
-  bestRect: NSRect;
-  nRepresentations: NSArray;
-  nImageRep: NSImageRep;
-  WorkStream: TBlobStream;
-  tfBitmap: TTiffImage;
-  bmBitmap: TBitmap;
+  bitmap: TBitmap;
 begin
   Result:= -1;
-  if not FUseSystemTheme then Exit;
-  nImage:= NSWorkspace.sharedWorkspace.iconForFileType(NSSTR(PChar(AFileExt)));
-  // Try to find best representation for requested icon size
-  bestRect.origin.x:= 0;
-  bestRect.origin.y:= 0;
-  bestRect.size.width:= AIconSize;
-  bestRect.size.height:= AIconSize;
-  nImageRep:= nImage.bestRepresentationForRect_context_hints(bestRect, nil, nil);
-  if Assigned(nImageRep) then
-  begin
-    nImage:= NSImage.Alloc.InitWithSize(nImageRep.Size);
-    nImage.AddRepresentation(nImageRep);
-  end
-  // Try old method
-  else begin
-    nRepresentations:= nImage.Representations;
-    for I:= nRepresentations.Count - 1 downto 0 do
-    begin
-      nImageRep:= NSImageRep(nRepresentations.objectAtIndex(I));
-      if (AIconSize <> nImageRep.Size.Width) then
-        nImage.removeRepresentation(nImageRep);
-    end;
-    if nImage.Representations.Count = 0 then Exit;
-  end;
-  nData:= nImage.TIFFRepresentation;
-  tfBitmap:= TTiffImage.Create;
-  WorkStream:= TBlobStream.Create(nData.Bytes, nData.Length);
-  try
-    tfBitmap.LoadFromStream(WorkStream);
-    bmBitmap:= TBitmap.Create;
-    try
-      bmBitmap.Assign(tfBitmap);
-      Result:= FPixmapList.Add(bmBitmap);
-    except
-      bmBitmap.Free;
-    end;
-  finally
-    tfBitmap.Free;
-    nImage.Release;
-    WorkStream.Free;
-  end;
+  bitmap:= TDarwinImageUtil.getBitmapForExt( AFileExt, AIconSize );
+  if Assigned(bitmap) then
+    Result:= FPixmapList.Add( bitmap );
 end;
 {$ENDIF}
 
@@ -1716,9 +1559,8 @@ begin
   FPixmapsFileNames := TStringHashListUtf8.Create(True);
   FPixmapList := TFPList.Create;
 
-  {$IF DEFINED(DARWIN)}
-  FUseSystemTheme:= NSAppKitVersionNumber >= 1038;
-  {$ELSEIF DEFINED(UNIX) AND NOT DEFINED(HAIKU)}
+  {$IF DEFINED(UNIX) AND NOT (DEFINED(DARWIN) OR DEFINED(HAIKU))}
+  FPixmaps := TStringList.Create;
   FExtToMimeIconName := TFPDataHashTable.Create;
   FHomeFolder := IncludeTrailingBackslash(GetHomeDir);
   {$ENDIF}
@@ -1764,11 +1606,7 @@ begin
   begin
     for I := 0 to FPixmapList.Count - 1 do
       if Assigned(FPixmapList.Items[I]) then
-  {$IFDEF GTK2_FIX}
-        g_object_unref(PGdkPixbuf(FPixmapList.Items[I]));
-  {$ELSE}
         Graphics.TBitmap(FPixmapList.Items[I]).Free;
-  {$ENDIF}
     FreeAndNil(FPixmapList);
   end;
 
@@ -1798,6 +1636,7 @@ begin
           TStringList(THtDataNode(nodeList.Items[J]).Data).Free;
     end;
 
+  FPixmaps.Free;
   FreeAndNil(FExtToMimeIconName);
   {$ENDIF}
 
@@ -1831,9 +1670,8 @@ begin
   if gShowIcons > sim_standart then
     begin
       LoadMimeIconNames; // For use with GetMimeIcon
-  {$IFNDEF GTK2_FIX}
       FIconTheme.Load; // Load system icon theme.
-  {$ENDIF}
+      LoadLegacyPixmaps;
     end;
   {$ENDIF}
   FDCIconTheme.Load; // Load DC theme.
@@ -1890,8 +1728,6 @@ begin
   if FiDirIconID = -1 then
   {$ENDIF}
   FiDirIconID:= AddDefaultThemePixmap('folder');
-  FiDirLinkBrokenIconID:= AddSpecial(FiDirIconID, FiEmblemUnreadableID);
-  FiLinkBrokenIconID:= AddSpecial(FiDefaultIconID, FiEmblemUnreadableID);
   FiUpDirIconID:= CheckAddThemePixmap('go-up');
   {$IF DEFINED(MSWINDOWS) OR DEFINED(XDG)}
   FiArcIconID := -1;
@@ -2032,13 +1868,13 @@ begin
 
   if PixmapFromList then
   begin
-{$IFDEF GTK2_FIX}
-    Result:= PixBufToBitmap(PGdkPixbuf(PPixmap));
-{$ELSE}
     // Make a new copy.
     Result := Graphics.TBitmap.Create;
+  {$IF DEFINED(LCLGTK2)}
+    Result.LoadFromRawImage(TBitmap(PPixmap).RawImage, False);
+  {$ELSE}
     Result.Assign(Graphics.TBitmap(PPixmap));
-{$ENDIF}
+  {$ENDIF}
   end
   else
 {$IFDEF LCLWIN32}
@@ -2114,14 +1950,8 @@ var
   hicn: HICON;
   cx, cy: Integer;
 {$ENDIF}
-{$IFDEF GTK2_FIX}
-  pbPicture : PGdkPixbuf;
-  iPixbufWidth : Integer;
-  iPixbufHeight : Integer;
-{$ELSE}
   Bitmap: Graphics.TBitmap;
   aRect: TRect;
-{$ENDIF}
 begin
   Result := True;
 
@@ -2138,18 +1968,10 @@ begin
 
   if PixmapFromList then
   begin
-  {$IFDEF GTK2_FIX}
-    pbPicture := PGdkPixbuf(PPixmap);
-    iPixbufWidth :=  gdk_pixbuf_get_width(pbPicture);
-    iPixbufHeight :=  gdk_pixbuf_get_height(pbPicture);
-    TrySetSize(iPixbufWidth, iPixbufHeight);
-    DrawPixbufAtCanvas(Canvas, pbPicture, 0, 0, X, Y, Width, Height);
-  {$ELSE}
     Bitmap := Graphics.TBitmap(PPixmap);
     TrySetSize(Bitmap.Width, Bitmap.Height);
     aRect := Classes.Bounds(X, Y, Width, Height);
     Canvas.StretchDraw(aRect, Bitmap);
-  {$ENDIF}
   end
   else
   {$IFDEF MSWINDOWS}
@@ -2232,25 +2054,23 @@ begin
           Result:= DrawBitmap(FiEmblemUnreadableID, Canvas, X + I, Y + I, I, I);
       end;
     end
-  {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS)}
-  else
+  {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS) OR DEFINED(XDG)}
+  else if gIconOverlays then
     if DirectAccess then
     begin
-      if AFile.IconOverlayID >= SystemIconIndexStart then
-        Result:= DrawBitmap(AFile.IconOverlayID
-                            {$IFDEF RabbitVCS} - SystemIconIndexStart {$ENDIF},
-                            Canvas, X, Y)
       {$IF DEFINED(MSWINDOWS)}
+      if AFile.IconOverlayID >= SystemIconIndexStart then
+        Result:= DrawBitmap(AFile.IconOverlayID, Canvas, X, Y)
       // Special case for OneDrive
-      else if AFile.IconOverlayID > 0 then
+      else
+      {$ENDIF}
+      if AFile.IconOverlayID > 0 then
       begin
         I:= gIconsSize div 2;
         Result:= DrawBitmap(AFile.IconOverlayID, Canvas, X, Y + I, I, I);
       end;
-      {$ENDIF}
     end;
   {$ENDIF}
-    ;
 end;
 
 function TPixMapManager.CheckAddPixmap(AUniqueName: String; AIconSize: Integer;
@@ -2348,9 +2168,9 @@ begin
 end;
 
 function TPixMapManager.GetIconByFile(AFile: TFile; DirectAccess: Boolean; LoadIcon: Boolean;
-                                      IconsMode: TShowIconsMode; GetIconWithLink: Boolean): PtrInt;
+                                      IconsMode: TShowIconsMode): PtrInt;
 var
-  Ext: String;
+  Ext: String = '';
 {$IFDEF MSWINDOWS}
   sFileName: String;
   FileInfo: TSHFileInfoW;
@@ -2370,12 +2190,6 @@ begin
     begin
       Result := FiUpDirIconID;
       Exit;
-    end;
-
-    if IsLinkToDirectory and GetIconWithLink then
-    begin
-      if Assigned(LinkProperty) and not LinkProperty.IsValid then
-        Exit(FiDirLinkBrokenIconID);
     end;
 
     if (DirectAccess = False) then
@@ -2415,6 +2229,10 @@ begin
     {$IF DEFINED(DARWIN)}
     if DirectAccess and (IconsMode = sim_all_and_exe) then
     begin
+      // A Finder lookup for each file: only when the icon is loaded (for the
+      // files on screen when icons load separately), not for a whole flat view
+      if not LoadIcon then
+        Exit(-1);
       Result:= checkAddFileUniqueIcon(FullPath);
       if Result >= 0 then
         Exit;
@@ -2453,13 +2271,17 @@ begin
     end
     else // not directory
     begin
-      if IsLink and GetIconWithLink then
+      if IsLink and DirectAccess then
       begin
-        if Assigned(LinkProperty) and not LinkProperty.IsValid then
-          Exit(FiLinkBrokenIconID);
+        Ext := ExtractOnlyFileExt( mbReadAllLinks(FullPath) );
+        if (Ext = EmptyStr) and Assigned(LinkProperty) then
+          Ext := ExtractOnlyFileExt( LinkProperty.LinkTo );
       end;
+      if Ext = EmptyStr then
+        Ext := Extension;
+      Ext := UTF8LowerCase(Ext);
 
-      if (Extension = '') then
+      if (Ext = '') then
       begin
         {$IF DEFINED(UNIX) AND NOT DEFINED(HAIKU)}
         if IconsMode = sim_all_and_exe then
@@ -2485,8 +2307,6 @@ begin
         {$ENDIF}
         Exit(FiDefaultIconID);
       end;
-
-      Ext := UTF8LowerCase(Extension);
 
       {$IF DEFINED(MSWINDOWS)}
       if (IconsMode > sim_standart) and (Win32MajorVersion >= 10) then
@@ -2639,7 +2459,7 @@ begin
 end;
 
 function TPixMapManager.GetIconByFile(constref AFileSource: IFileSource; AFile: TDisplayFile;
-  DirectAccess: Boolean; LoadIcon: Boolean; IconsMode: TShowIconsMode; GetIconWithLink: Boolean): PtrInt;
+  DirectAccess: Boolean; LoadIcon: Boolean; IconsMode: TShowIconsMode): PtrInt;
 var
   ABitmap: TBitmap;
 begin
@@ -2662,7 +2482,7 @@ begin
     end;
   end;
 
-  Result:= GetIconByFile(AFile.FSFile, DirectAccess, LoadIcon, IconsMode, GetIconWithLink);
+  Result:= GetIconByFile(AFile.FSFile, DirectAccess, LoadIcon, IconsMode);
 end;
 
 {$IF DEFINED(MSWINDOWS)}
@@ -2728,20 +2548,25 @@ begin
   else
     Result:= 0;
 end;
-{$ELSEIF DEFINED(RabbitVCS)}
+{$ELSEIF DEFINED(RabbitVCS) OR DEFINED(XDG)}
 function TPixMapManager.GetIconOverlayByFile(AFile: TFile; DirectAccess: Boolean): PtrInt;
 var
   Emblem: String;
 begin
-  if RabbitVCS and DirectAccess then
+  if not DirectAccess then Exit(0);
+{$IF DEFINED(RabbitVCS)}
+  if RabbitVCS then
   begin
     Emblem:= CheckStatus(AFile.FullPath);
-    if Length(Emblem) = 0 then Exit(0);
-    Result:= CheckAddThemePixmap(Emblem);
-    Result:= IfThen(Result < 0, 0, Result + SystemIconIndexStart);
-  end
-  else
-    Result:= 0;
+  end;
+  if (not RabbitVCS) or (Length(Emblem) = 0) then
+{$ENDIF}
+  begin
+    Emblem:= GioFileGetEmblem(AFile.FullPath);
+  end;
+  if Length(Emblem) = 0 then Exit(0);
+  Result:= CheckAddThemePixmap(Emblem, gIconsSize div 2);
+  Result:= IfThen(Result < 0, 0, Result);
 end;
 {$ENDIF}
 
@@ -2751,12 +2576,36 @@ begin
 end;
 
 function TPixMapManager.GetThemeIcon(const AIconName: String; AIconSize: Integer): Graphics.TBitmap;
+begin
+  Result:= GetThemeIcon(ittSystemOrInternal, AIconName, AIconSize);
+end;
+
+function TPixMapManager.GetThemeIcon(const AIconName: String; AIconSize: Integer; AScaleSize: Boolean): Graphics.TBitmap;
+begin
+  FPixmapsLock.Acquire;
+  try
+    Result:= FDCIconTheme.LoadThemeIcon(AIconName, AIconSize, AScaleSize);
+  finally
+    FPixmapsLock.Release;
+  end;
+end;
+
+function TPixMapManager.GetThemeIcon(AThemeType: TIconThemeType; const AIconName: String; AIconSize: Integer): Graphics.TBitmap;
 var
   ABitmap: Graphics.TBitmap;
 begin
-  Result:= LoadIconThemeBitmap(AIconName, AIconSize);
+  if AThemeType > ittInternal then
+    Result:= LoadIconThemeBitmap(AIconName, AIconSize)
+  else begin
+    Result:= GetThemeIcon(AIconName, AIconSize, True);
+  end;
+
   if Assigned(Result) then
   begin
+    // LoadIconThemeBitmap takes into account
+    // CanvasScaleFactor, so use scaled icon size here
+    AIconSize := Round(AIconSize * findScaleFactorByFirstForm());
+
     if (Result.Width > AIconSize) or (Result.Height > AIconSize) then
     begin
       ABitmap:= Graphics.TBitmap.Create;
@@ -2869,7 +2718,7 @@ begin
   //  if need stretch icon
   if (IconSize <> 16) and (IconSize <> 24) and (IconSize <> 32) then
     begin
-      Result := StretchBitmap(ABitmap, IconSize, clBackColor, False);
+      Result := StretchRetinaBitmap(ABitmap, IconSize, clBackColor, False);
     end
   else
     begin
@@ -2940,7 +2789,7 @@ begin
     //  if need stretch icon
     if (IconSize <> gIconsSize) then
       begin
-        Result := StretchBitmap(Result, IconSize, clBackColor, True);
+        Result := StretchRetinaBitmap(Result, IconSize, clBackColor, True);
       end;
   end;
 end;
@@ -2953,7 +2802,7 @@ begin
     //  if need stretch icon
     if (IconSize <> gIconsSize) then
       begin
-        Result := StretchBitmap(Result, IconSize, clBackColor, True);
+        Result := StretchRetinaBitmap(Result, IconSize, clBackColor, True);
       end;
   end;
 end;

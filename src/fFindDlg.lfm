@@ -87,7 +87,7 @@ object frmFindDlg: TfrmFindDlg
             Width = 104
             Anchors = [akTop, akRight]
             Caption = 'Follow s&ymlinks'
-            TabOrder = 0
+            TabOrder = 2
           end
           object cmbFindPathStart: TComboBoxWithDelItems
             AnchorSideLeft.Control = lblFindPathStart
@@ -101,12 +101,12 @@ object frmFindDlg: TfrmFindDlg
             Anchors = [akTop, akLeft, akRight]
             BorderSpacing.Right = 2
             ItemHeight = 15
-            TabOrder = 1
+            TabOrder = 3
           end
           object btnChooseFolder: TSpeedButton
             AnchorSideLeft.Side = asrBottom
             AnchorSideTop.Control = cmbFindPathStart
-            AnchorSideRight.Side = asrBottom
+            AnchorSideRight.Control = btnDrives
             AnchorSideBottom.Control = cmbFindPathStart
             AnchorSideBottom.Side = asrBottom
             Left = 714
@@ -114,7 +114,24 @@ object frmFindDlg: TfrmFindDlg
             Top = 19
             Width = 23
             Anchors = [akTop, akRight, akBottom]
+            BorderSpacing.Right = 6
             OnClick = btnSelDirClick
+          end
+          object btnDrives: TButton
+            AnchorSideTop.Control = cmbFindPathStart
+            AnchorSideRight.Control = gbDirectories
+            AnchorSideRight.Side = asrBottom
+            AnchorSideBottom.Control = cmbFindPathStart
+            AnchorSideBottom.Side = asrBottom
+            Left = 786
+            Height = 26
+            Top = 24
+            Width = 52
+            Anchors = [akTop, akRight, akBottom]
+            AutoSize = True
+            Caption = 'Drives'
+            TabOrder = 4
+            OnClick = btnDrivesClick
           end
           object lblExcludeDirectories: TLabel
             AnchorSideLeft.Control = cmbFindPathStart
@@ -145,7 +162,7 @@ object frmFindDlg: TfrmFindDlg
             ItemHeight = 15
             ParentShowHint = False
             ShowHint = True
-            TabOrder = 2
+            TabOrder = 5
           end
           object pnlDirectoriesDepth: TPanel
             AnchorSideTop.Control = lblExcludeDirectories
@@ -156,13 +173,14 @@ object frmFindDlg: TfrmFindDlg
             Top = 45
             Width = 200
             Anchors = [akTop, akRight]
+            AutoSize = True
             BevelOuter = bvNone
             ChildSizing.EnlargeHorizontal = crsHomogenousChildResize
             ChildSizing.Layout = cclLeftToRightThenTopToBottom
             ChildSizing.ControlsPerLine = 1
             ClientHeight = 51
             ClientWidth = 200
-            TabOrder = 3
+            TabOrder = 6
             object lblSearchDepth: TLabel
               Left = 0
               Height = 15
@@ -195,7 +213,7 @@ object frmFindDlg: TfrmFindDlg
             BorderSpacing.Right = 6
             Caption = 'Selected directories and files'
             OnChange = cbSelectedFilesChange
-            TabOrder = 4
+            TabOrder = 1
           end
           object cbOpenedTabs: TCheckBox
             AnchorSideRight.Control = cbSelectedFiles
@@ -209,7 +227,7 @@ object frmFindDlg: TfrmFindDlg
             BorderSpacing.Right = 6
             Caption = 'Opened tabs'
             OnChange = cbOpenedTabsChange
-            TabOrder = 5
+            TabOrder = 0
           end
         end
         object gbFiles: TGroupBox
@@ -424,6 +442,8 @@ object frmFindDlg: TfrmFindDlg
             Width = 24
             Anchors = [akTop, akLeft, akBottom]
             BorderSpacing.Left = 2
+            Images = dmComData.ilEditorImages
+            ImageIndex = 44
             TabOrder = 8
             TabStop = True
             OnClick = btnEncodingClick
@@ -1358,6 +1378,8 @@ object frmFindDlg: TfrmFindDlg
                 Action = actFeedToListbox
                 Align = alRight
                 AutoSize = True
+                BorderSpacing.Left = 3
+                BorderSpacing.Right = 3
                 BorderSpacing.InnerBorder = 4
                 Constraints.MinWidth = 50
                 TabOrder = 0
@@ -1401,6 +1423,20 @@ object frmFindDlg: TfrmFindDlg
                 BorderSpacing.InnerBorder = 4
                 Constraints.MinWidth = 50
                 TabOrder = 2
+              end
+              object btnAddToStash: TButton
+                AnchorSideLeft.Side = asrBottom
+                Left = 330
+                Height = 34
+                Top = 0
+                Width = 108
+                Action = actAddToStash
+                Align = alRight
+                AutoSize = True
+                BorderSpacing.Left = 3
+                BorderSpacing.InnerBorder = 4
+                Constraints.MinWidth = 50
+                TabOrder = 4
               end
             end
           end
@@ -1515,8 +1551,8 @@ object frmFindDlg: TfrmFindDlg
   end
   object PopupMenuFind: TPopupMenu
     OnPopup = PopupMenuFindPopup
-    left = 312
-    top = 48
+    Left = 312
+    Top = 48
     object miOpenInNewTab: TMenuItem
       Caption = 'Open In New Tab(s)'
       OnClick = miOpenInNewTabClick
@@ -1540,8 +1576,8 @@ object frmFindDlg: TfrmFindDlg
     end
   end
   object actList: TActionList
-    left = 168
-    top = 48
+    Left = 168
+    Top = 48
     object actIntelliFocus: TAction
       Caption = 'Find Data'
       OnExecute = actExecute
@@ -1636,10 +1672,14 @@ object frmFindDlg: TfrmFindDlg
       Caption = 'Switch to &Previous Page'
       OnExecute = actExecute
     end
+    object actAddToStash: TAction
+      Caption = 'Add to Stash'
+      OnExecute = actExecute
+    end
   end
   object mmMainMenu: TMainMenu
-    left = 232
-    top = 48
+    Left = 232
+    Top = 48
     object miAction: TMenuItem
       Caption = '&Action'
       object miNewSearch: TMenuItem
@@ -1705,6 +1745,10 @@ object frmFindDlg: TfrmFindDlg
       end
       object miFeedToListbox: TMenuItem
         Action = actFeedToListbox
+      end
+      object miAddToStash: TMenuItem
+        Action = actAddToStash
+        Enabled = False
       end
       object miGoToFile: TMenuItem
         Action = actGoToFile

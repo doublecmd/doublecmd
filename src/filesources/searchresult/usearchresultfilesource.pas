@@ -6,16 +6,17 @@ interface
 
 uses
   Classes, SysUtils,
-  uFile,
-  uFileSource, uFileSourceManager,
-  uMultiListFileSource,
-  uFileSourceOperationTypes,
-  uFileSourceOperation,
-  uFileSourceProperty;
+  Graphics,
+  uFileSource, uFileSourceManager, uFlatViewFileSource,
+  DCStrUtils
+  {$IFDEF DARWIN}
+  , uDarwinFile, uDarwinImage, uDCUtils
+  {$ENDIF}
+  ;
 
 type
 
-  ISearchResultFileSource = interface(IMultiListFileSource)
+  ISearchResultFileSource = interface(IFlatViewFileSource)
     ['{5076D4C2-3AB8-4029-9318-0AF115F7FDDD}']
   end;
 
@@ -25,105 +26,120 @@ type
 
   { TSearchResultFileSource }
 
-  TSearchResultFileSource = class(TMultiListFileSource, ISearchResultFileSource)
+  TSearchResultFileSource = class(TFlatViewFileSource, ISearchResultFileSource)
+  protected
+    _searchKeyword: String;
+    _searchPath: String;
+    _searchMask: String;
   public
-    function GetProcessor: TFileSourceProcessor; override;
+    constructor Create( const keyword: String; const path: String; const mask: String );
 
-    function GetRootDir(sPath : String): String; override;
-    function GetProperties: TFileSourceProperties; override;
-    function SetCurrentWorkingDirectory(NewDir: String): Boolean; override;
+    function GetDescriber: TFileSourceDescriber; override;
 
-    class function CreateFile(const APath: String): TFile; override;
-
-    function CreateListOperation(TargetPath: String): TFileSourceOperation; override;
-
-    function GetLocalName(var aFile: TFile): Boolean; override;
+    function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; override; overload;
+  public
+    property searchKeyword: String read _searchKeyword;
+    property searchPath: String read _searchPath;
+    property searchMask: String read _searchMask;
   end;
 
 implementation
 
 uses
-  uFileSystemFileSource, uSearchResultListOperation, uLng;
+  uFileSystemFileSource, uLng;
+
+const
+  SEARCH_SCHEME = 'search://';
 
 type
 
-  { TSearchResultFileSourceProcessor }
+  { TSearchResultFileSourceDescriber }
 
-  TSearchResultFileSourceProcessor = class( TDefaultFileSourceProcessor )
-  private
-    procedure consultMoveOperation( var params: TFileSourceConsultParams );
-  public
-    procedure consultOperation( var params: TFileSourceConsultParams ); override;
+  TSearchResultFileSourceDescriber = class( TFileSourceDescriber )
+    function tabCaption(const fs: IFileSource; const path: String): String; override;
+    function tabHint(const fs: IFileSource; const path: String): String; override;
   end;
 
 var
-  searchResultFileSourceProcessor: TSearchResultFileSourceProcessor;
+  searchResultFileSourceDescriber: TFileSourceDescriber;
 
-procedure TSearchResultFileSourceProcessor.consultMoveOperation( var params: TFileSourceConsultParams);
+function TSearchResultFileSourceDescriber.tabCaption(
+  const fs: IFileSource;
+  const path: String): String;
 var
-  searchResultFS: ISearchResultFileSource;
+  keyword: String;
 begin
-  if params.phase<>TFileSourceConsultPhase.source then
-    Exit;
-
-  searchResultFS:= params.currentFS as ISearchResultFileSource;
-  params.sourceFS:= searchResultFS.FileSource;
-end;
-
-procedure TSearchResultFileSourceProcessor.consultOperation( var params: TFileSourceConsultParams);
-begin
-  case params.operationType of
-    fsoMove:
-      self.consultMoveOperation( params );
-  end;
-  Inherited;
-end;
-
-function TSearchResultFileSource.GetProcessor: TFileSourceProcessor;
-begin
-  Result:= searchResultFileSourceProcessor;
-end;
-
-function TSearchResultFileSource.GetRootDir(sPath: String): String;
-begin
-  Result:=  PathDelim + PathDelim + PathDelim + rsSearchResult + PathDelim;
-end;
-
-function TSearchResultFileSource.GetProperties: TFileSourceProperties;
-begin
-  Result := inherited GetProperties - [fspNoneParent, fspListFlatView];
-  if (fspDirectAccess in Result) then Result+= [fspLinksToLocalFiles];
-end;
-
-function TSearchResultFileSource.SetCurrentWorkingDirectory(NewDir: String): Boolean;
-begin
-  // Only Root dir allowed (for flat mode).
-  Result := IsPathAtRoot(NewDir);
-end;
-
-class function TSearchResultFileSource.CreateFile(const APath: String): TFile;
-begin
-  Result:= TFileSystemFileSource.CreateFile(APath);
-end;
-
-function TSearchResultFileSource.CreateListOperation(TargetPath: String): TFileSourceOperation;
-begin
-  Result := TSearchResultListOperation.Create(Self, TargetPath);
-end;
-
-function TSearchResultFileSource.GetLocalName(var aFile: TFile): Boolean;
-begin
-  if (fspLinksToLocalFiles in FileSource.Properties) then
-    Result:= FileSource.GetLocalName(aFile)
+  keyword:= (fs as TSearchResultFileSource).searchKeyword;
+  if keyword <> EmptyStr then
+    Result:= rsSearchResult + ': ' + keyword
   else
-    Result:= True;
+    Result:= rsSearchResult;
 end;
+
+function TSearchResultFileSourceDescriber.tabHint(
+  const fs: IFileSource;
+  const path: String): String;
+var
+  searchFS: TSearchResultFileSource;
+  searchKeyword: String;
+  searchPath: String;
+  searchMask: String;
+begin
+  searchFS:= fs as TSearchResultFileSource;
+  searchKeyword:= searchFS.searchKeyword;
+  searchPath:= searchFS.searchPath;
+  searchMask:= searchFS.searchMask;
+
+  if (searchKeyword<>EmptyStr) and (searchPath<>EmptyStr) then
+    Result:= rsSearchResult + ': ' + searchKeyword + ' @ ' + searchPath
+  else if (searchKeyword<>EmptyStr) or (searchPath<>EmptyStr) then
+    Result:= rsSearchResult + ': ' + searchKeyword + searchPath
+  else
+    Result:= rsSearchResult;
+  if searchMask <> EmptyStr then
+    Result:= Result + ' > ' + searchMask;
+end;
+
+constructor TSearchResultFileSource.Create(
+  const keyword: String;
+  const path: String;
+  const mask: String );
+begin
+  inherited Create( path );
+  FCurrentAddress:= SEARCH_SCHEME;
+  _searchKeyword:= keyword;
+  _searchPath:= ExcludeBackPathDelimiter( path );
+  _searchMask:= mask;
+end;
+
+function TSearchResultFileSource.GetDescriber: TFileSourceDescriber;
+begin
+  Result:= searchResultFileSourceDescriber;
+end;
+
+function TSearchResultFileSource.GetCustomIcon(
+  const path: String;
+  const iconSize: Integer ): TBitmap;
+{$IFDEF DARWIN}
+const
+  ICON_PATH = '$COMMANDER_PATH/pixmaps/macOS/magnifyingglass.png';
+var
+  iconPath: String;
+begin
+  iconPath:= mbExpandFileName( ICON_PATH );
+  Result:= darwinImageCacheForPath.copyBitmapForFileContent( iconPath, iconSize, True );
+end;
+{$ELSE}
+begin
+  Result:= nil;
+end;
+{$ENDIF}
 
 initialization
-  searchResultFileSourceProcessor:= TSearchResultFileSourceProcessor.Create;
+  searchResultFileSourceDescriber:= TSearchResultFileSourceDescriber.Create;
 
 finalization
-  FreeAndNil( searchResultFileSourceProcessor );
+  FreeAndNil( searchResultFileSourceDescriber );
 
 end.
 

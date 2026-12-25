@@ -47,7 +47,11 @@ unit SynHighlighterLua;
 interface
 
 uses
-  SysUtils, Classes, Graphics, SynEditHighlighter, SynEditTypes, SynEditStrConst;
+  SysUtils, Classes, Graphics, SynEditHighlighter, SynEditTypes, LCLVersion
+{$IF DEFINED(LCL_VER_499)}
+  , LazEditHighlighter
+{$ENDIF}
+  ;
 
 type
   TtkTokenKind = (
@@ -68,6 +72,10 @@ type
 
   PIdentFuncTableFunc = ^TIdentFuncTableFunc;
   TIdentFuncTableFunc = function: TtkTokenKind of object;
+
+{$if lcl_fullversion >= 5990000}
+  TSynHighlighterAttributes = TLazEditHighlighterAttributes;
+{$endif}
 
 const
   MaxKey = 185;
@@ -223,6 +231,9 @@ type
     function GetIdentChars: TSynIdentChars; override;
     function IsFilterStored: Boolean; override;
     function GetSampleSource: String; override;
+{$if lcl_fullversion >= 4990000}
+    function GetInitialDefaultFileFilterMask: String; override;
+{$endif}
   public
     constructor Create(AOwner: TComponent); override;
     function GetRange: Pointer; override;
@@ -251,6 +262,9 @@ type
   end;
 
 implementation
+
+uses
+  SynEditStrConst;
 
 resourcestring
   SYNS_LangLua   = 'Lua Script';
@@ -946,7 +960,9 @@ begin
   InitIdent;
   MakeMethodTables;
   fRange := rsUnknown;
+{$if lcl_fullversion < 4990000}
   fDefaultFilter := SYNS_FilterLua;
+{$endif}
 end;
 
 procedure TSynLuaSyn.SpaceProc;
@@ -1483,6 +1499,13 @@ begin
            'end'#13 +
            'print(str)';
 end;
+
+{$if lcl_fullversion >= 4990000}
+function TSynLuaSyn.GetInitialDefaultFileFilterMask: String;
+begin
+  Result:= SYNS_FilterLua;
+end;
+{$endif}
 
 procedure TSynLuaSyn.ResetRange;
 begin

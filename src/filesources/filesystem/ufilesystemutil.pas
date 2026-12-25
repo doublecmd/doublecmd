@@ -27,6 +27,8 @@ uses
   function FileExistsMessage(const TargetName, SourceName: String;
                              SourceSize: Int64; SourceTime: TDateTime): String;
 
+  function FileSetTime(const TargetName: String; const templateFile: TFile): Boolean;
+
 type
 
   TUpdateStatisticsFunction = procedure(var NewStatistics: TFileSourceCopyOperationStatistics) of object;
@@ -62,12 +64,12 @@ type
     FBuffer: Pointer;
     FBufferSize: LongWord;
     FFileSource: IFileSource;
-    FRootTargetPath: String;
+    FRootTargetPath: TStringArray;
     FRenameMask: String;
     FRenameNameMask, FRenameExtMask: String;
     FSetPropertyError: TFileSourceOperationOptionSetPropertyError;
     FStatistics: TFileSourceCopyOperationStatistics; // local copy of statistics
-    FDescription: TDescription;
+    FProcessComments: Boolean;
     FLogCaption: String;
     FRenamingFiles: Boolean;
     FRenamingRootDir: Boolean;
@@ -90,7 +92,9 @@ type
     FAutoRenameItSelf: Boolean;
     FCorrectSymLinks: Boolean;
     FCopyAttributesOptions: TCopyAttributesOptions;
+{$IF DEFINED(MSWINDOWS)}
     FMaxPathOption: TFileSourceOperationUIResponse;
+{$ENDIF}
     FCopyOnWrite: TFileSourceOperationOptionGeneral;
     FDeleteFileOption: TFileSourceOperationUIResponse;
     FFileExistsOption: TFileSourceOperationOptionFileExists;
@@ -125,8 +129,8 @@ type
     procedure CopyProperties(SourceFile: TFile; TargetFileName: String);
 
     function ProcessNode(aFileTreeNode: TFileTreeNode; CurrentTargetPath: String): Boolean;
-    function ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
-    function ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+    function ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
+    function ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
     function ProcessFile(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
 
     function TargetExists(aNode: TFileTreeNode; var AbsoluteTargetFileName: String)
@@ -189,6 +193,9 @@ uses
 {$IFDEF DARWIN}
   , DCDarwin
 {$ENDIF}
+{$IFDEF MSWINDOWS}
+  , LCLStrConsts
+{$ENDIF}
   ;
 
 const
@@ -200,7 +207,7 @@ var
 begin
   filename:= FileSource.GetFileName( aFile );
   // Only change name for files.
-  if aFile.IsDirectory or aFile.IsLink then
+  if aFile.IsDirectory or aFile.IsLinkToDirectory then
     Result := filename
   else
     Result := ApplyRenameMask(filename, NameMask, ExtMask);
@@ -254,7 +261,7 @@ begin
     if Files.Count <> 1 then
       raise Exception.Create('Only a single directory can be set with ExcludeRootDir=True');
     NewFiles := TFiles.Create(Files[0].FullPath);
-    FillAndCountRec(Files[0].FullPath + DirectorySeparator);
+    FillAndCountRec( IncludeTrailingPathDelimiter(Files[0].FullPath) );
   end
   else
   begin
@@ -267,7 +274,16 @@ begin
       if FileGetAttrUAC(aFile.FullPath, aFindData) then
       begin
         aFile.Size:= aFindData.Size;
-        aFile.Attributes:= aFindData.Attr;
+        {
+          it can't just set the attribute value, it should set the entire attribute
+          because the attribute type may have changed as well.
+
+          eg. copying a folder from one MultiArchive/7z to another MultiArchive/7z
+          requires an  intermediate temporary folder. on Unix-like system,
+          aFile.Attributes is TNtfsFileAttributesProperty in MultiArchive/7z,
+          but TUnixFileAttributesProperty in the temporary folder.
+        }
+        aFile.Properties[fpAttributes]:= TFileAttributesProperty.CreateOSAttributes(aFindData.Attr);
         aFile.ModificationTime:= FileTimeToDateTime(aFindData.LastWriteTime);
       end;
 
@@ -280,7 +296,7 @@ begin
       begin
         if CountDirs then
           Inc(FilesCount);
-        FillAndCountRec(aFile.FullPath + DirectorySeparator);  // recursive browse child dir
+        FillAndCountRec( IncludeTrailingPathDelimiter(aFile.FullPath) );  // recursive browse child dir
       end
       else
       begin
@@ -310,6 +326,32 @@ begin
   end;
   Result:= Result + LineEnding + rsMsgFileExistsWithFile + LineEnding + WrapTextSimple(SourceName, 100) + LineEnding +
            Format(rsMsgFileExistsFileInfo, [ASize, DateTimeToStr(SourceTime)]);
+end;
+
+function FileSetTime(const TargetName: String; const templateFile: TFile): Boolean;
+var
+  modificationTime: DCBasicTypes.TFileTimeEx;
+  creationTime    : DCBasicTypes.TFileTimeEx;
+  lastAccessTime  : DCBasicTypes.TFileTimeEx;
+
+  function getTime(const timePropType: TFilePropertyType): DCBasicTypes.TFileTimeEx;
+  var
+    timeProperty: TFileDateTimeProperty;
+  begin
+    Result:= TFileTimeExNull;
+    if NOT (timePropType in templateFile.AssignedProperties) then
+      Exit;
+    timeProperty:= TFileDateTimeProperty(templateFile.Properties[timePropType]);
+    if NOT timeProperty.IsValid then
+      Exit;
+    Result:= DateTimeToFileTimeEx(timeProperty.Value);
+  end;
+
+begin
+  modificationTime:= getTime(fpModificationTime);
+  creationTime:= getTime(fpCreationTime);
+  lastAccessTime:= getTime(fpLastAccessTime);
+  Result:= mbFileSetTimeEx(TargetName, modificationTime, creationTime, lastAccessTime);
 end;
 
 function FileCopyProgress(TotalBytes, DoneBytes: Int64; UserData: Pointer): LongBool;
@@ -428,22 +470,18 @@ begin
   FSkipAllBigFiles := False;
   FSkipReadError := False;
   FSkipWriteError := False;
+  FProcessComments := gProcessComments;
   FCopyAttributesOptions := CopyAttributesOptionCopyAll;
   FFileExistsOption := fsoofeNone;
   FDirExistsOption := fsoodeNone;
   FSetPropertyError := fsoospeNone;
-  FRootTargetPath := TargetPath;
+  FRootTargetPath := TargetPath.Split([#0], TStringSplitOptions.ExcludeEmpty);
   FFileSource := FileSource;
   FRenameMask := '';
   FStatistics := StartingStatistics;
   FRenamingFiles := False;
   FRenamingRootDir := False;
   FRootDir := nil;
-
-  if gProcessComments then
-    FDescription := TDescription.Create(True)
-  else
-    FDescription := nil;
 
   case FMode of
     fsohmCopy:
@@ -472,27 +510,17 @@ begin
     FreeMem(FBuffer);
     FBuffer := nil;
   end;
-
-  if Assigned(FDescription) then
-  begin
-    FDescription.SaveDescription;
-    FreeAndNil(FDescription);
-  end;
 end;
 
 procedure TFileSystemOperationHelper.Initialize;
 begin
   SplitFileMask(FRenameMask, FRenameNameMask, FRenameExtMask);
-
-  // Create destination path if it doesn't exist.
-  if not DirectoryExistsUAC(FRootTargetPath) then
-    if not ForceDirectoriesUAC(FRootTargetPath) then
-      Exit; // do error
 end;
 
 procedure TFileSystemOperationHelper.ProcessTree(aFileTree: TFileTree);
 var
   aFile: TFile;
+  APath: String;
 begin
   FRenamingFiles := (FRenameMask <> '*.*') and (FRenameMask <> '');
 
@@ -510,7 +538,25 @@ begin
     end;
   end;
 
-  ProcessNode(aFileTree, FRootTargetPath);
+  if Length(FRootTargetPath) > 1 then
+  begin
+    with FStatistics do
+    begin
+      TotalFiles:= TotalFiles * Length(FRootTargetPath);
+      TotalBytes:= TotalBytes * Length(FRootTargetPath);
+    end;
+    UpdateStatistics(FStatistics);
+  end;
+
+  for APath in FRootTargetPath do
+  begin
+    // Create destination path if it doesn't exist.
+    if not DirectoryExistsUAC(APath) then
+      if not ForceDirectoriesUAC(APath) then
+        Exit; // do error
+
+    ProcessNode(aFileTree, APath);
+  end;
 end;
 
 // ----------------------------------------------------------------------------
@@ -1149,10 +1195,18 @@ var
   TargetName: String;
   ProcessedOk: Boolean;
   CurrentFileIndex: Integer;
+  ADescription: TDescription;
   CurrentSubNode: TFileTreeNode;
   AskResult: TFileSourceOperationUIResponse;
 begin
   Result := True;
+
+  if FProcessComments then
+  begin
+    ADescription:= TDescription.Create(True);
+  end;
+
+  try
 
   for CurrentFileIndex := 0 to aFileTreeNode.SubNodesCount - 1 do
   begin
@@ -1203,14 +1257,14 @@ begin
         end;
       end;
     end;
-
+{$IF DEFINED(MSWINDOWS)}
     // Check MAX_PATH
     if gLongNameAlert and (UTF8Length(TargetName) > MAX_PATH - 1) then
     begin
       if FMaxPathOption <> fsourInvalid then
         AskResult := FMaxPathOption
       else begin
-        AskResult := AskQuestion(Format(rsMsgFilePathOverMaxPath,
+        AskResult := AskQuestion(rsMtWarning + LineEnding + LineEnding + Format(rsMsgFilePathOverMaxPath,
                          [UTF8Length(TargetName), MAX_PATH - 1, LineEnding + WrapTextSimple(TargetName, 100) + LineEnding]), '',
                          [fsourIgnore, fsourSkip, fsourAbort, fsourIgnoreAll, fsourSkipAll], fsourIgnore, fsourSkip);
         if AskResult = fsourSkipAll then FMaxPathOption := fsourSkip;
@@ -1230,33 +1284,42 @@ begin
         fsourIgnoreAll: FMaxPathOption := fsourIgnore;
       end;
     end;
-
+{$ENDIF}
     if aFile.IsLink then
-      ProcessedOk := ProcessLink(CurrentSubNode, TargetName)
+      ProcessedOk := ProcessLink(CurrentSubNode, TargetName, ADescription)
     else if aFile.IsDirectory then
-      ProcessedOk := ProcessDirectory(CurrentSubNode, TargetName)
+      ProcessedOk := ProcessDirectory(CurrentSubNode, TargetName, ADescription)
     else
       ProcessedOk := ProcessFile(CurrentSubNode, TargetName);
 
     if not ProcessedOk then
       Result := False
     // Process comments if need
-    else if gProcessComments then
+    else if FProcessComments then
     begin
       case FMode of
         fsohmCopy:
-          FDescription.CopyDescription(CurrentSubNode.TheFile.FullPath, TargetName);
+          ADescription.CopyDescription(CurrentSubNode.TheFile.FullPath, TargetName);
         fsohmMove:
-          FDescription.MoveDescription(CurrentSubNode.TheFile.FullPath, TargetName);
+          ADescription.MoveDescription(CurrentSubNode.TheFile.FullPath, TargetName);
       end;
     end;
 
     AppProcessMessages;
     CheckOperationState;
   end;
+
+  finally
+    if FProcessComments then
+    begin
+      ADescription.SaveDescription;
+      ADescription.Free;
+    end;
+  end;
 end;
 
-function TFileSystemOperationHelper.ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+function TFileSystemOperationHelper.ProcessDirectory(aNode: TFileTreeNode;
+  AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
 var
   bRenameDirectory: Boolean;
   bRemoveDirectory: Boolean;
@@ -1365,13 +1428,18 @@ begin
 
   if bRemoveDirectory and Result then
   begin
+    if FProcessComments then
+    begin
+      ADescription.RemoveDescription;
+    end;
     if FileIsReadOnly(aNode.TheFile.Attributes) then
       FileSetReadOnlyUAC(aNode.TheFile.FullPath, False);
     RemoveDirectoryUAC(aNode.TheFile.FullPath);
   end;
 end;
 
-function TFileSystemOperationHelper.ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+function TFileSystemOperationHelper.ProcessLink(aNode: TFileTreeNode;
+  AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
 var
   LinkTarget, CorrectedLink: String;
   aFile: TFile;
@@ -1387,7 +1455,7 @@ begin
     //        + (aSubNode.TheFile as TFileSystemFile).FullPath
     //        + ' will be copied as: ' + AbsoluteTargetFileName);
     if aSubNode.TheFile.AttributesProperty.IsDirectory then
-      Result := ProcessDirectory(aSubNode, AbsoluteTargetFileName)
+      Result := ProcessDirectory(aSubNode, AbsoluteTargetFileName, ADescription)
     else
       Result := ProcessFile(aSubNode, AbsoluteTargetFileName);
 
@@ -1482,7 +1550,7 @@ begin
   OldTotalBytes := FStatistics.TotalBytes;
 
   // Skip descript.ion, it will be processed below
-  if gProcessComments and (FStatistics.TotalFiles > 1) and mbCompareFileNames(aNode.TheFile.Name, DESCRIPT_ION) then
+  if FProcessComments and (FStatistics.TotalFiles > 1) and mbCompareFileNames(aNode.TheFile.Name, DESCRIPT_ION) then
     Result:= True
   else begin
     Result:= False;

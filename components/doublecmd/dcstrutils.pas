@@ -962,7 +962,7 @@ begin
   begin
     while (i > 0) do
     begin
-     ch:= S[UTF8CharToByteIndex(PAnsiChar(S), Length(S), i)];
+     ch:= S[UTF8CodepointToByteIndex(PAnsiChar(S), Length(S), i)];
      if Pos(ch, T) = 0 then
        Dec(i)
      else
@@ -972,7 +972,7 @@ begin
   else
     while (i <= cnt) do
     begin
-      ch:= S[UTF8CharToByteIndex(PAnsiChar(S), Length(S), i)];
+      ch:= S[UTF8CodepointToByteIndex(PAnsiChar(S), Length(S), i)];
       if Pos(ch, T) = 0 then
         Inc(i)
       else
@@ -1024,9 +1024,7 @@ end;
 
 function mbCompareText(const s1, s2: String): PtrInt; inline;
 begin
-// From 0.9.31 LazUtils can be used but this package does not exist in 0.9.30.
-//  Result := LazUTF8.UTF8CompareText(s1, s2);
-  Result := WideCompareText(CeUtf8ToUtf16(s1), CeUtf8ToUtf16(s2));
+  Result := UnicodeCompareText(CeUtf8ToUtf16(s1), CeUtf8ToUtf16(s2));
 end;
 
 function StrNewW(const mbString: String): PWideChar;

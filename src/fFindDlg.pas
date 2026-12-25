@@ -52,6 +52,7 @@ type
     actGoToFile: TAction;
     actFeedToListbox: TAction;
     actCancelClose: TAction;
+    actAddToStash: TAction;
     actPagePrev: TAction;
     actPageNext: TAction;
     actPageResults: TAction;
@@ -83,6 +84,8 @@ type
     btnView: TButton;
     btnEdit: TButton;
     btnWorkWithFound: TButton;
+    btnDrives: TButton;
+    btnAddToStash: TButton;
     cbFindText: TCheckBox;
     cbNotContainingText: TCheckBox;
     cbDateFrom: TCheckBox;
@@ -136,6 +139,7 @@ type
     lblEncoding: TLabel;
     lsFoundedFiles: TListBox;
     CheksPanel: TPanel;
+    miAddToStash: TMenuItem;
     miOpenInNewTab: TMenuItem;
     miShowInEditor: TMenuItem;
     miShowAllFound: TMenuItem;
@@ -204,6 +208,7 @@ type
     procedure actExecute(Sender: TObject);
     procedure btnAddAttributeClick(Sender: TObject);
     procedure btnAttrsHelpClick(Sender: TObject);
+    procedure btnDrivesClick(Sender: TObject);
     procedure btnEncodingClick(Sender: TObject);
     procedure btnNewSearchKeyDown(Sender: TObject; var Key: word;
       {%H-}Shift: TShiftState);
@@ -350,6 +355,7 @@ type
     procedure cm_Edit(const {%H-}Params: array of string);
     procedure cm_GoToFile(const {%H-}Params: array of string);
     procedure cm_FeedToListbox(const {%H-}Params: array of string);
+    procedure cm_AddToStash(const Params: array of string);
     procedure cm_PageNext(const Params: array of string);
     procedure cm_PagePrev(const Params: array of string);
     procedure cm_PageStandard(const {%H-}Params: array of string);
@@ -399,14 +405,17 @@ implementation
 {$R *.lfm}
 
 uses
-  LCLProc, LCLType, LConvEncoding, StrUtils, HelpIntfs, fViewer, fMain,
-  uLng, uGlobs, uShowForm, uDCUtils, uFileSourceUtil, uOfficeXML,
-  uSearchResultFileSource, uFile, uFileProperty, uColumnsFileView,
-  uFileViewNotebook, uKeyboard, uOSUtils, uArchiveFileSourceUtil,
+  LCLProc, LCLType, LConvEncoding, StrUtils, HelpIntfs, ImgList, fViewer, fMain,
+  uLng, uGlobs, uShowForm, uDCUtils, uOfficeXML,
+  uFile, uFileProperty, uColumnsFileView,
+  uFileViewNotebook, uKeyboard, uOSUtils,
   DCOSUtils, uRegExprA, uRegExprW, uDebug, uShowMsg, uConvEncoding,
-  uColumns, uFileFunctions, uFileSorting, uWcxArchiveFileSource,
-  DCConvertEncoding, WcxPlugin, fChooseEncoding, dmCommonData
-{$IFDEF DARKWIN}
+  uColumns, uFileFunctions, uFileSorting,
+  DCConvertEncoding, WcxPlugin, fChooseEncoding, dmCommonData,
+  uLocalFileSource, uWcxArchiveFileSource, uSearchResultFileSource,
+  uStashFilesBackend,
+  uFileSourceUtil, uArchiveFileSourceUtil, uDriveWatcher
+{$IFDEF DARkWIN}
   , uDarkStyle
 {$ENDIF}
   ;
@@ -525,7 +534,7 @@ begin
       LoadPlugins;
       ClearFilter;
       // SetWindowCaption(wcs_NewSearch);
-      cmbFindPathStart.Text := FileView.CurrentPath;
+      cmbFindPathStart.Text := FileView.CurrentRealPath;
 
       // Get paths of selected files, if any.
       FSelectedFiles.Clear;
@@ -540,6 +549,8 @@ begin
         finally
           FreeAndNil(ASelectedFiles);
         end;
+
+      FileView.FileSource.AddSearchPath( FileView.CurrentRealPath, FSelectedFiles );
 
       FindInArchive(FileView);
 
@@ -731,6 +742,9 @@ begin
   if (ListOffrmFindDlgInstance.Count = 0) then
     Application.AddOnKeyDownBeforeHandler(@FormKeyDown);
 {$ENDIF}
+{$IFDEF DARWIN}
+  self.BorderIcons:= self.BorderIcons - [biMinimize];
+{$ENDIF}
 end;
 
 { TfrmFindDlg.cbUsePluginChange }
@@ -763,8 +777,6 @@ end;
 
 { TfrmFindDlg.Create }
 constructor TfrmFindDlg.Create(TheOwner: TComponent);
-var
-  C: TPortableNetworkGraphic;
 begin
   FSelectedFiles := TStringList.Create;
   inherited Create(TheOwner);
@@ -773,15 +785,8 @@ begin
   FUpdateTimer.Enabled := False;
   FUpdateTimer.OnTimer := @OnUpdateTimer;
 
-  try
-    C := TPortableNetworkGraphic.Create;
-    C.LoadFromResourceName(hInstance, ResBtnSelDir);
-    btnChooseFolder.Glyph.Assign(C);
-  finally
-    C.Free;
-  end;
-
-  dmComData.ilEditorImages.GetBitmap(44, btnEncoding.Glyph);
+  btnChooseFolder.Images:= LCLGlyphs;
+  btnChooseFolder.ImageIndex:= LCLGlyphs.GetImageIndex(ResBtnSelDir);
 
   FCommands := TFormCommands.Create(Self, actList);
 end;
@@ -802,6 +807,7 @@ begin
   cbFollowSymLinks.Visible := False;
   cbSelectedFiles.Visible := False;
   cbOpenedTabs.Visible := False;
+  btnDrives.Visible := False;
   btnStart.Visible := False;
   btnStop.Visible := False;
   btnNewSearch.Visible := False;
@@ -963,6 +969,24 @@ begin
   ShowHelpOrErrorForKeyword('', edtAttrib.HelpKeyword);
 end;
 
+procedure TfrmFindDlg.btnDrivesClick(Sender: TObject);
+var
+  Drives, Selected: TStringList;
+begin
+  Selected:= TStringList.Create;
+  Drives:= TDriveWatcher.GetUniquePaths;
+  if ShowInputMultiSelectListBox(rsFindSelectDrives, EmptyStr, Drives, Selected) then
+  begin
+    if (Selected.Count > 0) then
+    begin
+      Selected.Delimiter:= ';';
+      cmbFindPathStart.Text:= Selected.DelimitedText;
+    end;
+  end;
+  Selected.Free;
+  Drives.Free;
+end;
+
 procedure TfrmFindDlg.btnEncodingClick(Sender: TObject);
 var
   I, Index, ACount: Integer;
@@ -1054,6 +1078,7 @@ begin
   actView.Enabled := pnlResultsBottom.Enabled and (not cbFindInArchive.Checked);
   actEdit.Enabled := pnlResultsBottom.Enabled and (not cbFindInArchive.Checked);
   actFeedToListbox.Enabled := pnlResultsBottom.Enabled and (not cbFindInArchive.Checked);
+  actAddToStash.Enabled:= pnlResultsBottom.Enabled and (not cbFindInArchive.Checked);
   cbReplaceTextChange(cbReplaceText);
 end;
 
@@ -1073,6 +1098,7 @@ begin
   cbSelectedFiles.Enabled := not cbOpenedTabs.Checked AND (FSelectedFiles.Count > 0);
   cbFollowSymLinks.Enabled := not cbOpenedTabs.Checked;
   cmbFindPathStart.Enabled := not cbOpenedTabs.Checked;
+  btnDrives.Enabled := cmbFindPathStart.Enabled;
 end;
 
 { TfrmFindDlg.cbPartialNameSearchChange }
@@ -1097,6 +1123,7 @@ end;
 procedure TfrmFindDlg.cbSelectedFilesChange(Sender: TObject);
 begin
   cmbFindPathStart.Enabled := not cbSelectedFiles.Checked;
+  btnDrives.Enabled := cmbFindPathStart.Enabled;
 end;
 
 procedure TfrmFindDlg.chkDuplicateContentChange(Sender: TObject);
@@ -1164,7 +1191,7 @@ begin
   S := cmbFindPathStart.Text;
   AFolder:= ExtractFilePath(ExcludeTrailingBackslash(S));
   if not mbDirectoryExists(AFolder) then AFolder := EmptyStr;
-  if SelectDirectory(rsFindWhereBeg, AFolder, S, gShowSystemFiles) then
+  if SelectDirectoryEx(rsFindWhereBeg, AFolder, S, gShowSystemFiles) then
     cmbFindPathStart.Text := S;
 end;
 
@@ -1500,6 +1527,7 @@ begin
   cbFindInArchive.Enabled:= not AEnabled;
   cbReplaceText.Enabled:= (not AEnabled) and (cbFindText.Checked);
   cmbFindPathStart.Enabled:= not AEnabled;
+  btnDrives.Enabled := not AEnabled;
   btnChooseFolder.Enabled:= not AEnabled;
   chkDuplicates.Enabled:= not AEnabled;
   cmbSearchDepth.Enabled:=  not AEnabled;
@@ -1652,6 +1680,7 @@ begin
   actEdit.Enabled:= AEnabled;
   actGoToFile.Enabled:= AEnabled;
   actFeedToListbox.Enabled:= AEnabled;
+  actAddToStash.Enabled:= AEnabled;
   pnlResultsBottom.Enabled:= AEnabled;
 end;
 
@@ -1718,15 +1747,18 @@ begin
 
   if cbFindInArchive.Enabled then
   begin
-    if (cmbFindPathStart.Text = '') then begin
-      cmbFindPathStart.Text:= mbGetCurrentDir;
-    end;
-    for sPath in SplitPath(cmbFindPathStart.Text) do
+    if FFileSource.IsClass(TFileSystemFileSource) then
     begin
-      if not mbDirectoryExists(sPath) then
+      if (cmbFindPathStart.Text = '') then begin
+        cmbFindPathStart.Text:= mbGetCurrentDir;
+      end;
+      for sPath in SplitPath(cmbFindPathStart.Text) do
       begin
-        ShowMessage(Format(rsFindDirNoEx, [sPath]));
-        Exit;
+        if not mbDirectoryExists(sPath) then
+        begin
+          ShowMessage(Format(rsFindDirNoEx, [sPath]));
+          Exit;
+        end;
       end;
     end;
   end;
@@ -1951,14 +1983,21 @@ end;
 { TfrmFindDlg.cm_GoToFile }
 procedure TfrmFindDlg.cm_GoToFile(const Params: array of string);
 var
+  AValue: String;
   AFile: TFile = nil;
   TargetFile: string;
   ArchiveFile: string;
+  AClose: Boolean = True;
   FileSource: IFileSource;
 begin
   if lsFoundedFiles.ItemIndex <> -1 then
     try
-      StopSearch;
+      if (Length(Params) > 0) then
+      begin
+        if GetParamValue(Params, 'close', AValue) then
+          GetBoolValue(AValue, AClose);
+      end;
+      if AClose then StopSearch;
       TargetFile := lsFoundedFiles.Items[lsFoundedFiles.ItemIndex];
       if (ObjectType(lsFoundedFiles.ItemIndex) = cbChecked) then
       begin
@@ -1973,7 +2012,7 @@ begin
         if Assigned(FileSource) then
         begin
           frmMain.ActiveFrame.AddFileSource(FileSource, ExtractFilePath(TargetFile));
-          frmMain.ActiveFrame.SetActiveFile(ExtractFileName(TargetFile));
+          frmMain.ActiveFrame.SetActiveFilename(ExtractFileName(TargetFile));
         end;
       end
       else
@@ -1983,10 +2022,10 @@ begin
           Exit;
         end;
         SetFileSystemPath(frmMain.ActiveFrame, ExtractFilePath(TargetFile));
-        frmMain.ActiveFrame.SetActiveFile(ExtractFileName(TargetFile));
+        frmMain.ActiveFrame.SetActiveFilename(ExtractFileName(TargetFile));
       end;
       frmMain.RestoreWindow;
-      Close;
+      if AClose then Close;
     except
       on E: Exception do MessageDlg(E.Message, mtError, [mbOK], 0);
     end;
@@ -2009,6 +2048,14 @@ var
   ANewSet: TPanelColumnsClass;
   NewSorting: TFileSortings;
   AHeader: TWCXHeader;
+
+  function getSearchText: String; inline;
+  begin
+    if cbFindText.Checked then
+      Result:= cmbFindText.Text
+    else
+      Result:= EmptyStr;
+  end;
 begin
   StopSearch;
 
@@ -2038,12 +2085,13 @@ begin
 
   // Create search result file source.
   // Currently only searching FileSystem is supported.
-  SearchResultFS := TSearchResultFileSource.Create;
+  SearchResultFS := TSearchResultFileSource.Create( getSearchText, cmbFindPathStart.Text, cmbFindFileMask.Text );
   SearchResultFS.AddList(FileList, FFileSource);
 
   // Add new tab for search results.
   Notebook := frmMain.ActiveNotebook;
   NewPage := Notebook.NewPage(Notebook.ActiveView);
+  NewPage.FileView.clearFilesOnly;
 
   if FLastSearchTemplate.SearchRecord.Duplicates then
   begin
@@ -2079,6 +2127,67 @@ begin
   NewPage.MakeActive;
 
   Close;
+end;
+
+procedure TfrmFindDlg.cm_AddToStash(const Params: array of string);
+var
+  oldCount: Integer;
+  newCount: Integer;
+  postAction: String;
+
+  procedure openStash;
+  var
+    Notebook: TFileViewNotebook;
+    NewPage: TFileViewPage;
+  begin
+    Notebook := frmMain.ActiveNotebook;
+    NewPage := Notebook.NewPage(Notebook.ActiveView);
+    NewPage.FileView.clearFilesOnly;
+    NewPage.MakeActive;
+    frmMain.mnuOpenStashClick(self);
+  end;
+
+  function confirm: Boolean;
+  var
+    message: String;
+    ret: TModalResult;
+  begin
+    message:= Format( rsFindConfirmAfterAddtoStash,
+                      [newCount-oldCount, rsStashName] );
+    ret:= MessageDlg(
+            message,
+            TMsgDlgType.mtConfirmation,
+            [mbYes, mbNo],
+            0,
+            mbYes );
+    Result:= (ret = mrYes);
+  end;
+
+begin
+  StopSearch;
+
+  oldCount:= stashFilesBackend.count;
+  stashFilesBackend.addFromStringArray( lsFoundedFiles.Items.ToStringArray );
+  newCount:= stashFilesBackend.count;
+  if oldCount > newCount then
+    oldCount:= newCount;
+
+  if NOT GetParamValue(Params, 'postAction', postAction) or postAction.IsEmpty then
+    postAction:= 'confirm';
+
+  case LowerCase(postAction) of
+    'confirm':
+      if confirm then
+        openStash
+      else
+        Exit;
+    'openstashwithoutconfirm':
+      openStash;
+    else
+      Exit;
+  end;
+
+  self.Close;
 end;
 
 procedure TfrmFindDlg.cm_PageNext(const Params: array of string);
@@ -2363,7 +2472,10 @@ begin
     if cmbFindFileMask.CanSetFocus then
       cmbFindFileMask.SetFocus;
 
-  cbSelectedFiles.Checked := FSelectedFiles.Count > 0;
+  if cbSelectedFiles.Checked <> (FSelectedFiles.Count > 0) then
+    cbSelectedFiles.Checked := NOT cbSelectedFiles.Checked
+  else
+    cbSelectedFilesChange( cbSelectedFiles );
   cbSelectedFiles.Enabled := cbSelectedFiles.Checked;
 end;
 
@@ -2541,6 +2653,12 @@ begin
         end;
       end;
 
+      VK_SPACE:
+      begin
+        cm_GotoFile(['close=0']);
+        Key := 0;
+      end;
+
       VK_RIGHT, VK_LEFT:
       begin
         if not FSearchingActive then
@@ -2686,7 +2804,7 @@ begin
 
       NewPage := Notebook.NewPage(Notebook.ActiveView);
       NewPage.FileView.CurrentPath := sPath;
-      NewPage.FileView.SetActiveFile(ExtractFileName(lsFoundedFiles.Items[i]));
+      NewPage.FileView.SetActiveFilename(ExtractFileName(lsFoundedFiles.Items[i]));
     end;
     Inc(i);
   end;

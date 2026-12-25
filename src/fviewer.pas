@@ -52,6 +52,7 @@
 unit fViewer;
 
 {$mode objfpc}{$H+}
+{$interfaces corba}
 
 interface
 
@@ -69,6 +70,10 @@ type
   TEncodingMenu = (emViewer, emPlugin, emEditor);
 
   TViewerCopyMoveAction=(vcmaCopy,vcmaMove);
+
+  TViewerShowMode = (vsmText, vsmImage, vsmPlugin, vsmCode, vsmFolder);
+
+  TViewerGifStates = set of (vgsIsGif, vgsPlaying, vgsPrevFrame, vgsNextFrame);
 
   { TDrawGrid }
 
@@ -94,6 +99,31 @@ type
     procedure DrawCell(aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState); override;
     property Index: Integer read GetIndex write SetIndex;
     property FileList: TStringList write FFileList;
+  end;
+
+  { TNormalizedRect }
+
+  TNormalizedRect = object
+  private
+    _rect: TRect;
+  public
+    procedure setRect( const x1, y1, x2, y2: Integer ); inline;
+    function getRect: TRect; inline;
+    function getDeltaRect( const delta: Integer ): TRect; inline;
+  end;
+
+  { TImage }
+
+  TImage = class(ExtCtrls.TImage)
+  private
+    FEdit: Boolean;
+    FBitmap: TBitmap;
+  protected
+    procedure Paint; override;
+    procedure PictureChange(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
   end;
 
   { TfrmViewer }
@@ -161,6 +191,7 @@ type
     DrawPreview: TDrawGrid;
     GifAnim: TGIFView;
     memFolder: TMemo;
+    MenuItem1: TMenuItem;
     mnuPlugins: TMenuItem;
     miCode: TMenuItem;
     miShowTransparency: TMenuItem;
@@ -289,6 +320,7 @@ type
     procedure btnPrevGifFrameClick(Sender: TObject);
     procedure btnRedEyeClick(Sender: TObject);
     procedure btnResizeClick(Sender: TObject);
+    procedure btnSlideShowSetState(const state: Boolean);
     procedure btnSlideShowClick(Sender: TObject);
     procedure DrawPreviewSelection(Sender: TObject; aCol, aRow: Integer);
     procedure DrawPreviewTopleftChanged(Sender: TObject);
@@ -297,6 +329,7 @@ type
     procedure FormKeyPress(Sender: TObject; var Key: Char);
     procedure FormResize(Sender: TObject);
     procedure FormShow(Sender: TObject);
+    procedure FormWindowStateChange(Sender: TObject);
     procedure GifAnimMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure GifAnimMouseEnter(Sender: TObject);
@@ -357,14 +390,13 @@ type
     iActiveFile,
     tmpX, tmpY,
     startX, startY, endX, endY,
-    UndoSX, UndoSY, UndoEX, UndoEY,
     cas, i_timer:Integer;
+    undoRect: TNormalizedRect;
     bAnimation,
     bImage,
     bPlugin,
     bQuickView,
-    MDFlag,
-    ImgEdit: Boolean;
+    MouseDownFlag: Boolean;
     FThumbSize: TSize;
     FFindDialog:TfrmFindView;
     FWaitData: TWaitData;
@@ -377,6 +409,7 @@ type
     FCommands: TFormCommands;
     FScaleFactor: Double;
     FZoomFactor: Integer;
+    FZoomed: Boolean;
     FExif: TExifReader;
     FWindowState: TWindowState;
     FElevate: TDuplicates;
@@ -435,14 +468,15 @@ type
     procedure SaveImageAs (Var sExt: String; senderSave: boolean; Quality: integer);
     procedure ImagePaintBackground(ASender: TObject; ACanvas: TCanvas; ARect: TRect);
     procedure CreatePreview(FullPathToFile:string; index:integer; delete: boolean = false);
+    procedure showLCLToolBar( newVisibility: Boolean );
 
     property Commands: TFormCommands read FCommands implements IFormCommands;
-    property FileName: String write SetFileName;
 
   protected
     procedure WMCommand(var Message: TLMCommand); message LM_COMMAND;
     procedure WMSetFocus(var Message: TLMSetFocus); message LM_SETFOCUS;
     procedure CMThemeChanged(var Message: TLMessage); message CM_THEMECHANGED;
+    procedure doFullScreenSwitch;
 
   public
     constructor Create(TheOwner: TComponent; aWaitData: TWaitData; aQuickView: Boolean = False); overload;
@@ -464,8 +498,10 @@ type
     function DoZoom( const delta: Double; const inc: Integer ): Boolean;
     function DoZoomIn: Boolean;
     function DoZoomOut: Boolean;
-    procedure RotateImage(AGradus:integer);
-    procedure MirrorImage(AVertically:boolean=False);
+    procedure RotateImage(ADegree: Integer);
+    procedure MirrorImage(AVertically: Boolean = False);
+
+    property FileName: String read FFileName write SetFileName;
 
   published
     // Commands for hotkey manager
@@ -529,8 +565,26 @@ type
     procedure cm_WrapText(const Params: array of string);
   end;
 
+  { TViewerFormHandler }
+
+  TViewerFormHandler = class
+    procedure onShowModeChanged(
+      const viewer: TfrmViewer;
+      const mode: TViewerShowMode ); virtual;
+    procedure onGifStateChanged(
+      const viewer: TfrmViewer;
+      const states: TViewerGifStates ); virtual;
+    procedure onImageEditStateChanged(
+      const viewer: TfrmViewer ); virtual;
+    procedure onSlideStateChanged(
+      const viewer: TfrmViewer ); virtual;
+  end;
+
 procedure ShowViewer(const FilesToView: TStringList; WaitData: TWaitData = nil); overload;
 procedure ShowViewer(const FilesToView: TStringList; AMode: Integer; WaitData: TWaitData = nil); overload;
+
+var
+  viewerFormHandler: TViewerFormHandler;
 
 implementation
 
@@ -542,12 +596,12 @@ uses
   uConvEncoding, DCBasicTypes, DCOSUtils, uOSUtils, uFindByrMr, uFileViewWithGrid,
   fPrintSetup, uFindFiles, uAdministrator, uOfficeXML, uHighlighterProcs, dmHigh,
   SynEditTypes, uFile, uFileSystemFileSource, uFileProcs, uOperationsManager,
-  uFileSourceOperationOptions
+  LazLogger, uFileSourceOperationOptions, uGraphics, uScaleBitmap
 {$if lcl_fullversion >= 4990000}
   , SynEditWrappedView
 {$endif}
-{$IFDEF LCLGTK2}
-  , uGraphics
+{$IFDEF DARWIN}
+  , uCocoaModernFormConfig
 {$ENDIF}
   ;
 
@@ -555,7 +609,7 @@ const
   HotkeysCategory = 'Viewer';
 
   // Status bar panels indexes.
-  sbpFileName             = 4;
+  sbpFileName             = 5;
   sbpFileNr               = 0;
   // Text
   sbpPosition             = 1;
@@ -564,9 +618,10 @@ const
   // WLX
   sbpPluginName           = 1;
   // Graphics
-  sbpCurrentResolution    = 1;
-  sbpFullResolution       = 2;
-  sbpImageSelection       = 3;
+  sbpFrameNumber          = 1;
+  sbpCurrentResolution    = 2;
+  sbpFullResolution       = 3;
+  sbpImageSelection       = 4;
 
 const
   WRAP_MODE: array[Boolean] of TViewerControlMode = (vcmText, vcmWrap);
@@ -620,9 +675,9 @@ begin
   Viewer.LoadFile(0);
 
   if (WaitData = nil) then
-    Viewer.ShowOnTop
+    Viewer.Show
   else begin
-    WaitData.ShowOnTop(Viewer);
+    WaitData.Show(Viewer);
   end;
 end;
 
@@ -835,6 +890,82 @@ begin
     Canvas.Brush.Color:= Color;
     Canvas.FillRect(aRect);
   end;
+end;
+
+{ TNormalizedRect }
+
+procedure TNormalizedRect.setRect(const x1, y1, x2, y2: Integer);
+begin
+  _rect:= Rect( x1, y1, x2, y2 );
+  _rect.NormalizeRect;
+end;
+
+function TNormalizedRect.getRect: TRect;
+begin
+  Result:= _rect;
+end;
+
+function TNormalizedRect.getDeltaRect(const delta: Integer): TRect;
+begin
+  Result:= _rect;
+  InflateRect( Result, delta, delta );
+end;
+
+{ TImage }
+
+procedure TImage.Paint;
+var
+  F: Double;
+  C: TCanvas;
+  ARect: TRect;
+  ASize: TSize;
+  Graphic: TRasterImage;
+begin
+  if (not FEdit) and ScaleFastAvailable(TRasterImage(Picture.Graphic)) then
+  begin
+    ARect:= ClientRect;
+    F:= GetCanvasScaleFactor;
+    ASize.cx:= Round(ARect.Right * F);
+    ASize.cy:= Round(ARect.Bottom * F);
+    Graphic:= TRasterImage(Picture.Graphic);
+
+    if (Graphic.Width > ASize.cx) or (Graphic.Height > ASize.cy) then
+    begin
+      if (ASize.cx <> FBitmap.Width) or (ASize.cy <> FBitmap.Height) then
+      begin
+        ScaleBitmapFast(Graphic, FBitmap, ASize.cx, ASize.cy);
+        FBitmap.Handle;
+      end;
+      C:= TGraphicControl(Self).Canvas;
+      C.AntialiasingMode:= AntialiasingMode;
+      if Assigned(OnPaintBackground) then
+      begin
+        OnPaintBackground(Self, C, ARect);
+      end;
+      C.StretchDraw(ARect, FBitmap);
+      Exit;
+    end;
+  end;
+
+  inherited Paint;
+end;
+
+procedure TImage.PictureChange(Sender: TObject);
+begin
+  FBitmap.Clear;
+end;
+
+constructor TImage.Create(AOwner: TComponent);
+begin
+  FBitmap:= TBitmap.Create;
+  inherited Create(AOwner);
+  Picture.OnChange:= @PictureChange;
+end;
+
+destructor TImage.Destroy;
+begin
+  inherited Destroy;
+  FBitmap.Free;
 end;
 
 { TThumbThread }
@@ -1093,6 +1224,8 @@ begin
     end;
     if actAutoReload.Checked then cm_AutoReload([]);
   end;
+
+  viewerFormHandler.onImageEditStateChanged( self );
 end;
 
 procedure TfrmViewer.FormResize(Sender: TObject);
@@ -1120,6 +1253,12 @@ begin
   end;
 end;
 
+procedure TfrmViewer.FormWindowStateChange(Sender: TObject);
+begin
+  if WindowState <> wsMinimized then
+    doFullScreenSwitch;
+end;
+
 procedure TfrmViewer.GifAnimMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
@@ -1131,226 +1270,241 @@ end;
 
 procedure TfrmViewer.GifAnimMouseEnter(Sender: TObject);
 begin
-  if miFullScreen.Checked then TimerViewer.Enabled:=true;
+{$IFDEF DARWIN}
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+{$ENDIF}
+    if miFullScreen.Checked then TimerViewer.Enabled:=true;
 end;
 
 procedure TfrmViewer.ImageMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  MDFlag := true;
-  X:=round(X*Image.Picture.Width/Image.Width);                  // for correct paint after zoom
-  Y:=round(Y*Image.Picture.Height/Image.Height);
-  cas:=0;
-    if (button = mbLeft) and btnHightlight.Down then
-       begin
-         if (X>StartX) and (X<=StartX+10) then
-            begin
-              if (Y>StartY) and (Y<=StartY+10) then begin
-                                                 cas:=1;
-                                                 tmpX:=X-StartX;
-                                                 tmpY:=Y-StartY;
-                                                 end;
-              if (Y>StartY+10) and (Y<=EndY-10) then begin
-                                                  cas:=2;
-                                                  tmpX:=X-StartX;
-                                                  end;
-              if (Y>EndY-9) and (Y<=EndY) then begin
-                                            cas:=3;
-                                            tmpX:=X-StartX;
-                                            tmpY:=EndY-Y;
-                                            end;
-              if (Y<StartY) or (Y>EndY) then cas:=0;
-            end;
-         if (X>StartX+10) and (X<=EndX-10) then
-            begin
-              if (Y>StartY) and (Y<=StartY+10) then begin
-                                                    cas:=4;
-                                                    tmpY:=Y-StartY;
-                                                    end;
-              if (Y>StartY+10) and (Y<=EndY-10)then begin
-                                                    cas:=5;
-                                                    tmpX:=X-StartX;
-                                                    tmpY:=Y-StartY;
-                                                    end;
-              if (Y>EndY-9) and (Y<=EndY) then begin
-                                               cas:=6;
-                                               tmpY:=EndY-Y;
-                                               end;
-              If (Y<StartY) or (Y>EndY) then cas:=0;
-            end;
-         if (X>EndX-10) and (X<=EndX) then
-            begin
-              if (Y>StartY) and (Y<=StartY+10) then begin
-                                                    cas:=7;
-                                                    tmpX := EndX-X;
-                                                    tmpY:=StartY-Y;
-                                                    end;
-              if (Y>StartY+10) and (Y<=EndY-10) then begin
-                                                     cas:=8;
-                                                     tmpX := EndX-X;
-                                                     end;
-              if (Y>EndY-9) and (Y<=EndY) then begin
-                                               cas:=9;
-                                               tmpX := EndX-X;
-                                               tmpY:=EndY-Y;
-                                               end;
-              If (Y<StartY) or (Y>EndY) then cas:=0;
-            end;
-         if (X<StartX) or (X>EndX) then cas:=0;
-        end;
-    if Button=mbRight then
-      begin
-        pmEditMenu.PopUp;
-      end;
-
-    if cas=0 then
-         begin
-           StartX := X;
-           StartY := Y;
-         end;
-
-    if btnPaint.Down then
-      begin
-        CreateTmp;
-        Image.Picture.Bitmap.Canvas.MoveTo (x,y);
-    end;
-  if not (btnHightlight.Down) and not (btnPaint.Down) then
+  MouseDownFlag := True;
+  // for correct paint after zoom
+  X := Round(X * Image.Picture.Width / Image.Width);
+  Y := Round(Y * Image.Picture.Height / Image.Height);
+  cas := 0;
+  if (button = mbLeft) and btnHightlight.Down then
+  begin
+    if (X > StartX) and (X <= StartX + 10) then
     begin
-    tmpX:=x;
-    tmpY:=y;
-    Image.Cursor:=crHandPoint;
+      if (Y > StartY) and (Y <= StartY + 10) then
+      begin
+        cas := 1;
+        tmpX := X - StartX;
+        tmpY := Y - StartY;
+      end;
+      if (Y > StartY + 10) and (Y <= EndY - 10) then
+      begin
+        cas := 2;
+        tmpX := X - StartX;
+      end;
+      if (Y > EndY - 9) and (Y <= EndY) then
+      begin
+        cas := 3;
+        tmpX := X - StartX;
+        tmpY := EndY - Y;
+      end;
+      if (Y < StartY) or (Y > EndY) then cas := 0;
     end;
+    if (X > StartX + 10) and (X <= EndX - 10) then
+    begin
+      if (Y > StartY) and (Y <= StartY + 10) then
+      begin
+        cas := 4;
+        tmpY := Y - StartY;
+      end;
+      if (Y > StartY + 10) and (Y <= EndY - 10) then
+      begin
+        cas := 5;
+        tmpX := X - StartX;
+        tmpY := Y - StartY;
+      end;
+      if (Y > EndY - 9) and (Y <= EndY) then
+      begin
+        cas := 6;
+        tmpY := EndY - Y;
+      end;
+      if (Y < StartY) or (Y > EndY) then cas := 0;
+    end;
+    if (X > EndX - 10) and (X <= EndX) then
+    begin
+      if (Y > StartY) and (Y <= StartY + 10) then
+      begin
+        cas := 7;
+        tmpX := EndX - X;
+        tmpY := StartY - Y;
+      end;
+      if (Y > StartY + 10) and (Y <= EndY - 10) then
+      begin
+        cas := 8;
+        tmpX := EndX - X;
+      end;
+      if (Y > EndY - 9) and (Y <= EndY) then
+      begin
+        cas := 9;
+        tmpX := EndX - X;
+        tmpY := EndY - Y;
+      end;
+      if (Y < StartY) or (Y > EndY) then cas := 0;
+    end;
+    if (X < StartX) or (X > EndX) then cas := 0;
+  end
+  else if Button = mbRight then
+  begin
+    pmEditMenu.PopUp;
+  end;
+
+  if cas = 0 then
+  begin
+    StartX := X;
+    StartY := Y;
+  end;
+
+  if btnPaint.Down then
+  begin
+    CreateTmp;
+    Image.Picture.Bitmap.Canvas.MoveTo(x, y);
+  end
+  else if not (btnHightlight.Down) then
+  begin
+    tmpX := x;
+    tmpY := y;
+    Image.Cursor := crHandPoint;
+  end;
 end;
 
 procedure TfrmViewer.ImageMouseEnter(Sender: TObject);
 begin
-  if miFullScreen.Checked then TimerViewer.Enabled:=true;
+{$IFDEF DARWIN}
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+{$ENDIF}
+    if miFullScreen.Checked then TimerViewer.Enabled:=true;
 end;
 
 procedure TfrmViewer.ImageMouseLeave(Sender: TObject);
 begin
-  if miFullScreen.Checked then TimerViewer.Enabled:=false;
+{$IFDEF DARWIN}
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+{$ENDIF}
+    if miFullScreen.Checked then TimerViewer.Enabled:=false;
 end;
 
 procedure TfrmViewer.ImageMouseMove(Sender: TObject; Shift: TShiftState; X,
   Y: Integer);
 var
-  tmp: integer;
+  tmp: Integer;
 begin
-  if btnHightlight.Down then Image.Cursor:=crCross;
   if miFullScreen.Checked then
+  begin
+    sboxImage.Cursor := crDefault;
+    Image.Cursor := crDefault;
+    i_timer := 0;
+  end;
+  if MouseDownFlag then
+  begin
+    // for correct paint after zoom
+    X := Round(X * Image.Picture.Width / Image.Width);
+    Y := Round(Y * Image.Picture.Height / Image.Height);
+
+    if btnHightlight.Down then
     begin
-      sboxImage.Cursor:=crDefault;
-      Image.Cursor:=crDefault;
-      i_timer:=0;
-    end;
-  X:=round(X*Image.Picture.Width/Image.Width);                      // for correct paint after zoom
-  Y:=round(Y*Image.Picture.Height/Image.Height);
-  if MDFlag then
+      if cas = 0 then
+      begin
+        EndX := X;
+        EndY := Y;
+      end;
+      if cas = 1 then
+      begin
+        StartX := X - tmpX;
+        StartY := Y - tmpY;
+      end;
+      if cas = 2 then StartX := X - tmpX;
+      if cas = 3 then
+      begin
+        StartX := X - tmpX;
+        EndY := Y + tmpY;
+      end;
+      if cas = 4 then StartY := Y - tmpY;
+      if cas = 5 then
+      begin
+        tmp := EndX - StartX;
+        StartX := X - tmpX;
+        EndX := StartX + tmp;
+        tmp := EndY - StartY;
+        StartY := Y - tmpY;
+        EndY := StartY + tmp;
+      end;
+      if cas = 6 then EndY := Y + tmpY;
+      if cas = 7 then
+      begin
+        EndX := X + tmpX;
+        StartY := Y - tmpY;
+      end;
+      if cas = 8 then endX := X + tmpX;
+      if cas = 9 then
+      begin
+        EndX := X + tmpX;
+        EndY := Y + tmpY;
+      end;
+      if StartX < 0 then StartX := 0;
+      if StartY < 0 then StartY := 0;
+      if endX < 0 then endX := 0;
+      if endY < 0 then endY := 0;
+      if endX > Image.Picture.Width then endX := Image.Picture.Width;
+      if endY > Image.Picture.Height then endY := Image.Picture.Height;
+      with Image.Picture.Bitmap.Canvas do
+      begin
+        if not undoRect.getRect.IsEmpty then
         begin
-      if btnHightlight.Down then
-        begin
-            if cas=0 then
-            begin
-              EndX:=X;
-              EndY:=Y;
-            end;
-            if cas=1 then
-            begin
-              StartX:= X-tmpX;
-              StartY:=Y-tmpY;
-            end;
-            if cas=2 then StartX:= X-tmpX;
-            if cas=3then
-            begin
-              StartX:= X-tmpX;
-              EndY:=Y+tmpY;
-            end;
-            if cas=4 then StartY:=Y-tmpY;
-            if cas=5 then
-            begin
-              tmp:=EndX-StartX;
-              StartX:= X-tmpX;
-              EndX:=StartX+tmp;
-              tmp:=EndY-StartY;
-              StartY:= Y-tmpY;
-              EndY:=StartY+tmp;
-            end;
-            if cas=6 then EndY:=Y+tmpY;
-            if cas=7 then
-            begin
-              EndX:=X+tmpX;
-              StartY:=Y-tmpY;
-            end;
-            if cas=8 then endX:=X+tmpX;
-            if cas=9 then
-            begin
-              EndX:=X+tmpX;
-              EndY:=Y+tmpY;
-            end;
-            if StartX<0 then
-              begin
-                StartX:=0;
-                EndX:= UndoEX;
-              end;
-            if StartY<0 then
-              begin
-                StartY:=0;
-                EndY:= UndoEY;
-              end;
-            if endX> Image.Picture.Width then endX:=Image.Picture.Width;
-            if endY> Image.Picture.Height then endY:=Image.Picture.Height;
-            with Image.Picture.Bitmap.Canvas do
-              begin
-                DrawFocusRect(Rect(UndoSX,UndoSY,UndoEX,UndoEY));
-                DrawFocusRect(Rect(UndoSX+10,UndoSY+10,UndoEX-10,UndoEY-10));
-                DrawFocusRect(Rect(StartX,StartY,EndX,EndY));
-                DrawFocusRect(Rect(StartX+10,StartY+10,EndX-10,EndY-10));//Pen.Mode := pmNotXor;
-                Status.Panels[sbpImageSelection].Text := IntToStr(EndX-StartX)+'x'+IntToStr(EndY-StartY);
-                UndoSX:=StartX;
-                UndoSY:=StartY;
-                UndoEX:=EndX;
-                UndoEY:=EndY;
-              end;
-          end;
-        if btnPaint.Down then
-        begin
-          with Image.Picture.Bitmap.Canvas do
+          {$IFnDEF DARWIN}
+          DrawFocusRect(undoRect.getRect);
+          DrawFocusRect(undoRect.getDeltaRect(-10));
+          {$ELSE}
+          // XOR not supported on macOS, redraw instead
+          CopyRect( undoRect.getRect, tmp_all.canvas, undoRect.getRect );
+          {$ENDIF}
+        end;
+        undoRect.setRect(StartX, StartY, EndX, EndY);
+        DrawFocusRect(undoRect.getRect);
+        DrawFocusRect(undoRect.getDeltaRect(-10));//Pen.Mode := pmNotXor;
+        Status.Panels[sbpImageSelection].Text := IntToStr(EndX - StartX) + 'x' + IntToStr(EndY - StartY);
+      end;
+    end
+    else if btnPaint.Down then
+    begin
+      with Image.Picture.Bitmap.Canvas do
+      begin
+        Brush.Style := bsClear;
+        Pen.Width := btnPenWidth.Tag;
+        Pen.Color := btnPenColor.ButtonColor;
+        Pen.Style := psSolid;
+        tmp := Pen.Width + 10;
+
+        case TViewerPaintTool(btnPenMode.Tag) of
+          vptPen: LineTo(x, y);
+          vptRectangle, vptEllipse:
           begin
-            Brush.Style:= bsClear;
-            Pen.Width := btnPenWidth.Tag;
-            Pen.Color := btnPenColor.ButtonColor;
-            Pen.Style := psSolid;
-            tmp:= Pen.Width+10;
+            if not undoRect.getRect.IsEmpty then
+            begin
+              CopyRect(undoRect.getDeltaRect(tmp), tmp_all.Canvas, undoRect.getDeltaRect(tmp));
+            end;
+
+            undoRect.setRect(StartX, StartY, X, Y);
 
             case TViewerPaintTool(btnPenMode.Tag) of
-              vptPen: LineTo (x,y);
-              vptRectangle, vptEllipse:
-              begin
-                if (startX>x) and (startY<y) then CopyRect (Rect(UndoSX+tmp,UndoSY-tmp,UndoEX-tmp,UndoEY+tmp), tmp_all.canvas,Rect(UndoSX+tmp,UndoSY-tmp,UndoEX-tmp,UndoEY+tmp));
-                if (startX<x) and (startY>y) then CopyRect (Rect(UndoSX-tmp,UndoSY+tmp,UndoEX+tmp,UndoEY-tmp), tmp_all.canvas,Rect(UndoSX-tmp,UndoSY+tmp,UndoEX+tmp,UndoEY-tmp));
-                if (startX>x) and (startY>y) then
-                  CopyRect (Rect(UndoSX+tmp,UndoSY+tmp,UndoEX-tmp,UndoEY-tmp), tmp_all.canvas,Rect(UndoSX+tmp,UndoSY+tmp,UndoEX-tmp,UndoEY-tmp))
-                else
-                  CopyRect (Rect(UndoSX-tmp,UndoSY-tmp,UndoEX+tmp,UndoEY+tmp), tmp_all.canvas,Rect(UndoSX-tmp,UndoSY-tmp,UndoEX+tmp,UndoEY+tmp));//UndoTmp;
-
-                case TViewerPaintTool(btnPenMode.Tag) of
-                  vptRectangle: Rectangle(Rect(StartX,StartY,X,Y));
-                  vptEllipse:Ellipse(StartX,StartY,X,Y);
-                end;
-              end;
+              vptRectangle: Rectangle(undoRect.getRect);
+              vptEllipse: Ellipse(undoRect.getRect);
             end;
-
-            UndoSX:=StartX;
-            UndoSY:=StartY;
-            UndoEX:=X;
-            UndoEY:=Y;
           end;
         end;
-      if not (btnHightlight.Down) and not (btnPaint.Down) then
+        Image.Invalidate;
+      end;
+    end;
+    if not (btnHightlight.Down) and not (btnPaint.Down) then
     begin
-      sboxImage.VertScrollBar.Position:=sboxImage.VertScrollBar.Position+tmpY-y;
-      sboxImage.HorzScrollBar.Position:=sboxImage.HorzScrollBar.Position+tmpX-x;
+      sboxImage.VertScrollBar.Position := sboxImage.VertScrollBar.Position + tmpY - y;
+      sboxImage.HorzScrollBar.Position := sboxImage.HorzScrollBar.Position + tmpX - x;
     end;
   end;
 end;
@@ -1358,27 +1512,23 @@ end;
 procedure TfrmViewer.ImageMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  X:=round(X*Image.Picture.Width/Image.Width);             // for correct paint after zoom
-  Y:=round(Y*Image.Picture.Height/Image.Height);
-  MDFlag:=false;
-  if ToolBar1.Visible then
+  MouseDownFlag := False;
+  if (Button = mbLeft) and btnHightlight.Down then
+  begin
+    UndoTmp;
+    CheckXY;
+    with Image.Picture.Bitmap.Canvas do
     begin
-      if (button = mbLeft) and btnHightlight.Down then
-    begin
-      UndoTmp;
-      CheckXY;
-      with Image.Picture.Bitmap.Canvas do
-      begin
-        Brush.Style := bsClear;
-        Pen.Style := psDot;
-        Pen.Color := clHighlight;
-        DrawFocusRect(Rect(StartX,StartY,EndX,EndY));
-        DrawFocusRect(Rect(StartX+10,StartY+10,EndX-10,EndY-10));
-        Status.Panels[sbpImageSelection].Text := IntToStr(EndX-StartX)+'x'+IntToStr(EndY-StartY);
-      end;
+      Brush.Style := bsClear;
+      Pen.Style := psDot;
+      Pen.Color := clHighlight;
+      DrawFocusRect(Rect(StartX, StartY, EndX, EndY));
+      DrawFocusRect(Rect(StartX + 10, StartY + 10, EndX - 10, EndY - 10));
+      Status.Panels[sbpImageSelection].Text := IntToStr(EndX - StartX) + 'x' + IntToStr(EndY - StartY);
     end;
-    end;
-  Image.Cursor:=crDefault;
+  end;
+  if not btnHightlight.Down then
+    Image.Cursor := crDefault;
 end;
 
 procedure TfrmViewer.ImageMouseWheelDown(Sender: TObject; Shift: TShiftState;
@@ -1397,6 +1547,7 @@ procedure TfrmViewer.miPenClick(Sender: TObject);
 begin
   btnPenMode.Tag:= TMenuItem(Sender).Tag;
   btnPenMode.ImageIndex:= TMenuItem(Sender).ImageIndex;
+  viewerFormHandler.onImageEditStateChanged( self );
 end;
 
 procedure TfrmViewer.miLookBookClick(Sender: TObject);
@@ -1434,6 +1585,15 @@ begin
           FileList.Objects[Index]:= bmpThumb;
         end;
     end;
+end;
+
+procedure TfrmViewer.showLCLToolBar( newVisibility: Boolean );
+begin
+{$IFDEF DARWIN}
+  if TDCCocoaModernFormUtils.isEnabled then
+    newVisibility:= False;
+{$ENDIF}
+  ToolBar1.Visible:= newVisibility;
 end;
 
 procedure TfrmViewer.WMCommand(var Message: TLMCommand);
@@ -1502,6 +1662,59 @@ begin
     Highlighter:= TSynCustomHighlighter(dmHighl.SynHighlighterHashList.Data[SynEdit.Highlighter.LanguageName]);
     if Assigned(Highlighter) then dmHighl.SetHighlighter(SynEdit, Highlighter);
   end;
+end;
+
+procedure TfrmViewer.doFullScreenSwitch;
+begin
+  miFullScreen.Checked:= (WindowState = wsFullScreen);
+  if miFullScreen.Checked then
+    begin
+{$IFnDEF DARWIN}
+      Self.Menu:= nil;
+{$ENDIF}
+      btnPaint.Down:= false;
+      btnHightlight.Down:=false;
+      showLCLToolBar( False );
+      miStretch.Checked:= True;
+      miStretchOnlyLarge.Checked:= False;
+      if miPreview.Checked then cm_Preview(['']);
+      actFullscreen.ImageIndex:= 25;
+      sboxImage.BorderStyle:= bsNone;
+    end
+  else
+    begin
+{$IFnDEF DARWIN}
+      Self.Menu:= MainMenu;
+{$ENDIF}
+{$IF DEFINED(LCLWIN32)}
+      BorderStyle:= bsSizeable;
+      SetBounds(FWindowBounds.Left, FWindowBounds.Top, FWindowBounds.Right, FWindowBounds.Bottom);
+{$ENDIF}
+      showLCLToolBar( True );
+      actFullscreen.ImageIndex:= 22;
+      sboxImage.BorderStyle:= bsSingle;
+    end;
+  if ExtractOnlyFileExt(FileList.Strings[iActiveFile]) <> 'gif' then
+  begin
+    btnHightlight.Enabled:= not (miFullScreen.Checked);
+    btnPaint.Enabled:= not (miFullScreen.Checked);
+    btnResize.Enabled:= not (miFullScreen.Checked);
+  end;
+  sboxImage.HorzScrollBar.Visible:= not(miFullScreen.Checked);
+  sboxImage.VertScrollBar.Visible:= not(miFullScreen.Checked);
+
+{$IFDEF DARWIN}
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+{$ENDIF}
+    TimerViewer.Enabled:=miFullScreen.Checked;
+
+  btnReload.Enabled:=not(miFullScreen.Checked);
+  Status.Visible:=not(miFullScreen.Checked);
+  btnSlideShow.Visible:=miFullScreen.Checked;
+  AdjustImageSize;
+  ShowOnTop;
+
+  viewerFormHandler.onImageEditStateChanged( self );
 end;
 
 procedure TfrmViewer.RedEyes;
@@ -1684,6 +1897,8 @@ begin
   Image.Height:=h;
 
   CreateTmp;
+  UpdateImagePlacement;
+
   StartX:=0;StartY:=0;EndX:=0;EndY:=0;
 end;
 
@@ -1863,8 +2078,9 @@ end;
 
 procedure TfrmViewer.ZoomImage(ADelta: Double);
 begin
-  if (FZoomFactor = 100) and (miStretch.Checked or miStretchOnlyLarge.Checked) then
+  if (not FZoomed) and (miStretch.Checked or miStretchOnlyLarge.Checked) then
   begin
+    FZoomed:= True;
     // Calculate zoom factor at first zoom
     FZoomFactor:= Round(FScaleFactor * 100);
   end;
@@ -1911,105 +2127,31 @@ begin
   Result:= DoZoom( 0.909, -1 );
 end;
 
-procedure TfrmViewer.RotateImage(AGradus: integer);
-// AGradus now supported only 90,180,270 values
+procedure TfrmViewer.RotateImage(ADegree: Integer);
+// ADegree now supported only 90,180,270 values
 var
-  x, y: Integer;
-  xWidth,
-  yHeight: Integer;
-  SourceImg: TLazIntfImage;
-  TargetImg: TLazIntfImage;
+  Q: QWord;
 begin
-  TargetImg:= TLazIntfImage.Create(0, 0);
-  SourceImg := TLazIntfImage.Create(TRasterImage(Image.Picture.Graphic).RawImage, False);
-  TargetImg.DataDescription:= SourceImg.DataDescription; // use the same image format
-  xWidth:= SourceImg.Width - 1;
-  yHeight:= SourceImg.Height - 1;
-
-  if AGradus = 90 then
-  begin
-    TargetImg.SetSize(yHeight + 1, xWidth + 1);
-    for y:= 0 to xWidth do
-    begin
-      for x:= 0 to yHeight do
-      begin
-        TargetImg.Colors[x, y]:= SourceImg.Colors[y, yHeight - x];
-      end;
-    end;
-    x:= Image.Width;
-    Image.Width:= Image.Height;
-    Image.Height:= x;
-  end;
-
-  if AGradus = 180 then
-  begin
-    TargetImg.SetSize(xWidth + 1, yHeight + 1);
-    for y:= 0 to yHeight do
-    begin
-      for x:= 0 to xWidth do
-      begin
-        TargetImg.Colors[x, y]:= SourceImg.Colors[xWidth - x, yHeight - y];
-      end;
-    end;
-  end;
-
-  if AGradus = 270 then
-  begin
-    TargetImg.SetSize(yHeight + 1, xWidth + 1);
-    for y:= 0 to xWidth do
-    begin
-      for x:= 0 to yHeight do
-      begin
-        TargetImg.Colors[x, y]:= SourceImg.Colors[xWidth - y, x];
-      end;
-    end;
-    x:= Image.Width;
-    Image.Width:= Image.Height;
-    Image.Height:= x;
-  end;
-
-  TRasterImage(Image.Picture.Graphic).LoadFromIntfImage(TargetImg);
-  FreeAndNil(SourceImg);
-  FreeAndNil(TargetImg);
+  Q:= SysUtils.GetTickCount64;
+  BitmapRotate(TRasterImage(Image.Picture.Graphic), ADegree);
+  DebugLn('Rotate: ', IntToStr(SysUtils.GetTickCount64 - Q));
   AdjustImageSize;
+  // Force a redraw for the square image
+  if (Image.Picture.Graphic.Width = Image.Picture.Graphic.Height) then
+  begin
+    Image.Invalidate;
+  end;
   CreateTmp;
 end;
 
-procedure TfrmViewer.MirrorImage(AVertically:boolean);
+procedure TfrmViewer.MirrorImage(AVertically: Boolean);
 var
-  x, y: Integer;
-  xWidth,
-  yHeight: Integer;
-  SourceImg: TLazIntfImage;
-  TargetImg: TLazIntfImage;
+  Q: QWord;
 begin
-  TargetImg:= TLazIntfImage.Create(0, 0);
-  SourceImg := TLazIntfImage.Create(TRasterImage(Image.Picture.Graphic).RawImage, False);
-  TargetImg.DataDescription:= SourceImg.DataDescription; // use the same image format
-  xWidth:= SourceImg.Width - 1;
-  yHeight:= SourceImg.Height - 1;
-
-  if not AVertically then
-    for y:= 0 to yHeight do
-    begin
-      for x:= 0 to xWidth do
-      begin
-        TargetImg.Colors[x, y]:= SourceImg.Colors[xWidth - x, y];
-      end;
-    end
-  else
-    for y:= 0 to yHeight do
-    begin
-      for x:= 0 to xWidth do
-      begin
-        TargetImg.Colors[x, y]:= SourceImg.Colors[ x,yHeight - y];
-      end;
-    end;
-
-  TRasterImage(Image.Picture.Graphic).LoadFromIntfImage(TargetImg);
-  FreeAndNil(SourceImg);
-  FreeAndNil(TargetImg);
-  AdjustImageSize;
+  Q:= SysUtils.GetTickCount64;
+  BitmapMirror(TRasterImage(Image.Picture.Graphic), AVertically);
+  DebugLn('Mirror: ', IntToStr(SysUtils.GetTickCount64 - Q));
+  Image.Invalidate;
   CreateTmp;
 end;
 
@@ -2138,12 +2280,18 @@ end;
 
 procedure TfrmViewer.sboxImageMouseEnter(Sender: TObject);
 begin
-  if miFullScreen.Checked then TimerViewer.Enabled:=true;
+{$IFDEF DARWIN}
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+{$ENDIF}
+    if miFullScreen.Checked then TimerViewer.Enabled:=true;
 end;
 
 procedure TfrmViewer.sboxImageMouseLeave(Sender: TObject);
 begin
-  if miFullScreen.Checked then TimerViewer.Enabled:=false;
+{$IFDEF DARWIN}
+  if NOT TDCCocoaModernFormUtils.isEnabled then
+{$ENDIF}
+    if miFullScreen.Checked then TimerViewer.Enabled:=false;
 end;
 
 procedure TfrmViewer.sboxImageMouseMove(Sender: TObject; Shift: TShiftState; X,
@@ -2158,21 +2306,71 @@ begin
 end;
 
 procedure TfrmViewer.UpdateAnimState;
+var
+  states: TViewerGifStates;
 begin
+  states:= [vgsIsGif];
+
+  if NOT GifAnim.Paused then
+    Include( states, vgsPlaying );
+
   btnPrevGifFrame.Enabled:= GifAnim.Paused and (GifAnim.CurrentFrameIndex > 0);
+  if btnPrevGifFrame.Enabled then
+    Include( states, vgsPrevFrame );
+
   btnNextGifFrame.Enabled:= GifAnim.Paused and (GifAnim.CurrentFrameIndex < GifAnim.FrameCount - 1);
+  if btnNextGifFrame.Enabled then
+    Include( states, vgsNextFrame );
+
+  viewerFormHandler.onGifStateChanged( self, states );
 end;
 
 procedure TfrmViewer.btnPrevGifFrameClick(Sender: TObject);
+var
+  AIcon: TIcon;
+  Index: Integer;
 begin
-  GifAnim.PriorFrame;
-  UpdateAnimState;
+  if bAnimation then
+  begin
+    GifAnim.PriorFrame;
+    UpdateAnimState;
+  end
+  else begin
+    AIcon:= Image.Picture.Icon;
+    Index:= AIcon.Current;
+    if (Index > 0) then
+      Dec(Index)
+    else begin
+      Index:= AIcon.Count - 1;
+    end;
+    AIcon.Current:= Index;
+    Status.Panels[sbpFrameNumber].Text:= Format('%d/%d', [Index + 1, AIcon.Count]);
+    AdjustImageSize;
+  end;
 end;
 
 procedure TfrmViewer.btnNextGifFrameClick(Sender: TObject);
+var
+  AIcon: TIcon;
+  Index: Integer;
 begin
-  GifAnim.NextFrame;
-  UpdateAnimState;
+  if bAnimation then
+  begin
+    GifAnim.NextFrame;
+    UpdateAnimState;
+  end
+  else begin
+    AIcon:= Image.Picture.Icon;
+    Index:= AIcon.Current;
+    if (Index < AIcon.Count - 1) then
+      Inc(Index)
+    else begin
+      Index:= 0;
+    end;
+    AIcon.Current:= Index;
+    Status.Panels[sbpFrameNumber].Text:= Format('%d/%d', [Index + 1, AIcon.Count]);
+    AdjustImageSize;
+  end;
 end;
 
 procedure TfrmViewer.sboxImageResize(Sender: TObject);
@@ -2246,21 +2444,21 @@ begin
   begin
     if (ToolBar1.Visible) and (i_timer > 60) and (not ToolBar1.MouseInClient) then
     begin
-      ToolBar1.Visible:= False;
+      showLCLToolBar( False );
       AdjustImageSize;
     end
     else if (not ToolBar1.Visible) and (sboxImage.ScreenToClient(Mouse.CursorPos).Y < ToolBar1.Height div 2) then
     begin
-      ToolBar1.Visible:= True;
+      showLCLToolBar( True );
       AdjustImageSize;
     end;
   end;
   Inc(i_timer);
-  if (btnSlideShow.Down) and (i_timer = 60 * btnSlideShow.Tag) then
+  if (btnSlideShow.Down) and (i_timer >= 60 * btnSlideShow.Tag) then
   begin
     if (ToolBar1.Visible) and (not ToolBar1.MouseInClient) then
     begin
-      ToolBar1.Visible:= False;
+      showLCLToolBar( False );
       AdjustImageSize;
     end;
     cm_LoadNextFile([]);
@@ -2351,6 +2549,8 @@ begin
   begin
     AdjustImageSize;
   end;
+
+  viewerFormHandler.onImageEditStateChanged( self );
 end;
 
 procedure TfrmViewer.StartCalcFolderSize;
@@ -2448,6 +2648,11 @@ begin
   miCenter.Checked := gImageCenter;
   miPreview.Checked := gPreviewVisible;
   btnPenMode.Tag := Integer(gImagePaintMode);
+  case gImagePaintMode of
+    vptPen: btnPenMode.ImageIndex:= miPen.ImageIndex;
+    vptRectangle: btnPenMode.ImageIndex:= miRect.ImageIndex;
+    vptEllipse: btnPenMode.ImageIndex:= miEllipse.ImageIndex;
+  end;
   btnPenWidth.Tag := gImagePaintWidth;
   btnPenColor.ButtonColor := gImagePaintColor;
 
@@ -2503,6 +2708,10 @@ begin
                              GraphicFilter(TIcon) + '|' +
                              GraphicFilter(TPortableAnyMapGraphic);
 
+{$IFDEF DARWIN}
+  self.BorderIcons:= self.BorderIcons - [biMinimize];
+  self.OnWindowStateChange:= @self.FormWindowStateChange;
+{$ENDIF}
 end;
 
 procedure TfrmViewer.FormKeyPress(Sender: TObject; var Key: Char);
@@ -2598,44 +2807,20 @@ procedure TfrmViewer.btnGifToBmpClick(Sender: TObject);
 begin
   GifAnim.Pause;
   btnGifMove.ImageIndex:= 12;
+  UpdateAnimState;
   Image.Picture.Bitmap:= GifAnim.CurrentView;
   cm_SaveAs(['']);
-  UpdateAnimState;
 end;
 
 procedure TfrmViewer.btnPaintHightlight(Sender: TObject);
-var
-  bmp: TCustomBitmap = nil;
-  GraphicClass: TGraphicClass;
-  sExt: String;
-  fsFileStream: TFileStreamEx = nil;
 begin
-  if not ImgEdit then
+  if not Image.FEdit then
   begin
-    try
-      sExt:= ExtractFileExt(FileList.Strings[iActiveFile]);
-      fsFileStream:= TFileStreamEx.Create(FileList.Strings[iActiveFile], fmOpenRead or fmShareDenyNone);
-      GraphicClass := GetGraphicClassForFileExtension(sExt);
-      if (GraphicClass <> nil) and (GraphicClass.InheritsFrom(TCustomBitmap)) then
-        begin
-          Image.DisableAutoSizing;
-          bmp := TCustomBitmap(GraphicClass.Create);
-          bmp.LoadFromStream(fsFileStream);
-          Image.Picture.Bitmap := TBitmap.Create;
-          Image.Picture.Bitmap.Height:= bmp.Height;
-          Image.Picture.Bitmap.Width:= bmp.Width;
-          Image.Picture.Bitmap.Canvas.Draw(0, 0, bmp);
-          Image.EnableAutoSizing;
-        end;
-    finally
-      FreeAndNil(bmp);
-      FreeAndNil(fsFileStream);
+    if not (Image.Picture.Graphic is TBitmap) then
+    begin
+      // Force graphic type to TBitmap
+      Image.Picture.Bitmap;
     end;
-    {miStretch.Checked:= False;
-    Image.Stretch:= miStretch.Checked;
-    Image.Proportional:= Image.Stretch;
-    Image.Autosize:= not(miStretch.Checked);
-    AdjustImageSize; }
   end;
   if Sender = btnHightlight then
     begin
@@ -2655,8 +2840,15 @@ begin
   btnPenMode.Enabled:= btnPaint.Down;
   btnPenWidth.Enabled:= btnPaint.Down;
   btnPenColor.Enabled:= btnPaint.Down;
-  ImgEdit:= True;
+  Image.FEdit:= True;
   CreateTmp;
+
+  if btnHightlight.Down then
+    Image.Cursor:= crCross
+  else
+    Image.Cursor:= crDefault;
+
+  viewerFormHandler.onImageEditStateChanged( self );
 end;
 
 procedure TfrmViewer.btnPenModeClick(Sender: TObject);
@@ -2689,9 +2881,15 @@ begin
   end;
 end;
 
+procedure TfrmViewer.btnSlideShowSetState(const state: Boolean);
+begin
+  btnSlideShow.Down:= state;
+  viewerFormHandler.onSlideStateChanged( self );
+end;
+
 procedure TfrmViewer.btnSlideShowClick(Sender: TObject);
 begin
-  btnSlideShow.Down:= not btnSlideShow.Down;
+  btnSlideShowSetState( not btnSlideShow.Down );
 end;
 
 procedure TfrmViewer.FormDestroy(Sender: TObject);
@@ -2712,6 +2910,7 @@ var
 begin
   MenuItem.Owner.Tag:= MenuItem.Tag;
   TToolButton(MenuItem.Owner).Caption:= MenuItem.Caption;
+  viewerFormHandler.onImageEditStateChanged( self );
 end;
 
 procedure TfrmViewer.ReopenAsTextIfNeeded;
@@ -2868,8 +3067,10 @@ procedure TfrmViewer.AdjustImageSize;
 const
   fmtImageInfo = '%dx%d (%.0f %%)';
 var
+  AFactor: Double;
   AControl: TControl;
   ImgWidth, ImgHeight : Integer;
+  PicWidth, PicHeight : Integer;
   iLeft, iTop, iWidth, iHeight : Integer;
 begin
   if not (bImage or bAnimation) then
@@ -2878,31 +3079,49 @@ begin
   if bImage then
   begin
     if (Image.Picture = nil) then Exit;
-    ImgHeight:= Image.Picture.Height;
-    ImgWidth:= Image.Picture.Width;
+    PicHeight:= Image.Picture.Height;
+    PicWidth:= Image.Picture.Width;
     AControl:= Image;
   end
   else if (bAnimation) then
   begin
     if GifAnim.CurrentView = nil then Exit;
-    ImgHeight:= GifAnim.CurrentView.Height;
-    ImgWidth:= GifAnim.CurrentView.Width;
+    PicHeight:= GifAnim.CurrentView.Height;
+    PicWidth:= GifAnim.CurrentView.Width;
     AControl:= GifAnim;
   end;
+  AFactor:= AControl.GetCanvasScaleFactor;
+  // Display image with the real size
+  ImgWidth:= Round(PicWidth / AFactor);
+  ImgHeight:= Round(PicHeight / AFactor);
 
   if (ImgWidth = 0) or (ImgHeight = 0) then Exit;
 
   FScaleFactor:= FZoomFactor / 100;
 
   // Place and resize image
-  if (FZoomFactor = 100) and (miStretch.Checked or miStretchOnlyLarge.Checked) then
+  if (not FZoomed) and (miStretch.Checked or miStretchOnlyLarge.Checked) then
   begin
-    FScaleFactor:= Min(sboxImage.ClientWidth / ImgWidth, sboxImage.ClientHeight / ImgHeight);
-    FScaleFactor:= IfThen((miStretchOnlyLarge.Checked) and (FScaleFactor > 1.0), 1.0, FScaleFactor);
+    FScaleFactor:= Min(sboxImage.ClientWidth / PicWidth, sboxImage.ClientHeight / PicHeight);
+
+    if (miStretchOnlyLarge.Checked) and (FScaleFactor > 1.0) then
+    begin
+      iWidth:= ImgWidth;
+      iHeight:= ImgHeight;
+      FScaleFactor:= 1.0;
+    end
+    else begin
+      iWidth:= Round(PicWidth * FScaleFactor);
+      iHeight:= Round(PicHeight * FScaleFactor);
+      FScaleFactor:= FScaleFactor * AFactor;
+    end;
+  end
+  else begin
+    FScaleFactor:= FZoomFactor / 100;
+    iWidth:= Round(ImgWidth * FScaleFactor);
+    iHeight:= Round(ImgHeight * FScaleFactor);
   end;
 
-  iWidth:= Trunc(ImgWidth * FScaleFactor);
-  iHeight:= Trunc(ImgHeight * FScaleFactor);
   if (miCenter.Checked) then
   begin
     iLeft:= (sboxImage.ClientWidth - iWidth) div 2;
@@ -2913,7 +3132,7 @@ begin
     iLeft:= 0;
     iTop:= 0;
   end;
-  AControl.SetBounds(Max(iLeft,0), Max(iTop,0), iWidth , iHeight);
+  AControl.SetBounds(Max(iLeft,0), Max(iTop,0), iWidth, iHeight);
 
   // Update scrollbars
   // TODO: fix - calculations are correct but it seems like scroll bars
@@ -2927,14 +3146,17 @@ begin
   end;
 
   // Update status bar
+  iWidth:= Round(PicWidth * FScaleFactor);
+  iHeight:= Round(PicHeight * FScaleFactor);
   Status.Panels[sbpCurrentResolution].Text:= Format(fmtImageInfo, [iWidth, iHeight,  100.0 * FScaleFactor]);
-  Status.Panels[sbpFullResolution].Text:= Format(fmtImageInfo, [ImgWidth, ImgHeight, 100.0]);
+  Status.Panels[sbpFullResolution].Text:= Format(fmtImageInfo, [PicWidth, PicHeight, 100.0]);
 end;
 
 function TfrmViewer.GetListerRect: TRect;
 begin
   Result:= ClientRect;
-  Dec(Result.Bottom, Status.Height);
+  if Status.Visible then
+    Dec(Result.Bottom, Status.Height);
   if Splitter.Visible then
   begin
     Inc(Result.Left, Splitter.Left + Splitter.Width);
@@ -3010,6 +3232,9 @@ end;
 function TfrmViewer.LoadGraphics(const sFileName:String): Boolean;
 
   procedure UpdateToolbar(bImage: Boolean);
+  var
+    bIcon: Boolean;
+    gifStates: TViewerGifStates;
   begin
     btnHightlight.Enabled:= bImage and (not miFullScreen.Checked);
     btnPaint.Enabled:= bImage and (not miFullScreen.Checked);
@@ -3023,8 +3248,21 @@ function TfrmViewer.LoadGraphics(const sFileName:String): Boolean;
     btnGifMove.Enabled:= not bImage;
     btnGifToBmp.Enabled:= not bImage;
     btnGifSeparator.Enabled:= not bImage;
-    btnNextGifFrame.Enabled:= not bImage;
-    btnPrevGifFrame.Enabled:= not bImage;
+
+    with Image.Picture do
+    bIcon:= bImage and (Graphic is TIcon) and (Icon.Count > 1);
+
+    btnNextGifFrame.Enabled:= (not bImage) or (bIcon);
+    btnPrevGifFrame.Enabled:= (not bImage) or (bIcon);
+
+    if bImage then
+      gifStates:= []
+    else begin
+      gifStates:= [vgsIsGif];
+    end;
+    viewerFormHandler.onSlideStateChanged( self );
+    viewerFormHandler.onGifStateChanged( self, gifStates );
+    viewerFormHandler.onImageEditStateChanged( self );
   end;
 
 var
@@ -3032,6 +3270,7 @@ var
   fsFileStream: TFileStreamEx;
 begin
   Result:= True;
+  FZoomed:= False;
   FZoomFactor:= 100;
   sExt:= ExtractOnlyFileExt(sFilename);
   if not SameText(sExt, 'gif') then
@@ -3054,9 +3293,18 @@ begin
             end;
           end;
 {$ENDIF}
+{$IF DEFINED(DARWIN)}
+          if Image.Picture.Graphic is TRasterImage then
+            BitmapConvert(TRasterImage(Image.Picture.Graphic));
+{$ENDIF}
           bImage:= True;
           bAnimation:= False;
           UpdateToolbar(True);
+          if Image.Picture.Graphic is TIcon then
+          begin
+            with Image.Picture.Icon do
+            Status.Panels[sbpFrameNumber].Text:= Format('%d/%d', [Current + 1, Count]);
+          end;
         finally
           FreeAndNil(fsFileStream);
         end;
@@ -3107,7 +3355,7 @@ begin
         end;
       end;
     end;
-  ImgEdit:= False;
+  Image.FEdit:= False;
 end;
 
 function TfrmViewer.LoadSynEdit(const sFileName: String): Boolean;
@@ -3142,6 +3390,7 @@ begin
     SynEdit.Options:= gEditorSynEditOptions;
     SynEdit.TabWidth := gEditorSynEditTabWidth;
     SynEdit.RightEdge := gEditorSynEditRightEdge;
+    SynEdit.VisibleSpecialChars:= gEditorSynEditSpecialChars;
     FontOptionsToFont(gFonts[dcfViewer], SynEdit.Font);
     SynEdit.OnKeyDown:= @SynEditKeyDown;
     SynEdit.OnMouseWheel:= @SynEditMouseWheel;
@@ -3606,6 +3855,7 @@ begin
 
     UpdateTextEncodingsMenu(emPlugin);
     Status.Panels[sbpTextEncoding].Text := rsViewEncoding + ': ' + ViewerControl.EncodingName;
+    viewerFormHandler.onShowModeChanged( self, vsmPlugin );
   end
   else if Panel = pnlCode then
   begin
@@ -3616,6 +3866,7 @@ begin
        SynEdit.SetFocus;
 
     Status.Panels[sbpFileSize].Text:= IntToStr(SynEdit.Lines.Count);
+    viewerFormHandler.onShowModeChanged( self, vsmCode );
   end
   else if Panel = pnlText then
   begin
@@ -3635,6 +3886,8 @@ begin
     FRegExp.ChangeEncoding(ViewerControl.EncodingName);
     Status.Panels[sbpFileSize].Text:= cnvFormatFileSize(ViewerControl.FileSize) + ' (100 %)';
     Status.Panels[sbpTextEncoding].Text := rsViewEncoding + ': ' + ViewerControl.EncodingName;
+
+    viewerFormHandler.onShowModeChanged( self, vsmText );
   end
   else if Panel = pnlImage then
   begin
@@ -3642,7 +3895,12 @@ begin
     Image.Invalidate;
     Status.Panels[sbpTextEncoding].Text:= EmptyStr;
     if (not bQuickView) and CanFocus and pnlImage.CanFocus then pnlImage.SetFocus;
-    ToolBar1.Visible:= not (bQuickView or (miFullScreen.Checked and not ToolBar1.MouseInClient));
+    showLCLToolBar( not (bQuickView or (miFullScreen.Checked and not ToolBar1.MouseInClient)) );
+    viewerFormHandler.onShowModeChanged( self, vsmImage );
+  end
+  else if Panel = pnlFolder then
+  begin
+    viewerFormHandler.onShowModeChanged( self, vsmFolder );
   end;
 
   miPlugins.Checked    := (Panel = nil);
@@ -3758,6 +4016,7 @@ begin
   miStretch.Checked:= not miStretch.Checked;
   if miStretch.Checked then
   begin
+    FZoomed:= False;
     FZoomFactor:= 100;
     miStretchOnlyLarge.Checked:= False
   end;
@@ -3767,7 +4026,12 @@ end;
 procedure TfrmViewer.cm_StretchOnlyLarge(const Params: array of string);
 begin
   miStretchOnlyLarge.Checked:= not miStretchOnlyLarge.Checked;
-  if miStretchOnlyLarge.Checked then miStretch.Checked:= False;
+  if miStretchOnlyLarge.Checked then
+  begin
+    FZoomed:= False;
+    FZoomFactor:= 100;
+    miStretch.Checked:= False;
+  end;
   UpdateImagePlacement;
 end;
 
@@ -3870,8 +4134,7 @@ end;
 
 procedure TfrmViewer.cm_Fullscreen(const Params: array of string);
 begin
-  miFullScreen.Checked:= not (miFullScreen.Checked);
-  if miFullScreen.Checked then
+  if WindowState <> wsFullScreen then
     begin
       FWindowState:= WindowState;
 {$IF DEFINED(LCLWIN32)}
@@ -3882,45 +4145,16 @@ begin
       BorderStyle:= bsNone;
 {$ENDIF}
       WindowState:= wsFullScreen;
-      Self.Menu:= nil;
-      btnPaint.Down:= false;
-      btnHightlight.Down:=false;
-      ToolBar1.Visible:= False;
-      miStretch.Checked:= True;
-      miStretchOnlyLarge.Checked:= False;
-      if miPreview.Checked then cm_Preview(['']);
-      actFullscreen.ImageIndex:= 25;
-      sboxImage.BorderStyle:= bsNone;
     end
   else
     begin
-      Self.Menu:= MainMenu;
 {$IFDEF LCLGTK2}
       WindowState:= wsFullScreen;
 {$ENDIF}
       WindowState:= FWindowState;
-{$IF DEFINED(LCLWIN32)}
-      BorderStyle:= bsSizeable;
-      SetBounds(FWindowBounds.Left, FWindowBounds.Top, FWindowBounds.Right, FWindowBounds.Bottom);
-{$ENDIF}
-      ToolBar1.Visible:= True;
-      actFullscreen.ImageIndex:= 22;
-      sboxImage.BorderStyle:= bsSingle;
     end;
-  if ExtractOnlyFileExt(FileList.Strings[iActiveFile]) <> 'gif' then
-  begin
-    btnHightlight.Enabled:= not (miFullScreen.Checked);
-    btnPaint.Enabled:= not (miFullScreen.Checked);
-    btnResize.Enabled:= not (miFullScreen.Checked);
-  end;
-  sboxImage.HorzScrollBar.Visible:= not(miFullScreen.Checked);
-  sboxImage.VertScrollBar.Visible:= not(miFullScreen.Checked);
-  TimerViewer.Enabled:=miFullScreen.Checked;
-  btnReload.Enabled:=not(miFullScreen.Checked);
-  Status.Visible:=not(miFullScreen.Checked);
-  btnSlideShow.Visible:=miFullScreen.Checked;
-  AdjustImageSize;
-  ShowOnTop;
+
+  self.doFullScreenSwitch;
 end;
 
 procedure TfrmViewer.cm_Screenshot(const Params: array of string);
@@ -3940,7 +4174,7 @@ begin
   CreateTmp;
   bmp.Free;
   Visible:= True;
-  ImgEdit:= True;
+  Image.FEdit:= True;
 end;
 
 procedure TfrmViewer.cm_ScreenshotWithDelay(const Params: array of string);
@@ -4268,7 +4502,31 @@ begin
   end;
 end;
 
+{ TViewerFormHandler }
+
+procedure TViewerFormHandler.onShowModeChanged(
+  const viewer: TfrmViewer;
+  const mode: TViewerShowMode);
+begin
+end;
+
+procedure TViewerFormHandler.onGifStateChanged(
+  const viewer: TfrmViewer;
+  const states: TViewerGifStates);
+begin
+end;
+
+procedure TViewerFormHandler.onImageEditStateChanged(
+  const viewer: TfrmViewer );
+begin
+end;
+
+procedure TViewerFormHandler.onSlideStateChanged( const viewer: TfrmViewer );
+begin
+end;
+
 initialization
+  viewerFormHandler:= TViewerFormHandler.Create;
   TFormCommands.RegisterCommandsForm(TfrmViewer, HotkeysCategory, @rsHotkeyCategoryViewer);
 
 end.

@@ -1,6 +1,6 @@
 program doublecmd;
 
-{$IF DEFINED(LCLGTK3)}
+{$IF DEFINED(LCLGTK3) AND NOT DEFINED(LCL_VER_499)}
 {$FATAL LCLGTK3 is not production ready}
 {$ENDIF}
 
@@ -17,8 +17,9 @@ uses
   {$ENDIF}
   cthreads,
   {$IFDEF DARWIN}
+  CocoaInt,         // enable autorelease pool
   iosxwstr,
-  iosxlocale,
+  iosxlocale,       // base on `autorelease`
   {$ELSE}
   cwstring,
   clocale,
@@ -47,8 +48,20 @@ uses
   {$IF DEFINED(LCLWIN32) and DEFINED(DARKWIN)}
   uWin32WidgetSetDark,
   {$ENDIF}
+  {$IFDEF LCLQT6}
+  uQtWSControls,
+  uQtWSStdCtrls,
+  uQtWSMenus,
+  {$IFNDEF LCL_VER_499}
+  uQtWSButtons,
+  {$ENDIF}
+  {$ENDIF}
   {$IFDEF LCLGTK2}
   uGtk2FixCursorPos,
+  {$ENDIF}
+  {$IFDEF LCLGTK3}
+  uGtk3WSControls,
+  uGtk3WSMenus,
   {$ENDIF}
   {$IFDEF darwin}
   uDarwinApplication,
@@ -93,10 +106,8 @@ uses
   , uMyUnix
   {$ENDIF}
   {$IFDEF LclCocoa}
-{$if NOT defined(DisableCocoaModernForm)}
-  ,uCocoaModernFormConfig
-{$endif}
-  ,CocoaConfig
+  , uCocoaModernFormConfig
+  , CocoaConfig
   {$ENDIF}
   ;
 
@@ -136,7 +147,7 @@ begin
   uMyWindows.FixCommandLineToUTF8;
   {$ENDIF}
 
-  Application.Scaled:= True;
+  Application.Scaled:=True;
 
   // Fix default BidiMode
   // see http://bugs.freepascal.org/view.php?id=22044
@@ -177,9 +188,9 @@ begin
   begin
     DefaultFormatSettings.ThousandSeparator:= ' ';
   end;
-  {$IFDEF UNIX}
-  uMyUnix.FixDateTimeSeparators;
-  {$ENDIF}
+{$IF DEFINED(UNIX)}
+  uMyUnix.FixFormatSettings;
+{$ENDIF}
   FixDateNamesToUTF8;
 
   DCDebug(GetVersionInformation);
@@ -216,7 +227,7 @@ begin
       InitPasswordStore;
       LoadPixMapManager;
 {$IF DEFINED(DARWIN)}
-      initCocoaModernFormConfig;
+      TDCCocoaModernFormUtils.initConfig;
       iCloudDriveConfigUtil.load;
 {$ENDIF}
       Application.CreateForm(TfrmMain, frmMain); // main form
@@ -235,11 +246,11 @@ begin
       // in Application.CreateForm above.
       uKeyboard.HookKeyboardLayoutChanged;
 
-      frmMain.ShowOnTop;
+      frmMain.Show;
       Application.ProcessMessages;
       Application.Run;
 
-      if not UniqueInstance.isAnotherDCRunningWhileIamRunning then
+      if not UniqueInstance.isAnotherDCRunningWhileIamTerminating then
         DeleteTempFolderDeletableAtTheEnd;
 
       FreeMemoryFromOurAccentLookupTableList;

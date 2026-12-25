@@ -482,7 +482,7 @@ end;
 
 procedure msgError(const sMsg: String);
 begin
-  MsgBox(sMsg,[msmbOK],msmbOK, msmbOK);
+  MsgBox(nil, sMsg,[msmbOK],msmbOK, msmbOK);
 end;
 
 procedure msgError(Thread: TThread; const sMsg: String);

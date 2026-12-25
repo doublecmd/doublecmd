@@ -1,0 +1,62 @@
+object frmSyncDirsSelectPropertiesDlg: TfrmSyncDirsSelectPropertiesDlg
+  Left = 399
+  Height = 193
+  Top = 250
+  Width = 320
+  AutoSize = True
+  ClientHeight = 193
+  ClientWidth = 320
+  Constraints.MinWidth = 320
+  Position = poScreenCenter
+  LCLVersion = '5.99.0.0'
+  object lblLabel: TLabel
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = Owner
+    Left = 10
+    Height = 16
+    Top = 10
+    Width = 160
+    BorderSpacing.Around = 10
+    Caption = 'Copy these file properties:'
+  end
+  object ButtonPanel1: TButtonPanel
+    AnchorSideTop.Control = frmProperties
+    AnchorSideTop.Side = asrBottom
+    Left = 6
+    Height = 27
+    Top = 148
+    Width = 308
+    Align = alCustom
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Around = 10
+    OKButton.Name = 'OKButton'
+    OKButton.DefaultCaption = True
+    HelpButton.Name = 'HelpButton'
+    HelpButton.DefaultCaption = True
+    CloseButton.Name = 'CloseButton'
+    CloseButton.DefaultCaption = True
+    CancelButton.Name = 'CancelButton'
+    CancelButton.DefaultCaption = True
+    ButtonOrder = boCloseOKCancel
+    TabOrder = 0
+    ShowButtons = [pbOK, pbCancel]
+    ShowBevel = False
+  end
+  inline frmProperties: TfrmSelectFileProperties
+    AnchorSideLeft.Control = lblLabel
+    AnchorSideTop.Control = lblLabel
+    AnchorSideTop.Side = asrBottom
+    Left = 10
+    Height = 102
+    Top = 36
+    Width = 169
+    BorderSpacing.Top = 10
+    ClientHeight = 102
+    ClientWidth = 169
+    TabOrder = 1
+    inherited chkTime: TCheckBox
+      AnchorSideLeft.Control = frmProperties
+      AnchorSideTop.Control = frmProperties
+    end
+  end
+end

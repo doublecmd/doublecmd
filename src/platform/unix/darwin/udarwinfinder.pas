@@ -8,8 +8,9 @@ interface
 uses
   Classes, SysUtils, LCLType, Menus,
   uLng,
-  uDarwinFinderModel,
-  MacOSAll, CocoaAll, CocoaConst, CocoaTextEdits, CocoaUtils, Cocoa_Extra;
+  MacOSAll, CocoaAll,
+  CocoaPrivate, CocoaConst, CocoaUtils, Cocoa_Extra,
+  uDarwinFinderModel, uDarwinUtil;
 
 const
   FINDER_FAVORITE_TAGS_MENU_ITEM_SIZE = 20.0;
@@ -51,6 +52,11 @@ type
     class function attachFinderTagsMenu( const paths: TStringArray;
       const lclMenu: TPopupMenu; const menuIndex: Integer ): Boolean;
     class procedure attachSearchForTagsMenu( const lclMenu: TMenu );
+
+    class function createMenuRoundImage(
+      const colorIndex: Integer;
+      const imageSize: Integer;
+      const tagSize: Integer ): NSImage;
   private
     class procedure drawTagName( const tagName: NSString;
       const fontSize: CGFloat; const color: NSColor; const rect: NSRect );
@@ -111,6 +117,8 @@ type
       message 'doublecmd_editingString';
     function editingStringRange: NSRange;
       message 'doublecmd_editingStringRange';
+    function editingStringIndexInObjectValue: NSUInteger;
+      message 'doublecmd_editingStringIndexInObjectValue';
     function isSelectedTokenObject( const anObject: id ): Boolean;
       message 'doublecmd_isSelectedTokenObject:';
   end;
@@ -158,6 +166,7 @@ type
     procedure insertCurrentFilterToken; message 'doublecmd_insertCurrentFilterToken';
     procedure tokenField_onUpdate( editingString: NSString = nil );
   private
+    function tokenField_shouldAddObjects_atIndex(tokenField: NSTokenField; tokens: NSArray; index: NSUInteger): NSArray;
     function control_textView_doCommandBySelector (control: NSControl; textView: NSTextView; commandSelector: SEL): ObjCBOOL;
     procedure popoverWillClose(notification: NSNotification);
     procedure popoverDidClose (notification: NSNotification);
@@ -340,15 +349,15 @@ begin
 
   editor.setNeedsDisplay_( True );
 
-  range:= self.currentEditor.selectedRange;
+  if self.editingStringRange.length <> 0 then
+    Exit;
+
+  range:= editor.selectedRange;
   if range.length = 0 then
     Exit;
 
   beginIndex:= range.location;
   endIndex:= range.location + range.length - 1;
-
-  if editor.string_.characterAtIndex(beginIndex) <> NSAttachmentCharacter then
-    Exit;
 
   tokenNames:= NSArray( objectValue );
   for i:= beginIndex to endIndex do begin
@@ -389,9 +398,12 @@ var
   newTokenRange: NSRange;
 
   procedure removeEditingToken;
+  var
+    editingIndex: NSUInteger;
   begin
-    if newTokenRange.length > 0 then
-      tokenNames.removeObjectAtIndex( newTokenRange.location );
+    editingIndex:= self.editingStringIndexInObjectValue;
+    if editingIndex <> NSNotFound then
+      tokenNames.removeObjectAtIndex( editingIndex );
   end;
 
   procedure removeDuplicateToken;
@@ -444,52 +456,50 @@ end;
 
 function TCocoaTokenField.editingStringRange: NSRange;
 var
-  editor: NSText;
   editorString: NSString;
-  caretIndex: NSUInteger;
-
-  function findLastToken: NSUInteger;
-  var
-    tokenRange: NSRange;
-    tokenIndex: NSUInteger;
-  begin
-    tokenRange.location:= 0;
-    tokenRange.length:= caretIndex;
-    tokenRange:= editorString.rangeOfString_options_range(
-      NSSTR_ATTACHMENT_CHARACTER, NSBackwardsSearch, tokenRange );
-    tokenIndex:= tokenRange.location;
-    if tokenIndex = NSNotFound then
-      tokenIndex:= 0
-    else
-      tokenIndex:= tokenIndex + 1;
-    Result:= tokenIndex;
-  end;
-
-  function findNextToken: NSUInteger;
-  var
-    tokenRange: NSRange;
-    tokenIndex: NSUInteger;
-  begin
-    tokenRange.location:= caretIndex;
-    tokenRange.length:= editorString.length - caretIndex;
-    tokenRange:= editorString.rangeOfString_options_range(
-      NSSTR_ATTACHMENT_CHARACTER, 0, tokenRange );
-    tokenIndex:= tokenRange.location;
-    if tokenIndex = NSNotFound then
-      tokenIndex:= editorString.length;
-    Result:= tokenIndex;
-  end;
-
-  function calcRange( beginIndex: NSUInteger; endIndex: NSUInteger ): NSRange;
-  begin
-    Result.location:= beginIndex;
-    Result.length:= endIndex - beginIndex;
-  end;
+  i: NSUInteger;
+  c: unichar;
 begin
-  editor:= self.currentEditor;
-  editorString:= editor.string_;
-  caretIndex:= editor.selectedRange.location;
-  Result:= calcRange( findLastToken, findNextToken );
+  Result.location:= self.currentEditor.selectedRange.location;
+  Result.length:= 0;
+  editorString:= self.currentEditor.string_;
+  if editorString.length = 0 then
+    Exit;
+
+  for i:= 0 to editorString.length-1 do begin
+    c:= editorString.characterAtIndex(i);
+    if c <> NSAttachmentCharacter then begin
+      Result.location:= i;
+      Result.length:= editorString.length - Result.location;
+      break;
+    end;
+  end;
+  if Result.length = 0 then
+    Exit;
+
+  for i:= Result.location+1 to editorString.length-1 do begin
+    c:= editorString.characterAtIndex(i);
+    if c = NSAttachmentCharacter then begin
+      Result.length:= i - Result.location;
+      break;
+    end;
+  end;
+end;
+
+function TCocoaTokenField.editingStringIndexInObjectValue: NSUInteger;
+var
+  editingRange: NSRange;
+  tagNames: NSArray;
+begin
+  Result:= NSNotFound;
+  editingRange:= self.editingStringRange;
+  if editingRange.length = 0 then
+    Exit;
+  tagNames:= NSMutableArray(self.objectValue);
+  if editingRange.location >= tagNames.count then
+    Exit;
+  if self.editingString.isEqual(tagNames.objectAtIndex(editingRange.location)) then
+    Result:=  editingRange.location;
 end;
 
 { TFinderTagsListView }
@@ -617,7 +627,7 @@ begin
     titleString:= NSURL( urls.objectAtIndex(0) ).lastPathComponent;
   end else begin
     formatString:= Format( rsMacOSAssignFinderTagsToMultiItems, [urls.count] );
-    titleString:= StrToNSString( formatString );
+    titleString:= StringToNSString( formatString );
   end;
   panel.setTitle( titleString );
   panel.setTagNames( TDarwinFinderModelUtil.getTagNamesOfFiles(urls) );
@@ -672,7 +682,7 @@ begin
     sender,
     edge );
 
-  NSControlMoveCaretToTheEnd( _tagsTokenField );
+  TCocoaControlUtil.moveCaretToTheEnd( _tagsTokenField );
   self.tokenField_onUpdate;
 end;
 
@@ -758,17 +768,30 @@ begin
   self.updateLayout;
 end;
 
+function TFinderTagsEditorPanel.tokenField_shouldAddObjects_atIndex(
+  tokenField: NSTokenField; tokens: NSArray; index: NSUInteger): NSArray;
+var
+  tokenName: NSString;
+begin
+  Result:= NSArray.new.autorelease;
+  if NOT tokenField.isKindOfClass(TCocoaTokenField) then
+    Exit;
+  for tokenName in tokens do
+    TCocoaTokenField(tokenField).insertTokenNameReplaceEditingString( tokenName );
+  self.tokenField_onUpdate;
+end;
+
 procedure TFinderTagsEditorPanel.updateFilter( substring: NSString );
 var
   tagName: NSString;
   usedTagNames: NSMutableArray;
-  editingRange: NSRange;
+  editingIndex: NSUInteger;
 begin
   _filterTagNames.removeAllObjects;
   usedTagNames:= NSMutableArray.arrayWithArray( _tagsTokenField.objectValue );
-  editingRange:= _tagsTokenField.editingStringRange;
-  if editingRange.length > 0 then
-    usedTagNames.removeObjectAtIndex( editingRange.location );
+  editingIndex:= _tagsTokenField.editingStringIndexInObjectValue;
+  if editingIndex <> NSNotFound then
+    usedTagNames.removeObjectAtIndex( editingIndex );
 
   for tagName in TFinderTags.tags do begin
     if (substring.length>0) and (NOT tagName.localizedCaseInsensitiveContainsString(substring)) then
@@ -879,7 +902,7 @@ class procedure TDarwinFinderUtil.popoverFileTagsEditor(
 var
   panel: TFinderTagsEditorPanel;
 begin
-  panel:= TFinderTagsEditorPanel.editorWithPath( UrlArrayFromLCLToNS(paths) );
+  panel:= TFinderTagsEditorPanel.editorWithPath( TCocoaCollectionUtil.urlArrayToNSArray(paths) );
   panel._onClose:= onClose;
   panel.showPopover( positioningView, edge );
 end;
@@ -890,7 +913,7 @@ class procedure TDarwinFinderUtil.popoverTagsSelector(
 var
   panel: TFinderTagsEditorPanel;
 begin
-  panel:= TFinderTagsEditorPanel.selectorWithTitle( StrToNSString(title) );
+  panel:= TFinderTagsEditorPanel.selectorWithTitle( StringToNSString(title) );
   panel._onClose:= onClose;
   panel.showPopover( positioningView, edge );
 end;
@@ -913,7 +936,7 @@ begin
       200,
       FINDER_FAVORITE_TAGS_MENU_ITEM_SIZE + FINDER_FAVORITE_TAGS_MENU_ITEM_SPACING*2 ) );
   menuView.setLclMenu( lclMenu, lclMenu.Items[menuIndex+1] );
-  menuView.setUrls( UrlArrayFromLCLToNS(paths) );
+  menuView.setUrls( TCocoaCollectionUtil.urlArrayToNSArray(paths) );
   menuView.setFavoriteTags( favoriteTags );
 
   cocoaItem:= NSMenuItem( lclMenu.Items[menuIndex].Handle );
@@ -946,6 +969,58 @@ begin
   end;
 end;
 
+class function TDarwinFinderUtil.createMenuRoundImage(
+  const colorIndex: Integer;
+  const imageSize: Integer;
+  const tagSize: Integer ): NSImage;
+
+  procedure drawImageContent( const color: NSColor );
+  var
+    rect: NSRect;
+    path: NSBezierPath;
+  begin
+    color.set_;
+    rect.origin.x:= (imageSize-tagSize) / 2;
+    rect.origin.y:= rect.origin.x;
+    rect.size.width:= tagSize;
+    rect.size.height:= tagSize;
+    rect:= NSInsetRect( rect, 1, 1 );
+    path:= NSBezierPath.bezierPathWithOvalInRect( rect );
+    path.fill;
+    color.blendedColorWithFraction_ofColor( 0.1, NSColor.textColor ).set_;
+    path.stroke;
+  end;
+
+  function createOneColorImage( const color: NSColor ): NSImage;
+  var
+    image: NSImage;
+    imageRep: NSBitmapImageRep;
+    context: NSGraphicsContext;
+  begin
+    imageRep:= NSBitmapImageRep.alloc.initWithBitmapDataPlanes_pixelsWide_pixelsHigh__colorSpaceName_bytesPerRow_bitsPerPixel(
+      nil,
+      imageSize, imageSize,
+      8, 4,
+      True, False,
+      NSCalibratedRGBColorSpace,
+      0, 0 );
+    context:= NSGraphicsContext.graphicsContextWithBitmapImageRep( imageRep );
+    NSGraphicsContext.classSaveGraphicsState;
+    NSGraphicsContext.setCurrentContext( context );
+    drawImageContent( color );
+    image:= NSImage.alloc.initWithSize( NSMakeSize(imageSize,imageSize) );
+    image.addRepresentation( imageRep );
+    Result:= image;
+    NSGraphicsContext.classRestoreGraphicsState;
+  end;
+
+var
+  color: NSColor;
+begin
+  color:= TDarwinFinderModelUtil.menuFinderTagNSColors[colorIndex];
+  Result:= createOneColorImage( color );
+end;
+
 class procedure TDarwinFinderUtil.drawTagName( const tagName: NSString;
   const fontSize: CGFloat; const color: NSColor; const rect: NSRect );
 var
@@ -971,56 +1046,18 @@ end;
 
 class procedure TDarwinFinderUtil.initMenuRoundNSImages;
 var
-  imageSize: NSSize;
-  colors: TFinderTagNSColors;
   count: Integer;
   i: Integer;
-
-  procedure drawImageContent( const color: NSColor );
-  var
-    rect: NSRect;
-    path: NSBezierPath;
-  begin
-    color.set_;
-    rect.origin:= NSZeroPoint;
-    rect.size:= imageSize;
-    rect:= NSInsetRect( rect, 1, 1 );
-    path:= NSBezierPath.bezierPathWithOvalInRect( rect );
-    path.fill;
-    color.blendedColorWithFraction_ofColor( 0.1, NSColor.textColor ).set_;
-    path.stroke;
-  end;
-
-  function createOneColorImage( const color: NSColor ): NSImage;
-  var
-    image: NSImage;
-    imageRep: NSBitmapImageRep;
-    context: NSGraphicsContext;
-  begin
-    imageRep:= NSBitmapImageRep.alloc.initWithBitmapDataPlanes_pixelsWide_pixelsHigh__colorSpaceName_bytesPerRow_bitsPerPixel(
-      nil,
-      FINDER_TAGS_MENU_ROUND_SIZE, FINDER_TAGS_MENU_ROUND_SIZE,
-      8, 4,
-      True, False,
-      NSCalibratedRGBColorSpace,
-      0, 0 );
-    context:= NSGraphicsContext.graphicsContextWithBitmapImageRep( imageRep );
-    NSGraphicsContext.classSaveGraphicsState;
-    NSGraphicsContext.setCurrentContext( context );
-    drawImageContent( color );
-    image:= NSImage.alloc.initWithSize( imageSize );
-    image.addRepresentation( imageRep );
-    Result:= image;
-    NSGraphicsContext.classRestoreGraphicsState;
-  end;
-
+  image: NSImage;
 begin
-  imageSize:= NSMakeSize( FINDER_TAGS_MENU_ROUND_SIZE, FINDER_TAGS_MENU_ROUND_SIZE );
-  colors:= TDarwinFinderModelUtil.menuFinderTagNSColors;
-  count:= Length( colors );
+  count:= Length( TDarwinFinderModelUtil.menuFinderTagNSColors );
   SetLength( _menuTagRoundImages, count );
   for i:= 0 to count-1 do begin
-    _menuTagRoundImages[i]:= createOneColorImage( colors[i] );
+    image:= TDarwinFinderUtil.createMenuRoundImage(
+       i,
+       FINDER_TAGS_MENU_ROUND_SIZE,
+       FINDER_TAGS_MENU_ROUND_SIZE );
+    _menuTagRoundImages[i]:= image;
   end;
 end;
 
@@ -1109,11 +1146,11 @@ procedure TFinderFavoriteTagMenuItem.drawRect(dirtyRect: NSRect);
     stateFontSize:= 11;
     if _hover then begin
       if _state = selectionAll then begin
-        stateString:= StrToNSString( 'x' );
+        stateString:= NSSTR( 'x' );
         stateRect.origin.x:= stateRect.origin.x + 1;
         stateFontSize:= 14;
       end else begin
-        stateString:= StrToNSString( '+' );
+        stateString:= NSSTR( '+' );
         stateFontSize:= 15;
       end;
     end else begin

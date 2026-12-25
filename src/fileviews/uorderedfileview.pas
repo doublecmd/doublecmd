@@ -27,7 +27,7 @@ unit uOrderedFileView;
 interface
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, Menus,
+  Classes, SysUtils, Controls, StdCtrls, Menus, LCLType,
   uTypes,
   fQuickSearch,
   uFileView,
@@ -45,8 +45,8 @@ type
     pmOperationsCancel: TPopupMenu;
     procedure lblFilterClick(Sender: TObject);
     procedure pmOperationsCancelClick(Sender: TObject);
-    procedure quickSearchChangeSearch(Sender: TObject; ASearchText: String; const ASearchOptions: TQuickSearchOptions; InvertSelection: Boolean = False);
-    procedure quickSearchChangeFilter(Sender: TObject; AFilterText: String; const AFilterOptions: TQuickSearchOptions);
+    procedure quickSearchChangeSearch(const param: TOnQuickSearchChangedParam);
+    procedure quickSearchChangeFilter(const param: TOnQuickSearchChangedParam);
     procedure quickSearchExecute(Sender: TObject);
     procedure quickSearchHide(Sender: TObject);
     procedure UpdateRangeSelectionState;
@@ -70,7 +70,7 @@ type
     procedure DoHandleKeyDownWhenLoading(var Key: Word; Shift: TShiftState); override;
     procedure DoSelectionChanged; override; overload;
     procedure DoSelectionChanged(FileIndex: PtrInt); overload;
-    procedure EnsureDisplayProperties; override;
+    procedure DoEnsureDisplayProperties; override;
     function GetActiveDisplayFile: TDisplayFile; override;
     function GetActiveFileIndex: PtrInt; virtual; abstract;
     function GetFileRect(FileIndex: PtrInt): TRect; virtual; abstract;
@@ -103,9 +103,11 @@ type
 
   public
     procedure CloneTo(AFileView: TFileView); override;
-    procedure SetActiveFile(aFilePath: String); override; overload;
+    procedure SetActiveFilename(aFilePath: String); override; overload;
     procedure ChangePathAndSetActiveFile(aFilePath: String); override; overload;
     procedure SetFocus; override;
+    function IntfUTF8KeyPress(var UTF8Key: TUTF8Char;
+                              RepeatCount: Integer; SystemKey: Boolean): Boolean; override;
 
   published  // commands
     procedure cm_QuickSearch(const Params: array of string);
@@ -121,7 +123,7 @@ type
 implementation
 
 uses
-  LCLProc, LCLType, math, Forms, Graphics,
+  LCLProc, Math, Forms, Graphics,
   DCStrUtils,
   DCOSUtils, 
   uLng, uGlobs, uMasks, uDCUtils,
@@ -172,7 +174,7 @@ end;
 
 procedure TOrderedFileView.cm_GoToFirstEntry(const Params: array of string);
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     SetActiveFile(0);
@@ -181,7 +183,7 @@ end;
 
 procedure TOrderedFileView.cm_GoToLastEntry(const Params: array of string);
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     SetActiveFile(FFiles.Count - 1);
@@ -214,7 +216,7 @@ procedure TOrderedFileView.cm_GoToFirstFile(const Params: array of string);
 var
   I: Integer;
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     for I:= 0 to FFiles.Count - 1 do
@@ -230,7 +232,7 @@ procedure TOrderedFileView.cm_GoToLastFile(const Params: array of string);
 var
   I: Integer;
 begin
-  if not (IsEmpty or IsLoadingFileList) then
+  if not (IsEmpty or self.isLoadProcessing) then
   begin
     SetFocus;
     for I:= FFiles.Count - 1 downto 0 do
@@ -244,13 +246,13 @@ end;
 
 procedure TOrderedFileView.cm_QuickFilter(const Params: array of string);
 begin
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
     quickSearch.Execute(qsFilter, Params);
 end;
 
 procedure TOrderedFileView.cm_QuickSearch(const Params: array of string);
 begin
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
     quickSearch.Execute(qsSearch, Params);
 end;
 
@@ -364,7 +366,7 @@ begin
     VK_ESCAPE:
       if GetCurrentWorkType <> fvwtNone then
       begin
-        bLoading := IsLoadingFileList;
+        bLoading := self.isLoadProcessing;
         StopWorkers;
         if bLoading then
           CancelLastPathChange;
@@ -373,6 +375,29 @@ begin
   end;
 
   inherited DoHandleKeyDownWhenLoading(Key, Shift);
+end;
+
+function TOrderedFileView.IntfUTF8KeyPress(var UTF8Key: TUTF8Char;
+  RepeatCount: Integer; SystemKey: Boolean): Boolean;
+var
+  AForm: TCustomForm;
+begin
+  if SystemKey and (gKeyTyping[ktmAlt] <> ktaNone) then
+  begin
+    AForm:= GetParentForm(Self);
+    if Assigned(AForm) and AForm.KeyPreview then
+    begin
+      if AForm.IntfUTF8KeyPress(UTF8Key, -1, SystemKey) then
+        Exit(True);
+    end;
+    if quickSearch.CheckSearchOrFilter(UTF8Key) then
+      Exit(True);
+  end;
+  if (RepeatCount < 0) then
+    Result:= False
+  else begin
+    Result:= inherited IntfUTF8KeyPress(UTF8Key, RepeatCount, SystemKey);
+  end;
 end;
 
 procedure TOrderedFileView.DoSelectionChanged;
@@ -390,7 +415,7 @@ begin
   UpdateRangeSelectionState;
 end;
 
-procedure TOrderedFileView.EnsureDisplayProperties;
+procedure TOrderedFileView.DoEnsureDisplayProperties;
 var
   VisibleFiles: TRange;
   i: Integer;
@@ -403,7 +428,7 @@ var
   AFilePropertiesNeeded: TFilePropertiesTypes;
 begin
   if (csDestroying in ComponentState) or
-     (GetCurrentWorkType = fvwtCreate) or
+     isCreateWorkerWorking or
      IsEmpty then
     Exit;
 
@@ -446,9 +471,9 @@ begin
         begin
           if (AFile.IconID < 0) and (AFile.Icon = nil) then
           begin
-            AFile.IconID := PixMapManager.GetIconByFile(AFileSource, AFile, DirectAccess, True, gShowIcons, not gIconOverlays);
+            AFile.IconID := PixMapManager.GetIconByFile(AFileSource, AFile, DirectAccess, True, gShowIcons);
           end;
-          {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS)}
+          {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS) OR DEFINED(XDG)}
           if gIconOverlays and (AFile.IconOverlayID < 0) then
           begin
             AFile.IconOverlayID := PixMapManager.GetIconOverlayByFile(AFile.FSFile, DirectAccess);
@@ -474,7 +499,7 @@ begin
            (AFileSource.CanRetrieveProperties(AFile.FSFile, AFilePropertiesNeeded) or
            (AFile.TextColor = clNone) or
            (HaveIcons and ( ((AFile.IconID < 0) and (AFile.Icon = nil))
-             {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS)}
+             {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS) OR DEFINED(XDG)}
              or (gIconOverlays and (AFile.IconOverlayID < 0))
              {$ENDIF}
            ))) then
@@ -565,39 +590,39 @@ begin
   end;
 end;
 
-procedure TOrderedFileView.quickSearchChangeFilter(Sender: TObject; AFilterText: String; const AFilterOptions: TQuickSearchOptions);
+procedure TOrderedFileView.quickSearchChangeFilter(const param: TOnQuickSearchChangedParam);
 begin
-  if not ((FFileFilter = '') and (AFilterText = '')) then
+  if not ((FFileFilter = '') and (param.text = '')) then
     Active := True;
 
   // position in file before filtering, otherwise position could be lost if
   // current file is filtered out causing jumps
-  SearchFile(AFilterText,';,', AFilterOptions);
+  SearchFile(param.text,';,', param.options);
 
-  SetFileFilter(AFilterText, AFilterOptions);
+  SetFileFilter(param.text, param.options);
 
-  lblFilter.Caption := Format('(%s: %s)', [rsFilterStatus, AFilterText]);
+  lblFilter.Caption := Format('(%s: %s)', [rsFilterStatus, param.text]);
   lblFilter.Visible := Filtered;
 end;
 
-procedure TOrderedFileView.quickSearchChangeSearch(Sender: TObject; ASearchText: String; const ASearchOptions: TQuickSearchOptions; InvertSelection: Boolean = False);
+procedure TOrderedFileView.quickSearchChangeSearch(const param: TOnQuickSearchChangedParam);
 var
   Index, MaybeFoundIndex: PtrInt;
 begin
   Index:=GetActiveFileIndex;
   Active := True;
-  SearchFile(ASearchText,';, ', ASearchOptions, InvertSelection);
+  SearchFile(param.text,';, ', param.options, param.invertSelection);
   MaybeFoundIndex:=GetActiveFileIndex;
 
-  if (MaybeFoundIndex <= Index) AND (ASearchOptions.CancelSearchMode=qscmCancelIfNoFound) then
+  if (MaybeFoundIndex <= Index) AND (param.options.CancelSearchMode=qscmCancelIfNoFound) then
   begin
     SetActiveFile(Index-1);
     quickSearch.Finalize;
   end
   else
   begin
-    lblFilter.Caption := Format('(%s: %s)', [rsSearchStatus, ASearchText]);
-    lblFilter.Visible := (ASearchText<>EmptyStr);
+    lblFilter.Caption := Format('(%s: %s)', [rsSearchStatus, param.text]);
+    lblFilter.Visible := (param.text<>EmptyStr);
   end;
 end;
 
@@ -620,7 +645,6 @@ var
   NewSelectedState,
   FirstFound,
   Result: Boolean;
-  sFileName : String;
   AFile: TFile;
   Masks: TMaskList;
   AOptions: TMaskOptions = [moPinyin];
@@ -702,10 +726,8 @@ begin
            not AFile.IsLinkToDirectory then
           Result := False;
 
-        sFileName := AFile.Name;
-
         // Match the file name and Pinyin letter
-        if not (Masks.Matches(sFileName)) then
+        if not (Masks.Matches(FFiles[Index].DisplayName)) then
           Result := False;
 
         if Result then
@@ -822,9 +844,9 @@ begin
     end;
 end;
 
-procedure TOrderedFileView.SetActiveFile(aFilePath: String);
+procedure TOrderedFileView.SetActiveFilename(aFilePath: String);
 begin
-  if GetCurrentWorkType = fvwtCreate then
+  if isCreateWorkerWorking then
   begin
     // File list is currently loading - remember requested file for later.
     RequestedActiveFile := aFilePath;
@@ -847,7 +869,7 @@ begin
   else
   begin
     CurrentPath := ExtractFileDir(aFilePath);
-    SetActiveFile(ExtractFileName(aFilePath));
+    SetActiveFilename(ExtractFileName(aFilePath));
   end;
 end;
 
@@ -886,7 +908,7 @@ begin
       if PathIsAbsolute then
         Result := (FFiles[Index].FSFile.FullPath = aFilePath)
       else
-        Result := (FFiles[Index].FSFile.Name = aFilePath);
+        Result := (FileSource.GetFileName(FFiles[Index].FSFile) = aFilePath);
       if Result then
       begin
           SetUpdate(Index);

@@ -4,7 +4,7 @@
    Directories synchronization utility (specially for DC)
 
    Copyright (C) 2013 Anton Panferov (ast.a_s@mail.ru)
-   Copyright (C) 2014-2024 Alexander Koblov (alexx2000@mail.ru)
+   Copyright (C) 2014-2026 Alexander Koblov (alexx2000@mail.ru)
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -23,37 +23,134 @@
 unit fSyncDirsDlg;
 
 {$mode objfpc}{$H+}
+{$modeswitch nestedprocvars}
 
 interface
 
 uses
-  Classes, SysUtils, FileUtil, Forms, Controls, Graphics, Dialogs, StdCtrls,
-  ExtCtrls, Buttons, ComCtrls, Grids, Menus, ActnList, EditBtn, DCClassesUtf8,
+  Classes, SysUtils, IntegerList, FileUtil, Forms, Controls, Graphics, Dialogs, StdCtrls,
+  ExtCtrls, Buttons, ComCtrls, Grids, Menus, ActnList, EditBtn,
+  DCOSUtils,
   uFileView, uFileSource, uFileSourceCopyOperation, uFile, uFileSourceOperation,
   uFileSourceOperationMessageBoxesUI, uFormCommands, uHotkeyManager, uClassesEx,
-  uFileSourceDeleteOperation, KASProgressBar;
+  uFileSourceOperationOptions, uFileSourceDeleteOperation, KASProgressBar,
+  uMasks, uSearchTemplate,
+  uSyncDirsModel, uSyncDirsService;
 
 const
   HotkeysCategory = 'Synchronize Directories';
 
 type
 
-  TSyncRecState = (srsUnknown, srsEqual, srsNotEq, srsCopyLeft, srsCopyRight, srsDeleteLeft,
-    srsDeleteRight, srsDeleteBoth, srsDoNothing);
+  TOnGetColumnPreferedWidth = procedure (const Sender: TObject; const aCol: Integer; var preferedWidth: Integer) of object;
+  TOnGetCellPreferedWidth = procedure (const Sender: TObject; const aCol: Integer; const aRow: Integer; var preferedWidth: Integer) of object;
 
   { TDrawGrid }
 
   TDrawGrid = class(Grids.TDrawGrid)
+  private
+    OnGetColumnPreferedWidth: TOnGetColumnPreferedWidth;
+    OnGetCellPreferedWidth: TOnGetCellPreferedWidth;
+    function calcPreferedWidth(const aCol: Integer): Integer;
   protected
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure AutoAdjustColumn(aCol: Integer); override;
+  end;
+
+  { TSyncDirsDlgState }
+
+  TSyncDirsDlgState = (
+    sddsWaiting,
+
+    // "Compare" button
+    // running in Main Thread
+    // update statistics of FFilteredCount in Status Bar
+    // need to call Application.ProcessMessages()
+    sddsScanning,
+
+    // Compare with "by Content" checkbox
+    // running in Background Thread, but in Main Thread Block other operations
+    // except browsing the Grid, it is not possible to perform other operations
+    // at the same time.
+    // update statistics of FFilteredCount in Status Bar
+    // update statistics of FileSize in Progress Bar
+    // NO need to call Application.ProcessMessages()
+    sddsCheckingContent,
+
+    // "Synchronize" button
+    // running in Main Thread
+    // update statistics of FOperation in Progress Bar (FileSize and FileCount)
+    // need to call Application.ProcessMessages()
+    sddsSynchronizing,
+
+    // "Delete left / Delete right / Delete Both" in Popup Context Menu
+    // running in Main Thread
+    // update statistics of FOperation in Progress Bar (FileCount only)
+    // need to call Application.ProcessMessages()
+    sddsDeletingFiles,
+
+    // "Copy file properties" in Popup Context Menu
+    // running in Main Thread
+    // update statistics of FileCount in Progress Bar (FileCount only)
+    // need to call Application.ProcessMessages()
+    sddsCopyingProperties
+  );
+
+  { TSyncDirsDlgStateHelper }
+
+  TSyncDirsDlgStateHelper = class
+  private
+    _state: TSyncDirsDlgState;
+    _running: Boolean;
+
+    constructor Create;
+    procedure enter(const state: TSyncDirsDlgState); inline;
+    procedure stop; inline;
+    procedure reset; inline;
+
+    function isInState(const state: TSyncDirsDlgState): Boolean; inline;
+    function isRunningInState(const state: TSyncDirsDlgState): Boolean; inline;
+    function isRunning: Boolean; inline;
+  end;
+
+  { TSyncDirsDlgProgressHelper }
+
+  TSyncDirsDlgProgressHelper = class
+  private
+    isSize: Boolean;
+
+    panelControl: TPanel;
+    labelControl: TLabel;
+    barControl: TKASProgressBar;
+
+    caption: String;
+    predefinedCaption: String;
+    total: Int64;
+    done: Int64;
+
+    constructor Create(const aIsSize: Boolean; const aPanelControl: TPanel; const aLabelControl: TLabel; const aBarControl: TKASProgressBar);
+
+    procedure open(const aCaption: String; const aTotal: Int64);
+    procedure close;
+    procedure update(const aDone: Int64);
+    procedure updateBarControl;
   end;
 
   { TfrmSyncDirsDlg }
 
-  TfrmSyncDirsDlg = class(TForm, IFormCommands)
+  TfrmSyncDirsDlg = class(
+    TForm,
+    IFormCommands,
+    ISyncDirsFileProcessorWithUI,
+    ISyncDirsCheckContentThreadCallback,
+    ISyncDirsTreeBuilderCallback,
+    ISyncDirsCommonCallback )
+
     actDeleteLeft: TAction;
     actDeleteRight: TAction;
     actDeleteBoth: TAction;
+    actCopyPropertiesLeftToRight: TAction;
+    actCopyPropertiesRightToLeft: TAction;
     actSelectDeleteLeft: TAction;
     actSelectDeleteRight: TAction;
     actSelectDeleteBoth: TAction;
@@ -67,6 +164,7 @@ type
     btnCompare: TButton;
     btnSynchronize: TButton;
     btnClose: TButton;
+    chkEmptyDir: TCheckBox;
     chkAsymmetric: TCheckBox;
     chkSubDirs: TCheckBox;
     chkByContent: TCheckBox;
@@ -76,14 +174,17 @@ type
     edPath1: TDirectoryEdit;
     edPath2: TDirectoryEdit;
     HeaderDG: TDrawGrid;
-    lblProgress: TLabel;
-    lblProgressDelete: TLabel;
+    lblFileSizeProgress: TLabel;
+    lblFileCountProgress: TLabel;
     MainDrawGrid: TDrawGrid;
     GroupBox1: TGroupBox;
     ImageList1: TImageList;
     Label1: TLabel;
     LeftPanel1: TPanel;
     LeftPanel2: TPanel;
+    miCopyPropertiesRightToLeft: TMenuItem;
+    miCopyPropertiesLeftToRight: TMenuItem;
+    miSeparator4: TMenuItem;
     miDeleteBoth: TMenuItem;
     miDeleteRight: TMenuItem;
     miDeleteLeft: TMenuItem;
@@ -103,11 +204,11 @@ type
     MenuItemViewLeft: TMenuItem;
     pnlFilter: TPanel;
     pnlProgress: TPanel;
-    pnlCopyProgress: TPanel;
-    pnlDeleteProgress: TPanel;
+    pnlFileSizeProgress: TPanel;
+    pnlFileCountProgress: TPanel;
     pmGridMenu: TPopupMenu;
-    ProgressBar: TKASProgressBar;
-    ProgressBarDelete: TKASProgressBar;
+    pbFileSizeProgress: TKASProgressBar;
+    pbFileCountProgress: TKASProgressBar;
     sbCopyRight: TSpeedButton;
     sbEqual: TSpeedButton;
     sbNotEqual: TSpeedButton;
@@ -131,18 +232,24 @@ type
     procedure FormCloseQuery(Sender: TObject; var CanClose: boolean);
     procedure FormCreate(Sender: TObject);
     procedure FormResize(Sender: TObject);
+    procedure MainDrawGridGetCellPreferedWidth(const Sender: TObject;
+      const aCol: Integer; const aRow: Integer; var preferedWidth: Integer);
     procedure MainDrawGridDblClick(Sender: TObject);
     procedure MainDrawGridDrawCell(Sender: TObject; aCol, aRow: Integer;
       aRect: TRect; aState: TGridDrawState);
     procedure MainDrawGridKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
-    procedure MainDrawGridMouseDown(Sender: TObject; Button: TMouseButton;
+    procedure MainDrawGridMouseUp(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure HeaderDGHeaderClick(Sender: TObject; IsColumn: Boolean;
       Index: Integer);
     procedure HeaderDGHeaderSizing(sender: TObject; const IsColumn: boolean;
       const aIndex, aSize: Integer);
+    procedure HeaderDGHeaderSized(Sender: TObject; IsColumn: Boolean;
+      Index: Integer);
+    procedure HeaderDGGetColumnPreferedWidth(const Sender: TObject;
+      const aCol: Integer; var preferedWidth: Integer);
     procedure FilterSpeedButtonClick(Sender: TObject);
     procedure MenuItemViewClick(Sender: TObject);
     procedure pmGridMenuPopup(Sender: TObject);
@@ -152,47 +259,96 @@ type
     FIniPropStorage: TIniPropStorageEx;
   private
     { private declarations }
-    FCancel: Boolean;
-    FScanning: Boolean;
-    FComparing: Boolean;
-    FFoundItems: TStringListEx;
-    FVisibleItems: TStringListEx;
+    FState: TSyncDirsDlgStateHelper;
+    FSortService: TSyncDirsSortService;
+    FFullTree: TTwoLevelTree;
+    FFilteredList: TFlatDirFileList;
     FSortIndex: Integer;
     FSortDesc: Boolean;
-    FNtfsShift: Boolean;
-    FFileExists: TSyncRecState;
-    FSelectedItems: TStringListEx;
-    FFileSourceL, FFileSourceR: IFileSource;
-    FCmpFileSourceL, FCmpFileSourceR: IFileSource;
-    FCmpFilePathL, FCmpFilePathR: string;
-    FAddressL, FAddressR: string;
+    FCompareOption: TSyncDirsCompareOption;
+    FMaskList: TMaskList;
+    FTemplate: TSearchTemplate;
+    FSelectedFiles: TDoubleFiles;
+    FFileSources: TDoubleFileSources;
+    FCmpFileSources: TDoubleFileSources;
+    FCmpFilePaths: TDoublePaths;
+    FAddresses: TDoublePaths;
     hCols: array [0..6] of record Left, Width: Integer end;
-    CheckContentThread: TObject;
-    Ftotal, Fequal, Fnoneq, FuniqueL, FuniqueR: Integer;
+    FFilteredCountRec: TSyncDirsFlatCountRec;
     FOperation: TFileSourceOperation;
+    FileExistsOption: TFileSourceOperationOptionFileExists;
+    SymLinkOption: TFileSourceOperationOptionSymLink;
+    VerifyOption: Boolean;
     FCopyStatistics: TFileSourceCopyOperationStatistics;
     FDeleteStatistics: TFileSourceDeleteOperationStatistics;
     FFileSourceOperationMessageBoxesUI: TFileSourceOperationMessageBoxesUI;
-    procedure ClearFoundItems;
+
+    FFileSizeProgressHelper: TSyncDirsDlgProgressHelper;
+    FFileCountProgressHelper: TSyncDirsDlgProgressHelper;
+
+    function createCompareOption: TSyncDirsCompareOption;
+    function createFilterFlags: TFilterFlags;
+    function createSelectionIndexes: TIntegerList;
+
+    procedure toggleSelectionAction; inline;
+    procedure setSelectionAction(const newAction: TSyncRecState);
+
+    function stopOperation: Boolean;
+    procedure doCopyProperties(const targetSide: TDoubleSide);
+
+    function getDisplayText(const aCol: Integer; const aRow: Integer): String;
+
     procedure Compare;
     procedure FillFoundItemsDG;
     procedure InitVisibleItems;
     procedure RecalcHeaderCols;
     procedure ScanDirs;
     procedure SetSortIndex(AValue: Integer);
-    procedure SortFoundItems;
-    procedure SortFoundItems(sl: TStringList);
     procedure UpdateStatusBar;
-    procedure StopCheckContentThread;
-    procedure UpdateSelection(R: Integer);
     procedure EnableControls(AEnabled: Boolean);
-    procedure SetSyncRecState(AState: TSyncRecState);
-    procedure DeleteFiles(ALeft, ARight: Boolean);
-    function DeleteFiles(FileSource: IFileSource; var Files: TFiles): Boolean;
-    procedure UpdateList(ALeft, ARight: TFiles; ARemoveLeft, ARemoveRight: Boolean);
-    procedure SetProgressBytes(AProgressBar: TKASProgressBar; CurrentBytes: Int64; TotalBytes: Int64);
-    procedure SetProgressFiles(AProgressBar: TKASProgressBar; CurrentFiles: Int64; TotalFiles: Int64);
+    procedure DeleteSelectedFiles(ALeft, ARight: Boolean);
+
   private
+    function fileProcessorWithUICopyFiles(
+      const sourceFS: IFileSource;
+      const targetFS: IFileSource;
+      var files: TFiles;
+      const targetPath: String): Boolean;
+    function fileProcessorWithUIDeleteFiles(
+      const FileSource: IFileSource;
+      var Files: TFiles): Boolean;
+    function fileProcessorWithUICopyProperties(
+      const targetFS: IFileSource;
+      const sourceFile: TFile;
+      const targetFile: TFile;
+      const attrs: TCopyAttributesOptions ): Boolean;
+
+  private
+    FCheckContentThread: TSyncDirsCheckContentThread;
+    FCheckContentThreadTimerCount: Integer;
+  private
+    procedure onCheckContentThreadStart;
+    procedure onCheckContentThreadFinish;
+    procedure onCheckContentThreadReapplyFilter;
+    procedure onCheckContentThreadCountUpdated( const totalInc: Integer; const equalInc: Integer; const notEqInc: Integer );
+
+    procedure checkContentThreadStart;
+    procedure checkContentThreadStop;
+    procedure checkContentThreadUpdateStat(const doneBytes: Int64; const totalBytes: Int64);
+
+  private
+    function treeBuilderMaskFilt( const f: TFile ): Boolean;
+    procedure onTreeBuilderUpdateProgress( const percent: Integer );
+
+  private
+    function commonCheckRunning(const processMessages: Boolean): Boolean;
+
+  private
+    property leftFS: IFileSource read FFileSources[dsLeft] write FFileSources[dsLeft];
+    property rightFS: IFileSource read FFileSources[dsRight] write FFileSources[dsRight];
+    property leftAddress: String read FAddresses[dsLeft] write FAddresses[dsLeft];
+    property rightAddress: String read FAddresses[dsRight] write FAddresses[dsRight];
+
     property SortIndex: Integer read FSortIndex write SetSortIndex;
     property Commands: TFormCommands read FCommands implements IFormCommands;
   protected
@@ -215,10 +371,12 @@ type
     procedure cm_SelectCopyLeftToRight(const {%H-}Params:array of string);
     procedure cm_SelectCopyRightToLeft(const {%H-}Params:array of string);
 
-
     procedure cm_DeleteLeft(const {%H-}Params:array of string);
     procedure cm_DeleteRight(const {%H-}Params:array of string);
     procedure cm_DeleteBoth(const {%H-}Params:array of string);
+
+    procedure cm_CopyPropertiesLeftToRight(const {%H-}Params:array of string);
+    procedure cm_CopyPropertiesRightToLeft(const {%H-}Params:array of string);
   end;
 
 resourcestring
@@ -235,70 +393,69 @@ procedure ShowSyncDirsDlg(FileView1, FileView2: TFileView);
 implementation
 
 uses
-  fMain, uDebug, fDiffer, fSyncDirsPerformDlg, uGlobs, LCLType, LazUTF8, LazFileUtils,
-  uFileSystemFileSource, uFileSourceOperationOptions, DCDateTimeUtils, SyncObjs,
-  uDCUtils, uFileSourceUtil, uFileSourceOperationTypes, uShowForm, uAdministrator,
-  uOSUtils, uLng, uMasks, Math, uClipboard, IntegerList, fMaskInputDlg, uSearchTemplate,
-  SysConst, DCStrUtils, uTypes, uFileSystemDeleteOperation, uFindFiles;
+  fMain, uDebug, fDiffer,
+  fSyncDirsPerformDlg, fSyncDirsSelectPropertiesDlg, fSelectFileProperties,
+  uGlobs, LCLType, LazUTF8, LazFileUtils,
+  uFileSystemFileSource, DCDateTimeUtils,
+  uDCUtils, uFileSourceOperationTypes, uShowForm, uAdministrator,
+  uOSUtils, uLng, Math, uClipboard, fMaskInputDlg,
+  LCLVersion, uTypes, uFileSystemCopyOperation, uFileSystemDeleteOperation, uFindFiles,
+  uFileSourceManager, uFileSourceProperty, uShowMsg;
 
 {$R *.lfm}
 
 const
   GRID_COLUMN_FMT = 'HeaderDG_Column%d_Width';
 
-type
-
-  { TFileSyncRec }
-
-  TFileSyncRec = class
-  private
-    FRelPath: string;
-    FState: TSyncRecState;
-    FAction: TSyncRecState;
-    FFileR, FFileL: TFile;
-    FForm: TfrmSyncDirsDlg;
-  public
-    constructor Create(AForm: TfrmSyncDirsDlg; RelPath: string);
-    destructor Destroy; override;
-    procedure UpdateState(ignoreDate: Boolean);
-  end;
-
-  { TCheckContentThread }
-
-  TCheckContentThread = class(TThread)
-  private
-    FDone: Boolean;
-    FTimer: Integer;
-    FOwner: TfrmSyncDirsDlg;
-    FMutex: TCriticalSection;
-    FStatistics: TFileSourceCopyOperationStatistics;
-  private
-    procedure DoStart;
-    procedure DoFinish;
-    procedure UpdateGrid;
-    procedure ReapplyFilter;
-  protected
-    procedure Execute; override;
-    function RetrieveStatistics: TFileSourceCopyOperationStatistics;
-    procedure UpdateStatistics(var NewStatistics: TFileSourceCopyOperationStatistics);
-    procedure SetProgressBytes(AProgressBar: TKASProgressBar; CurrentBytes: Int64; TotalBytes: Int64);
-  public
-    constructor Create(Owner: TfrmSyncDirsDlg);
-    destructor Destroy; override;
-    property Done: Boolean read FDone;
-  end;
+const
+  LEFT_FILE_INDENTATION = 8;
 
 procedure ShowSyncDirsDlg(FileView1, FileView2: TFileView);
+  function isSupported: Boolean;
+  var
+    leftFS: IFileSource;
+    rightFS: IFileSource;
+  begin
+    Result:= False;
+    leftFS:= FileView1.FileSource;
+    rightFS:= FileView2.FileSource;
+    if NOT (fspSynchronizable in leftFS.GetProperties) then
+      Exit;
+    if NOT (fspSynchronizable in rightFS.GetProperties) then
+      Exit;
+    if NOT TSyncDirsUtil.supportsSyncDirs(leftFS,rightFS) then
+      Exit;
+    Result:= True;
+  end;
+
 begin
   if not Assigned(FileView1) then
     raise Exception.Create('ShowSyncDirsDlg: FileView1=nil');
   if not Assigned(FileView2) then
     raise Exception.Create('ShowSyncDirsDlg: FileView2=nil');
+  if NOT isSupported then begin
+    msgWarning(rsMsgErrNotSupported);
+    Exit;
+  end;
+
   with TfrmSyncDirsDlg.Create(Application, FileView1, FileView2) do
     Show;
 end;
 
 { TDrawGrid }
+
+function TDrawGrid.calcPreferedWidth(const aCol: Integer): Integer;
+var
+  aRow: Integer;
+  currentWidth: Integer;
+begin
+  Result:= 0;
+  for aRow:= GCache.VisibleGrid.Top to GCache.VisibleGrid.Bottom do begin
+    OnGetCellPreferedWidth(self, aCol, aRow, currentWidth);
+    if currentWidth > Result then
+      Result:= currentWidth;
+  end;
+end;
 
 procedure TDrawGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
@@ -310,9 +467,10 @@ begin
     MouseToCell(X, Y, {%H-}C, {%H-}R);
     if (R >= 0) and (R < RowCount) then
     begin
-      if not IsCellSelected[Col, R] then
-        MoveExtend(False, Col, R, False)
-      else begin
+      if not IsCellSelected[Col, R] then begin
+        self.Row:= R;
+        self.ClearSelections;
+      end else begin
         C:= Row;
         PInteger(@Row)^:= R;
         InvalidateRow(C);
@@ -322,251 +480,135 @@ begin
   end;
 end;
 
-{ TCheckContentThread }
-
-procedure TCheckContentThread.DoStart;
-begin
-  with FOwner do
-  begin
-    Timer.Enabled:= True;
-    HeaderDG.Enabled:= False;
-    GroupBox1.Enabled:= False;
-    MainDrawGrid.Enabled:= False;
-    pnlCopyProgress.Visible:= True;
-    ProgressBar.SetProgress(0, 100);
-    pnlDeleteProgress.Visible:= False;
-    lblProgress.Caption:= rsDiffComparing;
-  end;
-  FOwner.pnlProgress.Visible:= True;
-end;
-
-procedure TCheckContentThread.DoFinish;
-begin
-  FOwner.FComparing:= False;
-  FOwner.Timer.Enabled:= False;
-  FOwner.HeaderDG.Enabled:= True;
-  FOwner.TopPanel.Enabled:= True;
-  FOwner.GroupBox1.Enabled:= True;
-  FOwner.MainDrawGrid.Enabled:= True;
-  FOwner.pnlProgress.Visible:= False;
-end;
-
-procedure TCheckContentThread.UpdateGrid;
-begin
-  FOwner.MainDrawGrid.Invalidate;
-  FOwner.UpdateStatusBar;
-end;
-
-procedure TCheckContentThread.ReapplyFilter;
-begin
-  FOwner.FillFoundItemsDG;
-  FOwner.UpdateStatusBar;
-end;
-
-procedure TCheckContentThread.Execute;
-const
-  BUF_LEN = 1024 * 1024;
+procedure TDrawGrid.AutoAdjustColumn(aCol: Integer);
 var
-  Buffer1, Buffer2: PByte;
-  Statistics: TFileSourceCopyOperationStatistics;
+  preferedWidth: Integer;
+  column: TGridColumn;
+begin
+  if NOT Assigned(OnGetColumnPreferedWidth) then
+    Exit;
 
-  function CompareFiles(const FileName1, FileName2: String; Size: Int64): Boolean;
-  var
-    DoneBytes, Count: Int64;
-    File1, File2: TFileStreamEx;
-  begin
-    File1 := TFileStreamEx.Create(FileName1, fmOpenRead or fmShareDenyWrite);
-    try
-      File2 := TFileStreamEx.Create(FileName2, fmOpenRead or fmShareDenyWrite);
-      try
-        DoneBytes := 0;
+  OnGetColumnPreferedWidth(self, aCol, preferedWidth);
+  column:= self.Columns[aCol];
+  if preferedWidth < column.MinSize then
+    preferedWidth:= column.MinSize;
+  column.Width:= preferedWidth;
+end;
 
-        repeat
-          if Size - DoneBytes <= BUF_LEN then
-            Count := Size - DoneBytes
-          else begin
-            Count := BUF_LEN;
-          end;
+{ TSyncDirsDlgStateHelper }
 
-          File1.ReadBuffer(Buffer1^, Count);
-          File2.ReadBuffer(Buffer2^, Count);
+constructor TSyncDirsDlgStateHelper.Create;
+begin
+  self.reset;
+end;
 
-          if (Count <> BUF_LEN) then
-            Result := CompareByte(Buffer1^, Buffer2^, Count) = 0
-          else begin
-            Result := CompareDWord(Buffer1^, Buffer2^, Count div SizeOf(Dword)) = 0;
-          end;
+procedure TSyncDirsDlgStateHelper.enter(const state: TSyncDirsDlgState);
+begin
+  _state:= state;
+  _running:= True;
+end;
 
-          Statistics.DoneBytes += Count;
-          DoneBytes := DoneBytes + Count;
+procedure TSyncDirsDlgStateHelper.stop;
+begin
+  _running:= False;
+end;
 
-          UpdateStatistics(Statistics);
+procedure TSyncDirsDlgStateHelper.reset;
+begin
+  _state:= sddsWaiting;
+  _running:= True;
+end;
 
-        until Terminated or not Result or (DoneBytes >= Size);
-      finally
-        File2.Free;
-      end;
-    finally
-      File1.Free;
-    end;
-  end;
+function TSyncDirsDlgStateHelper.isInState(const state: TSyncDirsDlgState): Boolean;
+begin
+  Result:= (_state=state);
+end;
 
+function TSyncDirsDlgStateHelper.isRunningInState(const state: TSyncDirsDlgState): Boolean;
+begin
+  Result:= _running AND self.isInState(state);
+end;
+
+function TSyncDirsDlgStateHelper.isRunning: Boolean;
+begin
+  Result:= _running AND NOT self.isInState(sddsWaiting);
+end;
+
+{ TSyncDirsDlgProgressHelper }
+
+constructor TSyncDirsDlgProgressHelper.Create(
+  const aIsSize: Boolean;
+  const aPanelControl: TPanel;
+  const aLabelControl: TLabel;
+  const aBarControl: TKASProgressBar);
+begin
+  self.isSize:= aIsSize;
+  self.panelControl:= aPanelControl;
+  self.labelControl:= aLabelControl;
+  self.barControl:= aBarControl;
+end;
+
+procedure TSyncDirsDlgProgressHelper.open(const aCaption: String; const aTotal: Int64);
+begin
+  self.labelControl.Caption:= aCaption;
+  self.caption:= aCaption;
+  self.predefinedCaption:= EmptyStr;
+  self.total:= aTotal;
+  self.done:= 0;
+  self.updateBarControl;
+  self.panelControl.Show;
+end;
+
+procedure TSyncDirsDlgProgressHelper.close;
+begin
+  self.caption:= EmptyStr;
+  self.panelControl.Hide;
+end;
+
+procedure TSyncDirsDlgProgressHelper.update(const aDone: Int64);
+begin
+  self.done:= aDone;
+  self.updateBarControl;
+end;
+
+procedure TSyncDirsDlgProgressHelper.updateBarControl;
 var
-  B: Boolean;
-  I, J: Integer;
-  R: TFileSyncRec;
+  barText : String;
+  labelText : String;
 begin
-  Synchronize(@DoStart);
-  Buffer1:= GetMem(BUF_LEN);
-  Buffer2:= GetMem(BUF_LEN);
-  try
-    if (Buffer1 = nil) or (Buffer2 = nil) then
-      raise EOutOfMemory.Create(SOutOfMemory);
+  if self.caption = EmptyStr then
+    Exit;
 
-    with FOwner do
-    begin
-      Statistics.DoneBytes:= 0;
-      Statistics.TotalBytes:= 0;
-      for I := 0 to FFoundItems.Count - 1 do
-      begin
-        for J := 0 to TStringList(FFoundItems.Objects[I]).Count - 1 do
-        begin
-          if Terminated then Exit;
-          R := TFileSyncRec(TStringList(FFoundItems.Objects[I]).Objects[J]);
-          if Assigned(R) and (R.FState = srsUnknown) then
-          begin
-            Statistics.TotalBytes+= R.FFileL.Size;
-          end;
-        end;
-      end;
-      UpdateStatistics(Statistics);
-    end;
-
-    with FOwner do
-    for I := 0 to FFoundItems.Count - 1 do
-    begin
-      for J := 0 to TStringList(FFoundItems.Objects[I]).Count - 1 do
-      begin
-        if Terminated then Exit;
-        R := TFileSyncRec(TStringList(FFoundItems.Objects[I]).Objects[J]);
-        if Assigned(R) and (R.FState = srsUnknown) then
-        begin
-          try
-            B:= CompareFiles(R.FFileL.FullPath, R.FFileR.FullPath, R.FFileL.Size);
-            if Terminated then Exit;
-            if B then
-            begin
-              Inc(Fequal);
-              Dec(Fnoneq);
-              R.FState := srsEqual
-            end
-            else begin
-              R.FState := srsNotEq;
-            end;
-            if R.FAction = srsUnknown then
-            begin
-              R.FAction := R.FState;
-            end;
-          except
-            on E: Exception do
-              DCDebug('[SyncDirs::CmpContentThread] ' + E.Message);
-          end;
-        end;
-      end;
-    end;
-    FDone := True;
-    Synchronize(@ReapplyFilter);
-  finally
-    Synchronize(@DoFinish);
-    if Assigned(Buffer1) then FreeMem(Buffer1);
-    if Assigned(Buffer2) then FreeMem(Buffer2);
+  if self.isSize then begin
+    {
+      not all FileSources can provide precise statistical information,
+      nor can they accurately calculate the generated size, for example, MultiArchive/7z.
+      so this check has been added to prevent reporting an erroneous progress exceeding 100%
+    }
+    if self.done > self.total then
+      self.total:= self.done + 1;
+    barText := cnvFormatFileSize(self.done, uoscOperation) + '/' + cnvFormatFileSize(self.total, uoscOperation);
+  end else begin
+    {
+      1. defensively prevent exceeding 100%
+      2. for "Delete all empty directories"
+    }
+    if self.done > self.total then
+      self.total:= self.done;
+    barText := IntToStrTS(self.done) + '/' + IntToStrTS(self.total);
   end;
-end;
+  self.barControl.SetProgress(self.done, self.total, barText);
 
-function TCheckContentThread.RetrieveStatistics: TFileSourceCopyOperationStatistics;
-begin
-  FMutex.Acquire;
-  try
-    Result := Self.FStatistics;
-  finally
-    FMutex.Release;
+  {$IFDEF LCLCOCOA}
+  if self.predefinedCaption <> EmptyStr then begin
+    labelText := self.predefinedCaption
+  end else if self.total > 0 then begin
+    labelText := self.caption + ': ' + barText + ' (' + FloatToStrF((self.done / self.total) * 100, ffFixed, 0, 0) + '%)'
+  end else begin
+    labelText := self.caption;
   end;
-end;
-
-procedure TCheckContentThread.UpdateStatistics(var NewStatistics: TFileSourceCopyOperationStatistics);
-begin
-  FMutex.Acquire;
-  try
-    FStatistics := NewStatistics;
-  finally
-    FMutex.Release;
-  end;
-end;
-
-procedure TCheckContentThread.SetProgressBytes(AProgressBar: TKASProgressBar;
-  CurrentBytes: Int64; TotalBytes: Int64);
-var
-  BarText : String;
-begin
-  BarText := cnvFormatFileSize(CurrentBytes, uoscOperation) + '/' + cnvFormatFileSize(TotalBytes, uoscOperation);
-  AProgressBar.SetProgress(CurrentBytes, TotalBytes, BarText );
-end;
-
-constructor TCheckContentThread.Create(Owner: TfrmSyncDirsDlg);
-begin
-  FOwner := Owner;
-  FMutex := TCriticalSection.Create;
-  inherited Create(False);
-end;
-
-destructor TCheckContentThread.Destroy;
-begin
-  inherited Destroy;
-  FMutex.Free;
-end;
-
-{ TFileSyncRec }
-
-constructor TFileSyncRec.Create(AForm: TfrmSyncDirsDlg; RelPath: string);
-begin
-  FForm:= AForm;
-  FRelPath := RelPath;
-end;
-
-destructor TFileSyncRec.Destroy;
-begin
-  FreeAndNil(FFileL);
-  FreeAndNil(FFileR);
-  inherited Destroy;
-end;
-
-procedure TFileSyncRec.UpdateState(ignoreDate: Boolean);
-var
-  FileTimeDiff: Integer;
-begin
-  FState := srsNotEq;
-  if Assigned(FFileR) and not Assigned(FFileL) then
-    FState := FForm.FFileExists
-  else
-  if not Assigned(FFileR) and Assigned(FFileL) then
-    FState := srsCopyRight
-  else begin
-    FileTimeDiff := FileTimeCompare(FFileL.ModificationTime, FFileR.ModificationTime, FForm.FNtfsShift);
-    if ((FileTimeDiff = 0) or ignoreDate) and (FFileL.Size = FFileR.Size) then
-      FState := srsEqual
-    else
-    if not ignoreDate then
-      if FileTimeDiff > 0 then
-        FState := srsCopyRight
-      else
-      if FileTimeDiff < 0 then
-        FState := srsCopyLeft;
-  end;
-  if FForm.chkAsymmetric.Checked and (FState = srsCopyLeft) then
-    FAction := srsDoNothing
-  else begin
-    FAction := FState;
-  end;
+  self.labelControl.Caption := labelText;
+  {$ENDIF}
 end;
 
 { TfrmSyncDirsDlg }
@@ -591,7 +633,7 @@ var
   bTemplate: Boolean;
 begin
   sMask:= cbExtFilter.Text;
-  if ShowMaskInputDlg(rsMarkPlus, rsMaskInput, glsMaskHistory, sMask) then
+  if ShowMaskInputDlg(rsMarkPlus, rsMaskInput, glsSyncMaskHistory, sMask) then
   begin
     bTemplate:= IsMaskSearchTemplate(sMask);
     cbExtFilter.Enabled:= not bTemplate;
@@ -601,13 +643,7 @@ end;
 
 procedure TfrmSyncDirsDlg.btnAbortClick(Sender: TObject);
 begin
-  if Assigned(FOperation) then
-    FOperation.Stop
-  else if FComparing then
-    StopCheckContentThread
-  else begin
-    pnlProgress.Hide;
-  end;
+  self.stopOperation;
 end;
 
 procedure TfrmSyncDirsDlg.btnCompareClick(Sender: TObject);
@@ -615,246 +651,140 @@ begin
   if not IsMaskSearchTemplate(cbExtFilter.Text) then
     InsertFirstItem(Trim(cbExtFilter.Text), cbExtFilter);
   StatusBar1.Panels[0].Text := Format(rsComparingPercent, [0]);
-  StopCheckContentThread;
   Compare;
 end;
 
 procedure TfrmSyncDirsDlg.btnSynchronizeClick(Sender: TObject);
-var
-  OperationType: TFileSourceOperationType;
-  FileExistsOption: TFileSourceOperationOptionFileExists;
-  SymLinkOption: TFileSourceOperationOptionSymLink = fsooslNone;
-
-  function CopyFiles(src, dst: IFileSource; fs: TFiles; Dest: string): Boolean;
+  function getAddressPath(const side: TDoubleSide): String;
   begin
-    if not GetCopyOperationType(Src, Dst, OperationType) then
-    begin
-      MessageDlg(rsMsgErrNotSupported, mtError, [mbOK], 0);
-      Exit(False);
-    end
-    else begin
-      Fs.Path:= fs[0].Path;
-      // Create destination directory
-      Dst.CreateDirectory(ExcludeBackPathDelimiter(Dest));
-      // Determine operation type
-      case OperationType of
-        fsoCopy:
-          begin
-            // Copy within the same file source.
-            FOperation := Src.CreateCopyOperation(
-                           Fs,
-                           Dest) as TFileSourceCopyOperation;
-          end;
-        fsoCopyOut:
-          begin
-            // CopyOut to filesystem.
-            FOperation := Src.CreateCopyOutOperation(
-                           Dst,
-                           Fs,
-                           Dest) as TFileSourceCopyOperation;
-          end;
-        fsoCopyIn:
-          begin
-            // CopyIn from filesystem.
-            FOperation := Dst.CreateCopyInOperation(
-                           Src,
-                           Fs,
-                           Dest) as TFileSourceCopyOperation;
-          end;
-      end;
-      if not Assigned(FOperation) then
-      begin
-        MessageDlg(rsMsgErrNotSupported, mtError, [mbOK], 0);
-        Exit(False);
-      end;
-      FOperation.Elevate:= ElevateAction;
-      TFileSourceCopyOperation(FOperation).SymLinkOption := SymLinkOption;
-      TFileSourceCopyOperation(FOperation).FileExistsOption := FileExistsOption;
-      FOperation.AddUserInterface(FFileSourceOperationMessageBoxesUI);
-      try
-        FOperation.Execute;
-        Result := FOperation.Result = fsorFinished;
-        SymLinkOption := TFileSourceCopyOperation(FOperation).SymLinkOption;
-        FileExistsOption := TFileSourceCopyOperation(FOperation).FileExistsOption;
-        FCopyStatistics.DoneBytes+= TFileSourceCopyOperation(FOperation).RetrieveStatistics.TotalBytes;
-        SetProgressBytes(ProgressBar, FCopyStatistics.DoneBytes, FCopyStatistics.TotalBytes);
-      finally
-        FreeAndNil(FOperation);
-      end;
-    end;
+    Result:= FCmpFileSources[side].CurrentAddress + FCmpFilePaths[side];
   end;
-
 var
-  i,
-  DeleteLeftCount, DeleteRightCount,
-  CopyLeftCount, CopyRightCount: Integer;
-  CopyLeftSize, CopyRightSize: Int64;
-  fsr: TFileSyncRec;
-  DeleteLeft, DeleteRight,
-  CopyLeft, CopyRight: Boolean;
-  DeleteLeftFiles, DeleteRightFiles,
-  CopyLeftFiles, CopyRightFiles: TFiles;
-  Dest: string;
+  synchronizer: TSyncDirsSynchronizer;
+  syncCount: TSyncDirsSyncCount;
+  syncFlags: TSyncDirsSyncFlags;
+  fileSizeVisible: Boolean;
+  fileCountVisible: Boolean;
 begin
-  DeleteLeftCount := 0; DeleteRightCount := 0;
-  CopyLeftCount := 0; CopyRightCount := 0;
-  CopyLeftSize := 0;  CopyRightSize := 0;
+  synchronizer:= TSyncDirsSynchronizer.Create( self, self, FFilteredList, FCmpFileSources, FCmpFilePaths );
+  syncCount:= synchronizer.count;
+  syncFlags:= [];
 
-  for i := 0 to FVisibleItems.Count - 1 do
-    if Assigned(FVisibleItems.Objects[i]) then
-    begin
-      fsr := TFileSyncRec(FVisibleItems.Objects[i]);
-      case fsr.FAction of
-      srsCopyLeft:
-        begin
-          Inc(CopyLeftCount);
-          Inc(CopyLeftSize, fsr.FFileR.Size);
-        end;
-      srsCopyRight:
-        begin
-          Inc(CopyRightCount);
-          Inc(CopyRightSize, fsr.FFileL.Size);
-        end;
-      srsDeleteLeft:
-        begin
-          Inc(DeleteLeftCount);
-        end;
-      srsDeleteRight:
-        begin
-          Inc(DeleteRightCount);
-        end;
-      srsDeleteBoth:
-        begin
-          Inc(DeleteLeftCount);
-          Inc(DeleteRightCount);
-        end;
-      end;
-    end;
   FCopyStatistics.DoneBytes:= 0;
   FDeleteStatistics.DoneFiles:= 0;
-  FCopyStatistics.TotalBytes:= CopyLeftSize + CopyRightSize;
-  FDeleteStatistics.TotalFiles:= DeleteLeftCount + DeleteRightCount;
+  FCopyStatistics.TotalBytes:= syncCount.copySize;
+  FDeleteStatistics.TotalFiles:= syncCount.deleteCount;
 
   with TfrmSyncDirsPerformDlg.Create(Self) do
   try
-    edLeftPath.Text := FCmpFileSourceL.CurrentAddress + FCmpFilePathL;
-    edRightPath.Text := FCmpFileSourceR.CurrentAddress + FCmpFilePathR;
-    if (CopyLeftCount > 0) and
-        GetCopyOperationType(FFileSourceR, FFileSourceL, OperationType) then
+    edLeftPath.Text := getAddressPath(dsLeft);
+    edRightPath.Text := getAddressPath(dsRight);;
+    if syncCount.copyToLeftCount > 0 then
     begin
       chkRightToLeft.Enabled := True;
       chkRightToLeft.Checked := True;
       edLeftPath.Enabled := True;
     end;
-    if (CopyRightCount > 0) and
-        GetCopyOperationType(FFileSourceL, FFileSourceR, OperationType) then
+    if syncCount.copyToRightCount > 0 then
     begin
       chkLeftToRight.Enabled := True;
       chkLeftToRight.Checked := True;
       edRightPath.Enabled := True;
     end;
-    chkDeleteLeft.Enabled := DeleteLeftCount > 0;
+    chkDeleteLeft.Enabled := syncCount.deleteLeftCount > 0;
     chkDeleteLeft.Checked := chkDeleteLeft.Enabled;
-    chkDeleteRight.Enabled := DeleteRightCount > 0;
+    chkDeleteRight.Enabled := syncCount.deleteRightCount > 0;
     chkDeleteRight.Checked := chkDeleteRight.Enabled;
-    chkDeleteLeft.Caption := Format(rsDeleteLeft, [DeleteLeftCount]);
-    chkDeleteRight.Caption := Format(rsDeleteRight, [DeleteRightCount]);
+    chkDeleteLeft.Caption := Format(rsDeleteLeft, [syncCount.deleteLeftCount]);
+    chkDeleteRight.Caption := Format(rsDeleteRight, [syncCount.deleteRightCount]);
     chkLeftToRight.Caption :=
-      Format(rsLeftToRightCopy, [CopyRightCount, cnvFormatFileSize(CopyRightSize, fsfFloat, gFileSizeDigits), IntToStrTS(CopyRightSize)]);
+      Format(rsLeftToRightCopy, [syncCount.copyToRightCount, cnvFormatFileSize(syncCount.copyToRightSize, fsfFloat, gFileSizeDigits), IntToStrTS(syncCount.copyToRightSize)]);
     chkRightToLeft.Caption :=
-      Format(rsRightToLeftCopy, [CopyLeftCount, cnvFormatFileSize(CopyLeftSize, fsfFloat, gFileSizeDigits), IntToStrTS(CopyLeftSize)]);
+      Format(rsRightToLeftCopy, [syncCount.copyToLeftCount, cnvFormatFileSize(syncCount.copyToLeftSize, fsfFloat, gFileSizeDigits), IntToStrTS(syncCount.copyToLeftSize)]);
+    chkVerify.Visible := TSyncDirsUtil.supportsVerify(FCmpFileSources);
+    chkVerify.Checked := gOperationOptionVerify;
+
     if ShowModal = mrOk then
     begin
+      FState.enter(sddsSynchronizing);
       EnableControls(False);
+      SymLinkOption:= fsooslNone;
       if chkConfirmOverwrites.Checked then
         FileExistsOption := fsoofeNone
       else begin
         FileExistsOption := fsoofeOverwrite;
       end;
-      CopyLeft := chkRightToLeft.Checked;
-      CopyRight := chkLeftToRight.Checked;
-      DeleteLeft := chkDeleteLeft.Checked;
-      DeleteRight := chkDeleteRight.Checked;
+      VerifyOption := chkVerify.Checked;
 
-      lblProgress.Caption := rsOperCopying;
-      lblProgressDelete.Caption := rsOperDeleting;
-      ProgressBar.Position:=0;
-      ProgressBarDelete.Position:=0;
-      pnlCopyProgress.Visible:= CopyLeft or CopyRight;
-      pnlDeleteProgress.Visible:= DeleteLeft or DeleteRight;
+      if chkRightToLeft.Checked then
+        Include( syncFlags, sfCopyToLeft );
+      if chkLeftToRight.Checked then
+        Include( syncFlags, sfCopyToRight );
+      if chkDeleteLeft.Checked then
+        Include( syncFlags, sfDeleteLeft );
+      if chkDeleteRight.Checked then
+        Include( syncFlags, sfDeleteRight );
+      if chkDeleteLeftAllEmptyDirs.Checked then
+        Include( syncFlags, sfDeleteLeftAllEmptyDirs );
+      if chkDeleteRightAllEmptyDirs.Checked then
+        Include( syncFlags, sfDeleteRightAllEmptyDirs );
 
-      i := 0;
-      while i < FVisibleItems.Count do
-      begin
-        CopyLeftFiles := TFiles.Create('');
-        CopyRightFiles := TFiles.Create('');
-        DeleteLeftFiles := TFiles.Create('');
-        DeleteRightFiles := TFiles.Create('');
-        if FVisibleItems.Objects[i] <> nil then
-          repeat
-            fsr := TFileSyncRec(FVisibleItems.Objects[i]);
-            Dest := fsr.FRelPath;
-            case fsr.FAction of
-            srsCopyRight:
-              if CopyRight then CopyRightFiles.Add(fsr.FFileL.Clone);
-            srsCopyLeft:
-              if CopyLeft then CopyLeftFiles.Add(fsr.FFileR.Clone);
-            srsDeleteRight:
-              if DeleteRight then DeleteRightFiles.Add(fsr.FFileR.Clone);
-            srsDeleteLeft:
-              if DeleteLeft then DeleteLeftFiles.Add(fsr.FFileL.Clone);
-            srsDeleteBoth:
-              begin
-                if DeleteRight then DeleteRightFiles.Add(fsr.FFileR.Clone);
-                if DeleteLeft then DeleteLeftFiles.Add(fsr.FFileL.Clone);
-              end;
-            end;
-            i := i + 1;
-          until (i = FVisibleItems.Count) or (FVisibleItems.Objects[i] = nil);
-        i := i + 1;
-        if CopyLeftFiles.Count > 0 then
-        begin
-          if not CopyFiles(FCmpFileSourceR, FCmpFileSourceL, CopyLeftFiles,
-            FCmpFilePathL + Dest) then Break;
-        end else CopyLeftFiles.Free;
-        if CopyRightFiles.Count > 0 then
-        begin
-          if not CopyFiles(FCmpFileSourceL, FCmpFileSourceR, CopyRightFiles,
-            FCmpFilePathR + Dest) then Break;
-        end else CopyRightFiles.Free;
-        if DeleteLeftFiles.Count > 0 then
-        begin
-          if not DeleteFiles(FCmpFileSourceL, DeleteLeftFiles) then Break;
-        end
-        else DeleteLeftFiles.Free;
-        if DeleteRightFiles.Count > 0 then
-        begin
-          if not DeleteFiles(FCmpFileSourceR, DeleteRightFiles) then Break;
-        end
-        else DeleteRightFiles.Free;
-        if not pnlProgress.Visible then Break;
-      end;
-      EnableControls(True);
-      btnCompare.Click;
+      fileSizeVisible:= (sfCopyToLeft in syncFlags) or (sfCopyToRight in syncFlags);
+      fileCountVisible:= (sfDeleteLeft in syncFlags) or (sfDeleteRight in syncFlags) or
+                         (sfDeleteLeftAllEmptyDirs in syncFlags) or (sfDeleteRightAllEmptyDirs in syncFlags);
+
+      if fileSizeVisible then
+        FFileSizeProgressHelper.open(rsOperCopying, syncCount.copySize)
+      else
+        FFileSizeProgressHelper.close;
+      if fileCountVisible then
+        FFileCountProgressHelper.open(rsOperDeleting, syncCount.deleteCount)
+      else
+        FFileCountProgressHelper.close;
+
+      synchronizer.sync( syncFlags );
     end;
   finally
+    if FState.isInState(sddsSynchronizing) then begin
+      FFileSizeProgressHelper.close;
+      FFileCountProgressHelper.close;
+      EnableControls(True);
+      FState.reset;
+      btnCompare.Click;
+    end;
+    synchronizer.Free;
     Free;
   end;
 end;
 
-procedure TfrmSyncDirsDlg.edPath1AcceptDirectory(Sender: TObject;
-  var Value: String);
+procedure TfrmSyncDirsDlg.edPath1AcceptDirectory(Sender: TObject; var Value: String);
+var
+  side: TDoubleSide;
 begin
   if Sender = edPath1 then
-  begin
-    FFileSourceL := TFileSystemFileSource.GetFileSource;
-    FAddressL := '';
-  end
-  else if Sender = edPath2 then
-  begin
-    FFileSourceR := TFileSystemFileSource.GetFileSource;
-    FAddressR := '';
-  end;
+    side:= dsLeft
+  else
+    side:= dsRight;
+  FFileSources[side] := TFileSystemFileSource.GetFileSource;
+  FAddresses[side] := '';
+end;
+
+procedure TfrmSyncDirsDlg.MainDrawGridMouseUp(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  c, r: Integer;
+begin
+  if Button <> mbLeft then
+    Exit;
+
+  MainDrawGrid.MouseToCell(X, Y, c, r);
+  if (r < 0) or (r >= FFilteredList.Count)
+  or (x - 2 < hCols[3].Left)
+  or (x - 2 > hCols[3].Left + hCols[3].Width)
+  then
+    Exit;
+
+  toggleSelectionAction;
 end;
 
 procedure TfrmSyncDirsDlg.RestoreProperties(Sender: TObject);
@@ -863,20 +793,20 @@ var
 begin
   with HeaderDG.Columns do
   begin
-    for Index := 0 to Count - 1 do
+    for Index := 0 to Count - 2 do
       Items[Index].Width:= StrToIntDef(FIniPropStorage.StoredValue[Format(GRID_COLUMN_FMT, [Index])], Items[Index].Width);
   end;
   RecalcHeaderCols;
 end;
 
-procedure TfrmSyncDirsDlg.FormClose(Sender: TObject;
-  var CloseAction: TCloseAction);
+procedure TfrmSyncDirsDlg.FormClose(Sender: TObject; var CloseAction: TCloseAction);
 var
   Index: Integer;
 begin
-  StopCheckContentThread;
+  checkContentThreadStop;
   CloseAction := caFree;
   { settings }
+  gSyncDirsEmptyDirs            := chkEmptyDir.Checked;
   gSyncDirsSubdirs              := chkSubDirs.Checked;
   gSyncDirsAsymmetric           := chkAsymmetric.Checked and gSyncDirsAsymmetricSave;
   gSyncDirsIgnoreDate           := chkIgnoreDate.Checked;
@@ -894,32 +824,18 @@ begin
   end;
   if chkByContent.Enabled then
     gSyncDirsByContent          := chkByContent.Checked;
-  glsMaskHistory.Assign(cbExtFilter.Items);
+  glsSyncMaskHistory.Assign(cbExtFilter.Items);
 
   with HeaderDG.Columns do
   begin
-    for Index := 0 to Count - 1 do
+    for Index := 0 to Count - 2 do
       FIniPropStorage.StoredValue[Format(GRID_COLUMN_FMT, [Index])]:= IntToStr(Items[Index].Width);
   end;
 end;
 
 procedure TfrmSyncDirsDlg.FormCloseQuery(Sender: TObject; var CanClose: boolean);
 begin
-  if Assigned(FOperation) then
-  begin
-    FOperation.Stop;
-    CanClose := False;
-  end
-  else if FScanning then
-  begin
-    FCancel := True;
-    CanClose := False;
-  end
-  else if FComparing then
-  begin
-    CanClose := False;
-    StopCheckContentThread;
-  end;
+  CanClose:= NOT self.stopOperation;
 end;
 
 procedure TfrmSyncDirsDlg.FormCreate(Sender: TObject);
@@ -934,14 +850,27 @@ begin
   begin
     FIniPropStorage.StoredValues.Add.DisplayName:= Format(GRID_COLUMN_FMT, [Index]);
   end;
+  HeaderDG.OnGetColumnPreferedWidth:= @HeaderDGGetColumnPreferedWidth;
 
   {$IFDEF LCLCOCOA}
   pnlProgress.Color:=clBtnHighlight;
   {$ENDIF}
+  MainDrawGrid.SelectedColor:= gColors.SyncDirs^.SelectedColor;
+  MainDrawGrid.OnGetCellPreferedWidth:= @MainDrawGridGetCellPreferedWidth;
 
-  lblProgress.Caption    := rsOperCopying;
-  lblProgressDelete.Caption   := rsOperDeleting;
+  FFileSizeProgressHelper:= TSyncDirsDlgProgressHelper.Create(
+    True,
+    pnlFileSizeProgress,
+    lblFileSizeProgress,
+    pbFileSizeProgress);
+  FFileCountProgressHelper:= TSyncDirsDlgProgressHelper.Create(
+    False,
+    pnlFileCountProgress,
+    lblFileCountProgress,
+    pbFileCountProgress);
+
   { settings }
+  chkEmptyDir.Checked    := gSyncDirsEmptyDirs;
   chkSubDirs.Checked     := gSyncDirsSubdirs;
   chkAsymmetric.Checked  := gSyncDirsAsymmetric;
   chkByContent.Checked   := gSyncDirsByContent and chkByContent.Enabled;
@@ -955,108 +884,144 @@ begin
   sbSingles.Down         := gSyncDirsShowFilterSingles;
   if gSyncDirsFileMaskSave = False then
   begin
-    Index := glsMaskHistory.IndexOf(gSyncDirsFileMask);
+    Index := glsSyncMaskHistory.IndexOf(gSyncDirsFileMask);
     if Index <> -1 then
-      glsMaskHistory.Move(Index, 0)
+      glsSyncMaskHistory.Move(Index, 0)
     else
-      glsMaskHistory.Insert(0, gSyncDirsFileMask);
+      glsSyncMaskHistory.Insert(0, gSyncDirsFileMask);
   end;
-  cbExtFilter.Items.Assign(glsMaskHistory);
+  cbExtFilter.Items.Assign(glsSyncMaskHistory);
   cbExtFilter.Text       := gSyncDirsFileMask;
 
   HMSync := HotMan.Register(Self, HotkeysCategory);
   HMSync.RegisterActionList(ActionList);
   FCommands := TFormCommands.Create(Self, ActionList);
+
+{$IFDEF DARWIN}
+  self.BorderIcons:= self.BorderIcons - [biMinimize];
+{$ENDIF}
 end;
 
 procedure TfrmSyncDirsDlg.FormResize(Sender: TObject);
 begin
-  ProgressBar.Width:= ClientWidth div 3;
-  ProgressBarDelete.Width:= ProgressBar.Width;
+  pbFileSizeProgress.Width:= ClientWidth div 3;
+  pbFileCountProgress.Width:= pbFileSizeProgress.Width;
+end;
+
+procedure TfrmSyncDirsDlg.MainDrawGridGetCellPreferedWidth(
+  const Sender: TObject;
+  const aCol: Integer;
+  const aRow: Integer;
+  var preferedWidth: Integer);
+var
+  rec: TSyncRec;
+  s: String;
+begin
+  preferedWidth:= 0;
+  rec:= FFilteredList.getSyncRec(aRow);
+  if rec.isDir then
+    Exit;
+
+  s:= getDisplayText(aCol, aRow);
+  if s = EmptyStr then
+    Exit;
+
+  preferedWidth:= MainDrawGrid.Canvas.TextWidth(s);
+  case aCol of
+    0: Inc(preferedWidth, 2 + LEFT_FILE_INDENTATION + 2);
+    1, 5: Inc(preferedWidth, 2 + 8);
+    2, 4: Inc(preferedWidth, 2 + 2);
+  end;
 end;
 
 procedure TfrmSyncDirsDlg.MainDrawGridDblClick(Sender: TObject);
 var
   r, x: Integer;
-  sr: TFileSyncRec;
+  rec: TSyncRec;
 begin
   r := MainDrawGrid.Row;
-  if (r < 0) or (r >= FVisibleItems.Count) then Exit;
+  if (r < 0) or (r >= FFilteredList.Count) then Exit;
   x := MainDrawGrid.ScreenToClient(Mouse.CursorPos).X;
   if (x > hCols[3].Left) and (x < hCols[3].Left + hCols[3].Width) then Exit;
-  sr := TFileSyncRec(FVisibleItems.Objects[r]);
-  if not Assigned(sr)
-  or not Assigned(sr.FFileR) or not Assigned(sr.FFileL) or (sr.FState = srsEqual)
-  then
+  rec := FFilteredList.getSyncRec(r);
+  if rec.isDir or NOT rec.hasFilesOnBothSides or (rec.state = srsEqual) then
     Exit;
-  PrepareToolData(FFileSourceL, sr.FFileL, FFileSourceR, sr.FFileR, @ShowDifferByGlobList);
+  PrepareToolData(self.leftFS, rec.leftFile, self.rightFS, rec.rightFile, @ShowDifferByGlobList);
 end;
 
 procedure TfrmSyncDirsDlg.MainDrawGridDrawCell(Sender: TObject; aCol,
   aRow: Integer; aRect: TRect; aState: TGridDrawState);
 var
-  r: TFileSyncRec;
+  rec: TSyncRec;
   x: Integer;
   s: string;
 begin
-  if (FVisibleItems = nil) or (aRow >= FVisibleItems.Count) then Exit;
+  if (FFilteredList = nil) or (aRow >= FFilteredList.Count) then Exit;
   with MainDrawGrid.Canvas do
   begin
-    r := TFileSyncRec(FVisibleItems.Objects[aRow]);
-    if r = nil then
+    rec := FFilteredList.getSyncRec(aRow);
+    if rec.isDir then
     begin
-      Brush.Color := clBtnFace;
+      if gdSelected in aState then begin
+        Brush.Color:= gColors.SyncDirs^.DirSelectedColor
+      end else begin
+        {$IFDEF DARWIN}
+        Brush.Color := clInfoBk;
+        {$ELSE}
+        Brush.Color := clBtnFace;
+        {$ENDIF}
+      end;
       FillRect(aRect);
       Font.Bold := True;
       Font.Color := clWindowText;
       with hCols[0] do
-        TextRect(Rect(Left, aRect.Top, Left + Width, aRect.Bottom),
-          Left + 2, aRect.Top + 2, FVisibleItems[aRow]);
+        TextRect(Rect(Left, aRect.Top, hCols[3].Left, aRect.Bottom),
+          Left + 2, aRect.Top + 2, FFilteredList.path(aRow));
     end else begin
       with gColors.SyncDirs^ do
       begin
-        case r.FState of
-        srsNotEq:       Font.Color := UnknownColor;
-        srsCopyLeft:    Font.Color := RightColor;
-        srsCopyRight:   Font.Color := LeftColor;
-        srsDeleteLeft:  Font.Color := LeftColor;
-        srsDeleteRight: Font.Color := RightColor;
-        else Font.Color := clWindowText;
+        case rec.state of
+          srsNotEq:       Font.Color := UnknownColor;
+          srsCopyToLeft:  Font.Color := RightColor;
+          srsCopyToRight: Font.Color := LeftColor;
+          srsDeleteLeft:  Font.Color := LeftColor;
+          srsDeleteRight: Font.Color := RightColor;
+          else Font.Color := clWindowText;
         end;
       end;
-      if Assigned(r.FFileL) then
+      if rec.hasLeftFile then
       begin
         with hCols[0] do
           TextRect(Rect(Left, aRect.Top, Left + Width, aRect.Bottom),
-            Left + 2, aRect.Top + 2, FVisibleItems[aRow]);
-        s := IntToStrTS(r.FFileL.Size);
+            Left + 2 + LEFT_FILE_INDENTATION, aRect.Top + 2, getDisplayText(0, aRow));
         with hCols[1] do begin
+          s := getDisplayText(1, aRow);
           x := Left + Width - 8 - TextWidth(s);
           TextRect(Rect(Left, aRect.Top, Left + Width, aRect.Bottom),
             x, aRect.Top + 2, s);
         end;
-        s := FormatDateTime(gDateTimeFormatSync, r.FFileL.ModificationTime);
         with hCols[2] do
           TextRect(Rect(Left, aRect.Top, Left + Width, aRect.Bottom),
-            Left + 2, aRect.Top + 2, s)
+            Left + 2, aRect.Top + 2, getDisplayText(2, aRow))
       end;
-      if Assigned(r.FFileR) then
+      if rec.hasRightFile then
       begin
-        TextOut(hCols[6].Left + 2, aRect.Top + 2, FVisibleItems[aRow]);
-        s := IntToStrTS(r.FFileR.Size);
+        TextOut(hCols[6].Left + 2, aRect.Top + 2, getDisplayText(6, aRow));
         with hCols[5] do begin
+          s := getDisplayText(5, aRow);
           x := Left + Width - 8 - TextWidth(s);
           TextRect(Rect(Left, aRect.Top, Left + Width, aRect.Bottom),
             x, aRect.Top + 2, s);
         end;
-        s := FormatDateTime(gDateTimeFormatSync, r.FFileR.ModificationTime);
         with hCols[4] do
           TextRect(Rect(Left, aRect.Top, Left + Width, aRect.Bottom),
-            Left + 2, aRect.Top + 2, s)
+            Left + 2, aRect.Top + 2, getDisplayText(4, aRow))
       end;
+    end;
+    if rec.isFile or (rec.state<>srsDoNothing) then begin
       ImageList1.Draw(MainDrawGrid.Canvas,
         hCols[3].Left + (hCols[3].Width - ImageList1.Width) div 2 - 2,
-        (aRect.Top + aRect.Bottom - ImageList1.Height - 1) div 2, Ord(r.FAction));
+        (aRect.Top + aRect.Bottom - ImageList1.Height - 1) div 2, Ord(rec.action));
     end;
   end;
 end;
@@ -1068,9 +1033,11 @@ var
 begin
   case Key of
     VK_SPACE:
-      UpdateSelection(MainDrawGrid.Row);
+      begin
+        toggleSelectionAction;
+        Key:= 0;
+      end;
     VK_A:
-    begin
       if (Shift = [ssModifier]) then
       begin
         ASelection.Top:= 0;
@@ -1078,48 +1045,30 @@ begin
         ASelection.Right:= MainDrawGrid.ColCount - 1;
         ASelection.Bottom:= MainDrawGrid.RowCount - 1;
         MainDrawGrid.Selection:= ASelection;
+        Key:= 0;
       end;
-    end;
-    VK_C:
-      if (Shift = [ssModifier]) then
-      begin
-        CopyToClipboard;
-      end;
+    VK_C,
     VK_INSERT:
       if (Shift = [ssModifier]) then
       begin
         CopyToClipboard;
+        Key:= 0;
       end;
   end;
 end;
 
-procedure TfrmSyncDirsDlg.MainDrawGridMouseDown(Sender: TObject;
-  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-var
-  c, r: Integer;
-begin
-  MainDrawGrid.MouseToCell(X, Y, c, r);
-  if (r < 0) or (r >= FVisibleItems.Count)
-  or (x - 2 < hCols[3].Left)
-  or (x - 2 > hCols[3].Left + hCols[3].Width)
-  then
-    Exit;
-  UpdateSelection(R);
-end;
-
 procedure TfrmSyncDirsDlg.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
+var
+  noOperation: Boolean;
 begin
-  if Key = VK_ESCAPE then
-  begin
-    Key := 0;
-    if FScanning then
-      FCancel := True
-    else if FComparing then
-      StopCheckContentThread
-    else
-      Close;
-  end;
+  if Key <> VK_ESCAPE then
+    Exit;
+
+  Key := 0;
+  noOperation:= NOT self.stopOperation;
+  if noOperation then
+    Close;
 end;
 
 procedure TfrmSyncDirsDlg.HeaderDGHeaderClick(Sender: TObject;
@@ -1131,40 +1080,118 @@ end;
 
 procedure TfrmSyncDirsDlg.HeaderDGHeaderSizing(sender: TObject;
   const IsColumn: boolean; const aIndex, aSize: Integer);
+var
+  column: TGridColumn;
 begin
+  column:= HeaderDG.Columns[aIndex];
+  if aSize < column.MinSize then
+    column.Width:= column.MinSize;
   RecalcHeaderCols;
   MainDrawGrid.Invalidate;
 end;
 
+procedure TfrmSyncDirsDlg.HeaderDGHeaderSized(Sender: TObject;
+  IsColumn: Boolean; Index: Integer);
+var
+  column: TGridColumn;
+begin
+  column:= HeaderDG.Columns[Index];
+  if column.Width < column.MinSize then
+    column.Width:= column.MinSize;
+  RecalcHeaderCols;
+  MainDrawGrid.Invalidate;
+end;
+
+procedure TfrmSyncDirsDlg.HeaderDGGetColumnPreferedWidth(
+  const Sender: TObject;
+  const aCol: Integer;
+  var preferedWidth: Integer);
+begin
+  preferedWidth:= MainDrawGrid.calcPreferedWidth(aCol);
+end;
+
 procedure TfrmSyncDirsDlg.FilterSpeedButtonClick(Sender: TObject);
 begin
-  FillFoundItemsDG
+  FillFoundItemsDG;
 end;
 
 procedure TfrmSyncDirsDlg.MenuItemViewClick(Sender: TObject);
 var
   r: Integer;
   f: TFile = nil;
-  sr: TFileSyncRec;
+  rec: TSyncRec;
 begin
   r := MainDrawGrid.Row;
-  if (r < 0) or (r >= FVisibleItems.Count) then Exit;
-  sr := TFileSyncRec(FVisibleItems.Objects[r]);
-  if Assigned(sr) then
+  if (r < 0) or (r >= FFilteredList.Count) then Exit;
+  rec := FFilteredList.getSyncRec(r);
+  if rec.isFile then
   begin
     if Sender = MenuItemViewLeft then
-      f := sr.FFileL
+      f := rec.leftFile
     else if Sender = MenuItemViewRight then begin
-      f := sr.FFileR;
+      f := rec.rightFile;
     end;
     if Assigned(f) then ShowViewerByGlob(f.FullPath);
   end;
 end;
 
 procedure TfrmSyncDirsDlg.pmGridMenuPopup(Sender: TObject);
+  procedure calcSelection;
+  var
+    fromIndex: Integer;
+    toIndex: Integer;
+  begin
+    if MainDrawGrid.HasMultiSelection then
+      Exit;
+    if MainDrawGrid.Selection.Height>0 then
+      Exit;
+
+    fromIndex:= MainDrawGrid.Row;
+    toIndex:= FFilteredList.lastFileInCurrentDir( fromIndex );
+    MainDrawGrid.Selection:= TGridRect.Create(0,fromIndex,3,toIndex);
+  end;
+
+  procedure enableMenuItems;
+  var
+    indexes: TIntegerList;
+    hasBothWithinSameRec: Boolean;
+    leftCount: Integer;
+    rightCount: Integer;
+    hasLeft: Boolean;
+    hasRight: Boolean;
+    hasBoth: Boolean;
+    enableCopyProperties: Boolean;
+  begin
+    indexes:= self.createSelectionIndexes;
+    FFilteredList.countLeftRight(indexes, leftCount, rightCount);
+    hasBothWithinSameRec:= FFilteredList.countBothSides(indexes) > 0;
+    indexes.Free;
+
+    hasLeft:= (leftCount > 0);
+    hasRight:= (rightCount > 0);
+    hasBoth:= hasLeft AND hasRight;
+
+    enableCopyProperties:= hasBothWithinSameRec;
+    if enableCopyProperties then
+      enableCopyProperties:= TSyncDirsUtil.supportsCopyProperties(FFileSources);
+
+    miSelectCopyLeftToRight.Enabled:= hasLeft;
+    miSelectCopyRightToLeft.Enabled:= hasRight;
+    MenuItemViewLeft.Enabled:= hasLeft;
+    MenuItemViewRight.Enabled:= hasRight;
+    MenuItemCompare.Enabled:= hasBothWithinSameRec;
+    miCopyPropertiesLeftToRight.Enabled:= enableCopyProperties;
+    miCopyPropertiesRightToLeft.Enabled:= enableCopyProperties;
+    miSelectDeleteLeft.Enabled := hasLeft;
+    miSelectDeleteRight.Enabled := hasRight;
+    miSelectDeleteBoth.Enabled := hasBoth;
+    miDeleteLeft.Enabled := hasLeft;
+    miDeleteRight.Enabled := hasRight;
+    miDeleteBoth.Enabled := hasBoth;
+  end;
 begin
-  miSelectDeleteLeft.Visible := not chkAsymmetric.Checked;
-  miSelectDeleteBoth.Visible := not chkAsymmetric.Checked;
+  calcSelection;
+  enableMenuItems;
 end;
 
 procedure TfrmSyncDirsDlg.TimerTimer(Sender: TObject);
@@ -1172,45 +1199,104 @@ var
   CopyStatistics: TFileSourceCopyOperationStatistics;
   DeleteStatistics: TFileSourceDeleteOperationStatistics;
 begin
-  if Assigned(FOperation) then
-  begin
-    if (FOperation is TFileSourceCopyOperation) then
-    begin
+  if Assigned(FOperation) then begin
+    if (FOperation is TFileSourceCopyOperation) then begin
       CopyStatistics:= TFileSourceCopyOperation(FOperation).RetrieveStatistics;
-      SetProgressBytes(ProgressBar, FCopyStatistics.DoneBytes +
-                       CopyStatistics.DoneBytes, FCopyStatistics.TotalBytes);
-    end
-    else if (FOperation is TFileSourceDeleteOperation) then
-    begin
+      FFileSizeProgressHelper.done:= FCopyStatistics.DoneBytes + CopyStatistics.DoneBytes;
+    end else if (FOperation is TFileSourceDeleteOperation) then begin
       DeleteStatistics:= TFileSourceDeleteOperation(FOperation).RetrieveStatistics;
-      SetProgressFiles(ProgressBarDelete, FDeleteStatistics.DoneFiles +
-                       DeleteStatistics.DoneFiles, FDeleteStatistics.TotalFiles);
+      FFileCountProgressHelper.done:= FDeleteStatistics.DoneFiles + DeleteStatistics.DoneFiles;
     end;
-  end
-  else if Assigned(CheckContentThread) then
-  begin
-    with TCheckContentThread(CheckContentThread) do
-    begin
-      Inc(FTimer);
-      CopyStatistics:= RetrieveStatistics;
-      if (FTimer mod 5 = 0) then UpdateGrid;
-      SetProgressBytes(ProgressBar, CopyStatistics.DoneBytes, CopyStatistics.TotalBytes);
-    end;
+  end;
+
+  if FState.isRunningInState(sddsCheckingContent) then begin
+    CopyStatistics:= FCheckContentThread.RetrieveStatistics;
+    checkContentThreadUpdateStat(CopyStatistics.DoneBytes, CopyStatistics.TotalBytes);
+  end;
+
+  FFileSizeProgressHelper.updateBarControl;
+  FFileCountProgressHelper.updateBarControl;
+end;
+
+function TfrmSyncDirsDlg.createCompareOption: TSyncDirsCompareOption;
+var
+  flags: TSyncDirsCompareFlags;
+begin
+  flags:= [];
+  if self.chkOnlySelected.Checked then
+    Include( flags, TSyncDirsCompareFlag.cfOnlySelected );
+  if self.chkEmptyDir.Checked then
+    Include( flags, TSyncDirsCompareFlag.cfEmptyDirs );
+  if self.chkAsymmetric.Checked then
+    Include( flags, TSyncDirsCompareFlag.cfAsymmetric );
+  if self.chkSubDirs.Checked then
+    Include( flags, TSyncDirsCompareFlag.cfSubdirs );
+  if self.chkByContent.Checked then
+    Include( flags, TSyncDirsCompareFlag.cfByContent );
+  if self.chkIgnoreDate.Checked then
+    Include( flags, TSyncDirsCompareFlag.cfIgnoreDate );
+
+  if TSyncDirsUtil.isBothFileSystemFileSource(FFileSources) then begin
+    if gNtfsHourTimeDelay and NtfsHourTimeDelay(self.edPath1.Text, self.edPath2.Text) then
+      Include( flags, TSyncDirsCompareFlag.cfNtfsShift );
+  end;
+
+  Result:= TSyncDirsCompareOption.Create( flags );
+end;
+
+function TfrmSyncDirsDlg.createFilterFlags: TFilterFlags;
+begin
+  Result:= [];
+  if self.sbCopyRight.Down then
+    Include( Result, TSyncDirsFilterFlag.ffCopyRight );
+  if self.sbCopyLeft.Down then
+    Include( Result, TSyncDirsFilterFlag.ffCopyLeft );
+  if self.sbEqual.Down then
+    Include( Result, TSyncDirsFilterFlag.ffEqual );
+  if self.sbNotEqual.Down then
+    Include( Result, TSyncDirsFilterFlag.ffNotEqual );
+  if self.sbUnknown.Down then
+    Include( Result, TSyncDirsFilterFlag.ffUnknown );
+  if self.sbDuplicates.Down then
+    Include( Result, TSyncDirsFilterFlag.ffDuplicate );
+  if self.sbSingles.Down then
+    Include( Result, TSyncDirsFilterFlag.ffSingle );
+end;
+
+function TfrmSyncDirsDlg.createSelectionIndexes: TIntegerList;
+var
+  i: Integer;
+begin
+  Result:= TIntegerList.Create;
+  for i:= 0 to self.MainDrawGrid.RowCount-1 do begin
+    if MainDrawGrid.IsCellSelected[0,i] then
+      Result.Add( i );
   end;
 end;
 
 procedure TfrmSyncDirsDlg.SetSortIndex(AValue: Integer);
+  function getSortIndicator: String;
+  begin
+    {$IF DEFINED(MSWINDOWS) or DEFINED(DARWIN)}
+    if FSortDesc then Result:= '↓' else Result:= '↑';
+    {$ELSE}
+    if FSortDesc then Result:= '↑' else Result:= '↓';
+    {$ENDIF}
+  end;
+
 var
   s: string;
 begin
+  FSortService.sortIndex := AValue;
   if AValue = FSortIndex then
   begin
     s := HeaderDG.Columns[AValue].Title.Caption;
     UTF8Delete(s, 1, 1);
     FSortDesc := not FSortDesc;
-    if FSortDesc then s := '↑' + s else s := '↓' + s;
+    FSortService.sortDesc := FSortDesc;
+    s := getSortIndicator() + s;
     HeaderDG.Columns[AValue].Title.Caption := s;
-    SortFoundItems;
+    FSortService.sortTree(FFullTree);
     FillFoundItemsDG;
   end else begin
     if FSortIndex >= 0 then
@@ -1221,75 +1307,38 @@ begin
     end;
     FSortIndex := AValue;
     FSortDesc := False;
+    FSortService.sortDesc := FSortDesc;
     with HeaderDG.Columns[FSortIndex].Title do
-      Caption := '↓' + Caption;
-    SortFoundItems;
+      Caption := getSortIndicator() + Caption;
+    FSortService.sortTree(FFullTree);
     FillFoundItemsDG;
   end;
-end;
-
-procedure TfrmSyncDirsDlg.ClearFoundItems;
-var
-  i, j: Integer;
-begin
-  for i := 0 to FFoundItems.Count - 1 do
-    with TStringList(FFoundItems.Objects[i]) do
-    begin
-      for j := 0 to Count - 1 do
-        Objects[j].Free;
-      Clear;
-    end;
-  FFoundItems.Clear;
 end;
 
 procedure TfrmSyncDirsDlg.Compare;
 begin
   TopPanel.Enabled := False;
   try
-    ClearFoundItems;
+    FFullTree.Clear;
+    FCompareOption.Free;
+    FCompareOption:= self.createCompareOption;
     MainDrawGrid.RowCount := 0;
     ScanDirs;
     MainDrawGrid.SetFocus;
   finally
-    TopPanel.Enabled := not FComparing;
+    TopPanel.Enabled := NOT FState.isRunningInState(sddsCheckingContent);
   end;
 end;
 
 procedure TfrmSyncDirsDlg.FillFoundItemsDG;
-
-  procedure CalcStat;
-  var
-    i: Integer;
-    r: TFileSyncRec;
-  begin
-    Ftotal := 0;
-    Fequal := 0;
-    Fnoneq := 0;
-    FuniqueL := 0;
-    FuniqueR := 0;
-    for i := 0 to FVisibleItems.Count - 1 do
-    begin
-      r := TFileSyncRec(FVisibleItems.Objects[i]);
-      if Assigned(r) then
-      begin
-        Inc(Ftotal);
-        if Assigned(r.FFileL) and not Assigned(r.FFileR) then Inc(FuniqueL) else
-        if Assigned(r.FFileR) and not Assigned(r.FFileL) then Inc(FuniqueR);
-        if r.FState = srsEqual then Inc(Fequal) else
-        if r.FState = srsNotEq then Inc(Fnoneq) else
-        if Assigned(r.FFileL) and Assigned(r.FFileR) then Inc(Fnoneq);
-      end;
-    end;
-  end;
-
 begin
   InitVisibleItems;
   MainDrawGrid.ColCount := 1;
-  MainDrawGrid.RowCount := FVisibleItems.Count;
+  MainDrawGrid.RowCount := FFilteredList.Count;
   MainDrawGrid.Invalidate;
-  CalcStat;
+  FFilteredCountRec:= FFilteredList.getCountRec;
   UpdateStatusBar;
-  if FVisibleItems.Count > 0 then
+  if FFullTree.Count > 0 then
   begin
     btnCompare.Default := False;
     btnSynchronize.Enabled := True;
@@ -1302,60 +1351,8 @@ begin
 end;
 
 procedure TfrmSyncDirsDlg.InitVisibleItems;
-var
-  i, j: Integer;
-  AFilter: record
-    copyLeft, copyRight, eq, neq, unkn: Boolean;
-    dup, single: Boolean;
-  end;
-  r: TFileSyncRec;
-
 begin
-  if Assigned(FVisibleItems) then
-    FVisibleItems.Clear
-  else begin
-    FVisibleItems := TStringListEx.Create;
-    FVisibleItems.CaseSensitive := FileNameCaseSensitive;
-  end;
-  { init filter }
-  with AFilter do
-  begin
-    copyLeft := sbCopyLeft.Down;
-    copyRight := sbCopyRight.Down;
-    eq := sbEqual.Down;
-    neq := sbNotEqual.Down;
-    unkn := sbUnknown.Down;
-    dup := sbDuplicates.Down;
-    single := sbSingles.Down;
-  end;
-  for i := 0 to FFoundItems.Count - 1 do
-  begin
-    if FFoundItems[i] <> '' then
-      FVisibleItems.Add(AppendPathDelim(FFoundItems[i]));
-    with TStringList(FFoundItems.Objects[i]) do
-      for j := 0 to Count - 1 do
-      begin
-        { check filter }
-        r := TFileSyncRec(Objects[j]);
-        if ((Assigned(r.FFileL) <> Assigned(r.FFileR)) and AFilter.single or
-           (Assigned(r.FFileL) = Assigned(r.FFileR)) and AFilter.dup)
-           and
-           ((r.FState = srsCopyLeft) and AFilter.copyLeft or
-            (r.FState = srsCopyRight) and AFilter.copyRight or
-            (r.FState = srsDeleteLeft) and AFilter.copyRight or
-            (r.FState = srsDeleteRight) and AFilter.copyLeft or
-            (r.FState = srsEqual) and AFilter.eq or
-            (r.FState = srsNotEq) and AFilter.neq or
-            (r.FState = srsUnknown) and AFilter.unkn)
-        then
-          FVisibleItems.AddObject(Strings[j], Objects[j]);
-      end;
-  end;
-  { remove empty dirs after filtering }
-  for i := FVisibleItems.Count - 1 downto 0 do
-    if (FVisibleItems.Objects[i] = nil)
-    and ((i + 1 >= FVisibleItems.Count) or (FVisibleItems.Objects[i + 1] = nil)) then
-      FVisibleItems.Delete(i);
+  TSyncDirsUtil.filterFlatListWithFlags(FFullTree, FFilteredList, self.createFilterFlags);
 end;
 
 procedure TfrmSyncDirsDlg.RecalcHeaderCols;
@@ -1373,362 +1370,79 @@ begin
 end;
 
 procedure TfrmSyncDirsDlg.ScanDirs;
-
 var
-  MaskList: TMaskList;
-  Template: TSearchTemplate;
-  LeftFirst: Boolean = True;
-  RightFirst: Boolean = True;
-  BaseDirL, BaseDirR: string;
-  ignoreDate, Subdirs, ByContent: Boolean;
+  builder: TSyncDirsTreeBuilder = nil;
+  basePaths: TDoublePaths;
 
-  procedure ScanDir(dir: string);
-
-    procedure ProcessOneSide(it, dirs: TStringList; var ASide: Boolean; sideLeft: Boolean);
-    var
-      fs: TFiles;
-      i, j: Integer;
-      f: TFile;
-      r: TFileSyncRec;
-    begin
-      if sideLeft then
-        fs := FFileSourceL.GetFiles(BaseDirL + dir)
-      else begin
-        fs := FFileSourceR.GetFiles(BaseDirR + dir);
-      end;
-      if chkOnlySelected.Checked and ASide then
-      begin
-        ASide:= False;
-        for I:= fs.Count - 1 downto 0 do
-        begin
-          if FSelectedItems.IndexOf(fs[I].Name) < 0 then
-            fs.Delete(I);
-        end;
-      end;
-      try
-        for i := 0 to fs.Count - 1 do
-        begin
-          f := fs.Items[i];
-          if f.IsDirectory or f.IsLinkToDirectory then
-          begin
-            if (f.NameNoExt <> '.') and (f.NameNoExt <> '..') then
-            begin
-              if (Template = nil) or (CheckDirectoryName(Template.FileChecks, f.Name)) then
-                dirs.Add(f.Name);
-            end;
-          end
-          else if (Template = nil) or Template.CheckFile(f) then
-          begin
-            if ((MaskList = nil) or MaskList.Matches(f.Name)) then
-            begin
-              j := it.IndexOf(f.Name);
-              if j < 0 then
-                r := TFileSyncRec.Create(Self, dir)
-              else
-                r := TFileSyncRec(it.Objects[j]);
-              if sideLeft then
-              begin
-                r.FFileL := f.Clone;
-                r.UpdateState(ignoreDate);
-              end else begin
-                r.FFileR := f.Clone;
-                r.UpdateState(ignoreDate);
-                if ByContent and (r.FState = srsEqual) and (r.FFileR.Size > 0) then
-                begin
-                  r.FAction := srsUnknown;
-                  r.FState := srsUnknown;
-                end;
-              end;
-              it.AddObject(f.Name, r);
-            end;
-          end;
-        end;
-      finally
-        fs.Free;
-      end;
-    end;
-
+  procedure setBaseDir(const text: String; const side: TDoubleSide);
   var
-    i, j, tot: Integer;
-    it: TStringList;
-    dirsLeft, dirsRight: TStringListEx;
-    d: string;
+    path: String;
+    address: String;
   begin
-    i := FFoundItems.IndexOf(dir);
-    if i < 0 then
-    begin
-      it := TStringListEx.Create;
-      it.CaseSensitive := FileNameCaseSensitive;
-      it.Sorted := True;
-      FFoundItems.AddObject(dir, it);
-    end else
-      it := TStringList(FFoundItems.Objects[i]);
-    if dir <> '' then dir := AppendPathDelim(dir);
-    dirsLeft := TStringListEx.Create;
-    dirsLeft.CaseSensitive := FileNameCaseSensitive;
-    dirsLeft.Sorted := True;
-    dirsRight := TStringListEx.Create;
-    dirsRight.CaseSensitive := FileNameCaseSensitive;
-    dirsRight.Sorted := True;
+    path:= AppendPathDelim(text);
+    address:= FAddresses[side];
+    if (address <> '') and (Copy(path, 1, Length(address)) = address) then
+      Delete(path, 1, Length(address));
+    basePaths[side]:= path;
+  end;
+
+  procedure doScan;
+  begin
     try
-      Application.ProcessMessages;
-      if FCancel then Exit;
-      ProcessOneSide(it, dirsLeft, LeftFirst, True);
-      ProcessOneSide(it, dirsRight, RightFirst, False);
-      SortFoundItems(it);
-      if not Subdirs then Exit;
-      tot := dirsLeft.Count + dirsRight.Count;
-      for i := 0 to dirsLeft.Count - 1 do
+      if IsMaskSearchTemplate(cbExtFilter.Text) then
       begin
-        if dir = '' then
-          StatusBar1.Panels[0].Text :=
-            Format(rsComparingPercent, [i * 100 div tot]);
-        d := dirsLeft[i];
-        ScanDir(dir + d);
-        if FCancel then Exit;
-        j := dirsRight.IndexOf(d);
-        if j >= 0 then
-        begin
-          dirsRight.Delete(j);
-          Dec(tot);
-        end
+        FMaskList := nil;
+        FTemplate:= gSearchTemplateList.TemplateByName[cbExtFilter.Text];
+      end
+      else begin
+        FTemplate := nil;
+        if cbExtFilter.Text <> EmptyStr then
+          FMaskList := TMaskList.Create(cbExtFilter.Text)
+        else
+          FMaskList := TMaskList.Create( '*' );
       end;
-      for i := 0 to dirsRight.Count - 1 do
-      begin
-        if dir = '' then
-          StatusBar1.Panels[0].Text :=
-            Format(rsComparingPercent, [(dirsLeft.Count + i) * 100 div tot]);
-        d := dirsRight[i];
-        ScanDir(dir + d);
-        if FCancel then Exit;
-      end;
+      FCmpFileSources := FFileSources;
+      setBaseDir(edPath1.Text, dsLeft);
+      setBaseDir(edPath2.Text, dsRight);
+      FCmpFilePaths := basePaths;
+
+      builder:= TSyncDirsTreeBuilder.Create( self, FSortService, FCompareOption, FFileSources, basePaths );
+      builder.build( FFullTree, FSelectedFiles );
+      FillFoundItemsDG;
     finally
-      dirsLeft.Free;
-      dirsRight.Free;
+      FreeAndNil(builder);
+      FreeAndNil(FMaskList);
+      FTemplate := nil;
     end;
   end;
 
-begin
-  FScanning := True;
-  try
-  FCancel := False;
-  FCmpFileSourceL := FFileSourceL;
-  FCmpFileSourceR := FFileSourceR;
-  BaseDirL := AppendPathDelim(edPath1.Text);
-  if IsMaskSearchTemplate(cbExtFilter.Text) then
-  begin
-    MaskList := nil;
-    Template:= gSearchTemplateList.TemplateByName[cbExtFilter.Text];
-  end
-  else begin
-    Template := nil;
-    MaskList := TMaskList.Create(cbExtFilter.Text);
-  end;
-  if (FAddressL <> '') and (Copy(BaseDirL, 1, Length(FAddressL)) = FAddressL) then
-    Delete(BaseDirL, 1, Length(FAddressL));
-  BaseDirR := AppendPathDelim(edPath2.Text);
-  if (FAddressR <> '') and (Copy(BaseDirR, 1, Length(FAddressR)) = FAddressR) then
-    Delete(BaseDirR, 1, Length(FAddressR));
-  FCmpFilePathL := BaseDirL;
-  FCmpFilePathR := BaseDirR;
-  ignoreDate := chkIgnoreDate.Checked;
-  Subdirs := chkSubDirs.Checked;
-  ByContent := chkByContent.Checked;
-  if chkAsymmetric.Checked then
-    FFileExists:= srsDeleteRight
-  else begin
-    FFileExists:= srsCopyLeft;
-  end;
-  ScanDir('');
-  MaskList.Free;
-  FillFoundItemsDG;
-  if FCancel then Exit;
-  if (FFoundItems.Count > 0) and chkByContent.Checked then
-  begin
-    CheckContentThread := TCheckContentThread.Create(Self);
-    FComparing := True;
-  end;
-  finally
-  FScanning := False;
-  end;
-end;
-
-procedure TfrmSyncDirsDlg.SortFoundItems;
 var
-  i: Integer;
+  abort: Boolean;
 begin
-  if FSortIndex < 0 then Exit;
-  for i := 0 to FFoundItems.Count - 1 do
-    SortFoundItems(TStringList(FFoundItems.Objects[i]));
-end;
-
-procedure TfrmSyncDirsDlg.SortFoundItems(sl: TStringList);
-
-  function CompareFn(sl: TStringList; i, j: Integer): Integer;
-  var
-    r1, r2: TFileSyncRec;
-  begin
-    if FSortIndex in [1..5] then
-    begin
-      r1 := TFileSyncRec(sl.Objects[i]);
-      r2 := TFileSyncRec(sl.Objects[j]);
-    end;
-    case FSortIndex of
-    0:
-      Result := UTF8CompareStr(sl[i], sl[j]);
-    1:
-      if (Assigned(r1.FFileL) < Assigned(r2.FFileL))
-      or Assigned(r2.FFileL) and (r1.FFileL.Size < r2.FFileL.Size) then
-        Result := -1
-      else
-      if (Assigned(r1.FFileL) > Assigned(r2.FFileL))
-      or Assigned(r1.FFileL) and (r1.FFileL.Size > r2.FFileL.Size) then
-        Result := 1
-      else
-        Result := 0;
-    2:
-      if (Assigned(r1.FFileL) < Assigned(r2.FFileL))
-      or Assigned(r2.FFileL)
-      and (r1.FFileL.ModificationTime < r2.FFileL.ModificationTime) then
-        Result := -1
-      else
-      if (Assigned(r1.FFileL) > Assigned(r2.FFileL))
-      or Assigned(r1.FFileL)
-      and (r1.FFileL.ModificationTime > r2.FFileL.ModificationTime) then
-        Result := 1
-      else
-        Result := 0;
-    4:
-      if (Assigned(r1.FFileR) < Assigned(r2.FFileR))
-      or Assigned(r2.FFileR)
-      and (r1.FFileR.ModificationTime < r2.FFileR.ModificationTime) then
-        Result := -1
-      else
-      if (Assigned(r1.FFileR) > Assigned(r2.FFileR))
-      or Assigned(r1.FFileR)
-      and (r1.FFileR.ModificationTime > r2.FFileR.ModificationTime) then
-        Result := 1
-      else
-        Result := 0;
-    5:
-      if (Assigned(r1.FFileR) < Assigned(r2.FFileR))
-      or Assigned(r2.FFileR) and (r1.FFileR.Size < r2.FFileR.Size) then
-        Result := -1
-      else
-      if (Assigned(r1.FFileR) > Assigned(r2.FFileR))
-      or Assigned(r1.FFileR) and (r1.FFileR.Size > r2.FFileR.Size) then
-        Result := 1
-      else
-        Result := 0;
-    6:
-      Result := UTF8CompareStr(sl[i], sl[j]);
-    end;
-    if FSortDesc then
-      Result := -Result;
-  end;
-
-  procedure QuickSort(L, R: Integer; sl: TStringList);
-  var
-    Pivot, vL, vR: Integer;
-  begin
-    if R - L <= 1 then begin // a little bit of time saver
-      if L < R then
-        if CompareFn(sl, L, R) > 0 then
-          sl.Exchange(L, R);
-      Exit;
-    end;
-
-    vL := L;
-    vR := R;
-
-    Pivot := L + Random(R - L); // they say random is best
-
-    while vL < vR do begin
-      while (vL < Pivot) and (CompareFn(sl, vL, Pivot) <= 0) do
-        Inc(vL);
-
-      while (vR > Pivot) and (CompareFn(sl, vR, Pivot) > 0) do
-        Dec(vR);
-
-      sl.Exchange(vL, vR);
-
-      if Pivot = vL then // swap pivot if we just hit it from one side
-        Pivot := vR
-      else if Pivot = vR then
-        Pivot := vL;
-    end;
-
-    if Pivot - 1 >= L then
-      QuickSort(L, Pivot - 1, sl);
-    if Pivot + 1 <= R then
-      QuickSort(Pivot + 1, R, sl);
-  end;
-
-begin
-  QuickSort(0, sl.Count - 1, sl);
+  FState.enter(sddsScanning);
+  doScan;
+  abort:= NOT FState.isRunning;
+  if FState.isInState(sddsScanning) then
+    FState.reset;
+  if abort then
+    Exit;
+  if (FFullTree.Count > 0) and (cfByContent in FCompareOption.flags) then
+    checkContentThreadStart
 end;
 
 procedure TfrmSyncDirsDlg.UpdateStatusBar;
-var s: string;
+var
+  s: string;
 begin
-  s := Format(rsFilesFound, [Ftotal, Fequal, Fnoneq, FuniqueL, FuniqueR]);
-  if Assigned(CheckContentThread)
-  and not TCheckContentThread(CheckContentThread).Done then
+  s := Format(rsFilesFound, [FFilteredCountRec.total, FFilteredCountRec.equal, FFilteredCountRec.notEqual, FFilteredCountRec.leftUnique, FFilteredCountRec.rightUnique]);
+  if FState.isRunningInState(sddsCheckingContent) then
     s := s + ' ...';
   StatusBar1.Panels[0].Text := s;
 end;
 
-procedure TfrmSyncDirsDlg.StopCheckContentThread;
+procedure TfrmSyncDirsDlg.toggleSelectionAction;
 begin
-  if Assigned(CheckContentThread) then
-  begin
-    with TCheckContentThread(CheckContentThread) do
-    begin
-      Terminate;
-      WaitFor;
-    end;
-    FreeAndNil(CheckContentThread);
-  end;
-end;
-
-procedure TfrmSyncDirsDlg.UpdateSelection(R: Integer);
-var
-  sr: TFileSyncRec;
-  ca: TSyncRecState;
-begin
-  sr := TFileSyncRec(FVisibleItems.Objects[r]);
-  if not Assigned(sr) or (sr.FState = srsEqual) then Exit;
-  ca := sr.FAction;
-  case ca of
-  srsNotEq:
-    ca := srsCopyRight;
-  srsCopyRight:
-    if Assigned(sr.FFileR) then
-      ca := srsCopyLeft
-    else
-      ca := srsDoNothing;
-  srsCopyLeft:
-    if Assigned(sr.FFileL) then
-      ca := srsNotEq
-    else
-      ca := srsDoNothing;
-  srsDeleteRight:
-    if not chkAsymmetric.Checked then
-      ca := sr.FState
-    else
-      ca := srsDoNothing;
-  srsDeleteLeft:
-    ca := sr.FState;
-  srsDeleteBoth:
-    ca := sr.FState;
-  srsDoNothing:
-    if Assigned(sr.FFileL) then
-      ca := srsCopyRight
-    else
-      ca := FFileExists;
-  end;
-  sr.FAction := ca;
-  MainDrawGrid.InvalidateRow(r);
+  setSelectionAction(srsNextAction);
 end;
 
 procedure TfrmSyncDirsDlg.EnableControls(AEnabled: Boolean);
@@ -1743,286 +1457,359 @@ begin
   Timer.Enabled:= not AEnabled;
 end;
 
-procedure TfrmSyncDirsDlg.SetSyncRecState(AState: TSyncRecState);
+procedure TfrmSyncDirsDlg.setSelectionAction(const newAction: TSyncRecState);
 var
-  R, Y: Integer;
-  Selection: TGridRect;
-  SyncRec: TFileSyncRec;
-
-  procedure UpdateAction(NewAction: TSyncRecState);
-  begin
-    case NewAction of
-      srsUnknown:
-        NewAction:= SyncRec.FState;
-      srsNotEq:
-        begin
-          if (SyncRec.FAction = srsCopyLeft) and Assigned(SyncRec.FFileL) then
-              NewAction:= srsCopyRight
-          else if (SyncRec.FAction = srsCopyRight) and Assigned(SyncRec.FFileR) then
-              NewAction:= srsCopyLeft
-          else
-            NewAction:= SyncRec.FAction
-        end;
-      srsCopyLeft:
-        begin
-          if not Assigned(SyncRec.FFileR) then
-            NewAction:= srsDoNothing;
-        end;
-      srsCopyRight:
-        begin
-          if not Assigned(SyncRec.FFileL) then
-            NewAction:= srsDoNothing;
-        end;
-      srsDeleteLeft:
-        begin
-          if not Assigned(SyncRec.FFileL) then
-            NewAction:= srsDoNothing;
-        end;
-      srsDeleteRight:
-        begin
-          if not Assigned(SyncRec.FFileR) then
-            NewAction:= srsDoNothing;
-        end;
-      srsDeleteBoth:
-        begin
-          if not Assigned(SyncRec.FFileL) then
-            NewAction:= srsDeleteRight;
-          if not Assigned(SyncRec.FFileR) then
-            NewAction:= srsDeleteLeft;
-        end;
-    end;
-    SyncRec.FAction:= NewAction;
-    MainDrawGrid.InvalidateRow(R);
-  end;
-
+  indexes: TIntegerList;
 begin
-  Selection:= MainDrawGrid.Selection;
-  if (MainDrawGrid.HasMultiSelection) or (Selection.Bottom <> Selection.Top) then
-  begin
-    for Y:= 0 to MainDrawGrid.SelectedRangeCount - 1 do
-    begin
-      Selection:= MainDrawGrid.SelectedRange[Y];
-      for R := Selection.Top to Selection.Bottom do
-      begin
-        SyncRec := TFileSyncRec(FVisibleItems.Objects[R]);
-        if Assigned(SyncRec) then UpdateAction(AState);
-      end;
-    end;
-    Exit;
-  end;
-  R := MainDrawGrid.Row;
-  if (R < 0) or (R >= FVisibleItems.Count) then Exit;
-  SyncRec := TFileSyncRec(FVisibleItems.Objects[r]);
-  if Assigned(SyncRec) then
-  begin
-    UpdateAction(AState);
-  end
-  else begin
-    Inc(R);
-    while R < FVisibleItems.Count do
-    begin
-      SyncRec := TFileSyncRec(FVisibleItems.Objects[R]);
-      if (SyncRec = nil) then Break;
-      UpdateAction(AState);
-      Inc(R);
-    end;
+  indexes:= self.createSelectionIndexes;
+  MainDrawGrid.BeginUpdate;
+  try
+    FFilteredList.setNewAction( indexes, newAction );
+  finally
+    indexes.Free;
+    MainDrawGrid.EndUpdate;
   end;
 end;
 
-procedure TfrmSyncDirsDlg.DeleteFiles(ALeft, ARight: Boolean);
-var
-  Message: String;
-  ALeftList: TFiles;
-  ARightList: TFiles;
+function TfrmSyncDirsDlg.stopOperation: Boolean;
 begin
-  if not ALeft then
-    ALeftList:= nil
-  else begin
-    ALeftList:= TFiles.Create(EmptyStr);
+  Result:= FState.isRunning;
+  if NOT Result then
+    Exit;
+  FState.stop;
+  if Assigned(FOperation) then
+    FOperation.Stop;
+end;
+
+procedure TfrmSyncDirsDlg.doCopyProperties(const targetSide: TDoubleSide);
+  function selectProperties: TCopyAttributesOptions;
+  var
+    dialog: TfrmSyncDirsSelectPropertiesDlg;
+    properties: TfrmSelectFileProperties;
+  begin
+    Result:= [];
+    dialog:= TfrmSyncDirsSelectPropertiesDlg.Create(nil);
+    properties:= dialog.frmProperties;
+    properties.chkTime.Checked:= gOperationOptionCopyTime;
+    properties.chkAttributes.Checked:= gOperationOptionCopyAttributes;
+    properties.chkPermissions.Checked:= gOperationOptionCopyOwnership or gOperationOptionCopyPermissions;
+    properties.chkXAttributes.Checked:= gOperationOptionCopyXattributes;
+    if dialog.ShowModal = mrOK then begin
+      if properties.chkTime.Checked then
+        Include(Result, caoCopyTime);
+      if properties.chkAttributes.Checked then
+        Include(Result, caoCopyAttributes);
+      if properties.chkPermissions.Checked then
+        Result:= Result + [caoCopyPermissions, caoCopyOwnership];
+      if properties.chkXAttributes.Checked then
+        Include(Result, caoCopyXattributes);
+    end;
+    dialog.Free;
   end;
 
-  if not ARight then
-    ARightList:= nil
-  else begin
-    ARightList:= TFiles.Create(EmptyStr);
-  end;
+var
+  commonService: TSyncDirsCommonService;
+  indexes: TIntegerList = nil;
+  attrs: TCopyAttributesOptions;
+begin
+  attrs:= selectProperties;
+  if attrs = [] then
+    Exit;
 
+  commonService:= TSyncDirsCommonService.Create(self, self, FFilteredList, FCmpFileSources);
   try
-    Message:= EmptyStr;
-    UpdateList(ALeftList, ARightList, False, False);
+    indexes:= self.createSelectionIndexes;
 
-    ALeft:= ALeft and (ALeftList.Count > 0);
-    ARight:= ARight and (ARightList.Count > 0);
+    FState.enter(sddsCopyingProperties);
+    EnableControls(False);
+    FFileSizeProgressHelper.close;
+    FFileCountProgressHelper.open(rsOperSettingProperty, FFilteredList.countBothSides(indexes));
+
+    commonService.copyProperties(indexes, targetSide, attrs);
+
+    self.MainDrawGrid.Invalidate;
+  finally
+    if FState.isInState(sddsCopyingProperties) then begin
+      FFileCountProgressHelper.close;
+      EnableControls(True);
+      FState.reset;
+    end;
+    commonService.Free;
+    indexes.Free;
+  end;
+end;
+
+function TfrmSyncDirsDlg.getDisplayText(const aCol: Integer; const aRow: Integer): String;
+var
+  rec: TSyncRec;
+begin
+  Result:= EmptyStr;
+  rec:= FFilteredList.getSyncRec(aRow);
+  case aCol of
+    0: if rec.hasLeftFile then
+         Result:= FFilteredList.path(aRow);
+    1: if rec.hasLeftFile then
+         Result:= IntToStrTS(rec.leftFile.Size);
+    2: if rec.hasLeftFile then
+         Result:= FormatDateTime(gDateTimeFormatSync, rec.leftFile.ModificationTime);
+    4: if rec.hasRightFile then
+         Result:= FormatDateTime(gDateTimeFormatSync, rec.rightFile.ModificationTime);
+    5: if rec.hasRightFile then
+         Result:= IntToStrTS(rec.rightFile.Size);
+    6: if rec.hasRightFile then
+         Result:= FFilteredList.path(aRow);
+  end;
+end;
+
+procedure TfrmSyncDirsDlg.onCheckContentThreadStart;
+begin
+  Timer.Enabled:= True;
+  HeaderDG.Enabled:= False;
+  GroupBox1.Enabled:= False;
+  MainDrawGrid.PopupMenu:= nil;
+  pnlProgress.Visible:= True;
+  FFileSizeProgressHelper.open(rsDiffComparing, 100);
+  FFileCountProgressHelper.close;
+end;
+
+procedure TfrmSyncDirsDlg.onCheckContentThreadFinish;
+begin
+  Timer.Enabled:= False;
+  FState.reset;
+  if Assigned(FCheckContentThread) then begin
+    FCheckContentThread.FreeOnTerminate:= True;
+    FCheckContentThread:= nil;
+  end;
+  UpdateStatusBar;
+  HeaderDG.Enabled:= True;
+  TopPanel.Enabled:= True;
+  GroupBox1.Enabled:= True;
+  pnlProgress.Visible:= False;
+  MainDrawGrid.PopupMenu:= pmGridMenu;
+  MainDrawGrid.SetFocus;
+end;
+
+procedure TfrmSyncDirsDlg.onCheckContentThreadReapplyFilter;
+begin
+  FillFoundItemsDG;
+end;
+
+procedure TfrmSyncDirsDlg.onCheckContentThreadCountUpdated(
+  const totalInc: Integer;
+  const equalInc: Integer;
+  const notEqInc: Integer);
+begin
+  Inc( FFilteredCountRec.total, totalInc );
+  Inc( FFilteredCountRec.equal, equalInc );
+  Inc( FFilteredCountRec.notEqual, notEqInc );
+end;
+
+procedure TfrmSyncDirsDlg.checkContentThreadStart;
+begin
+  if FState.isRunningInState(sddsCheckingContent) then
+    Exit;
+  FState.enter(sddsCheckingContent);
+  FCheckContentThread := TSyncDirsCheckContentThread.Create(FFullTree, self.createFilterFlags, Self);
+  FCheckContentThreadTimerCount := 0;
+end;
+
+procedure TfrmSyncDirsDlg.checkContentThreadStop;
+begin
+  if FCheckContentThread = nil then
+    Exit;
+  FCheckContentThread.Terminate;
+  FCheckContentThread.WaitFor;    // onCheckContentThreadFinish() will be called
+end;
+
+procedure TfrmSyncDirsDlg.checkContentThreadUpdateStat(
+  const doneBytes: Int64;
+  const totalBytes: Int64 );
+begin
+  {$IFDEF LCLCOCOA}
+  if totalBytes > 0 then
+    FFileSizeProgressHelper.predefinedCaption := Format(rsComparingPercent, [doneBytes*100 div totalBytes])
+  else
+    FFileSizeProgressHelper.predefinedCaption := Format(rsComparingPercent, [0]);
+  {$ENDIF}
+  FFileSizeProgressHelper.total := totalBytes;
+  FFileSizeProgressHelper.done := doneBytes;
+
+  Inc(FCheckContentThreadTimerCount);
+  if (FCheckContentThreadTimerCount mod 5 = 0) then begin
+    MainDrawGrid.Invalidate;
+    UpdateStatusBar;
+  end;
+end;
+
+function TfrmSyncDirsDlg.treeBuilderMaskFilt(const f: TFile): Boolean;
+begin
+  if f.IsDirectory or f.IsLinkToDirectory then begin
+    Result:= (FTemplate = nil) or (CheckDirectoryName(FTemplate.FileChecks, f.Name));
+  end else begin
+    Result:= False;
+    if Assigned(FTemplate) then
+      Result:= FTemplate.CheckFile(f);
+    if NOT Result then
+      Result:= ((FMaskList = nil) or FMaskList.Matches(f.Name));
+  end;
+end;
+
+procedure TfrmSyncDirsDlg.onTreeBuilderUpdateProgress(const percent: Integer);
+begin
+  StatusBar1.Panels[0].Text:= Format(rsComparingPercent, [percent]);
+end;
+
+function TfrmSyncDirsDlg.commonCheckRunning(const processMessages: Boolean): Boolean;
+begin
+  Result:= FState.isRunning;
+  if processMessages then
+    Application.ProcessMessages;
+end;
+
+procedure TfrmSyncDirsDlg.DeleteSelectedFiles(ALeft, ARight: Boolean);
+var
+  commonService: TSyncDirsCommonService;
+  Message: String;
+  indexes: TIntegerList = nil;
+  leftCount: Integer;
+  rightCount: Integer;
+  fullyDone: Boolean;
+begin
+  commonService:= TSyncDirsCommonService.Create(self, self, FFilteredList, FCmpFileSources);
+  try
+    indexes:= self.createSelectionIndexes;
+    FFilteredList.countLeftRight(indexes, leftCount, rightCount);
+
+    ALeft:= ALeft and (leftCount > 0);
+    ARight:= ARight and (rightCount > 0);
 
     if (ALeft = False) and (ARight = False) then Exit;
 
     FDeleteStatistics.DoneFiles:= 0;
     FDeleteStatistics.TotalFiles:= 0;
 
-    if ALeft then
-    begin
-      FDeleteStatistics.TotalFiles+= ALeftList.Count;
-      Message:= Format(rsVarLeftPanel + ': ' + rsMsgDelFlDr, [ALeftList.Count]) + LineEnding;
+    Message:= EmptyStr;
+    if ALeft then begin
+      FDeleteStatistics.TotalFiles+= leftCount;
+      Message:= Format(rsVarLeftPanel + ': ' + rsMsgDelFlDr, [leftCount]) + LineEnding;
+    end;
+    if ARight then begin
+      FDeleteStatistics.TotalFiles+= rightCount;
+      Message+= Format(rsVarRightPanel + ': ' + rsMsgDelFlDr, [rightCount]) + LineEnding;
     end;
 
-    if ARight then
-    begin
-      FDeleteStatistics.TotalFiles+= ARightList.Count;
-      Message+= Format(rsVarRightPanel + ': ' + rsMsgDelFlDr, [ARightList.Count]) + LineEnding;
-    end;
-
-    if MessageDlg(Message, mtWarning, [mbYes, mbNo], 0, mbYes) = mrYes then
-    begin
+    if MessageDlg(Message, mtWarning, [mbYes, mbNo], 0, mbYes) = mrYes then begin
+      FState.enter(sddsDeletingFiles);
       EnableControls(False);
-      pnlCopyProgress.Visible:= False;
-      pnlDeleteProgress.Visible:= True;
-      if ALeft then DeleteFiles(FCmpFileSourceL, ALeftList);
-      if ARight then DeleteFiles(FCmpFileSourceR, ARightList);
-      UpdateList(nil, nil, ALeft, ARight);
+      FFileSizeProgressHelper.close;
+      FFileCountProgressHelper.open(rsOperDeleting, FDeleteStatistics.TotalFiles);
+
+      fullyDone:= commonService.delete(indexes, ALeft, ARight);
+      if fullyDone then
+        self.FillFoundItemsDG;
+
+      if NOT fullyDone then
+        btnCompare.Click;
+    end;
+  finally
+    if FState.isInState(sddsDeletingFiles) then begin
+      FFileCountProgressHelper.close;
       EnableControls(True);
+      FState.reset;
     end;
-  finally
-    ALeftList.Free;
-    ARightList.Free;
+    commonService.Free;
+    indexes.Free;
   end;
 end;
 
-function TfrmSyncDirsDlg.DeleteFiles(FileSource: IFileSource; var Files: TFiles): Boolean;
-begin
-  Files.Path := Files[0].Path;
-  FOperation:= FileSource.CreateDeleteOperation(Files);
-  if not Assigned(FOperation) then
-  begin
-    MessageDlg(rsMsgErrNotSupported, mtError, [mbOK], 0);
-    Exit(False);
-  end;
-  if (FOperation is TFileSystemDeleteOperation) then
-  begin
-    TFileSystemDeleteOperation(FOperation).Recycle:= gUseTrash;
-  end;
-  FOperation.Elevate:= ElevateAction;
-  FOperation.AddUserInterface(FFileSourceOperationMessageBoxesUI);
-  try
-    FOperation.Execute;
-    Result := FOperation.Result = fsorFinished;
-    FDeleteStatistics.DoneFiles+= TFileSourceDeleteOperation(FOperation).RetrieveStatistics.TotalFiles;
-    SetProgressFiles(ProgressBarDelete, FDeleteStatistics.DoneFiles, FDeleteStatistics.TotalFiles);
-  finally
-    FreeAndNil(FOperation);
-  end;
-end;
-
-procedure TfrmSyncDirsDlg.UpdateList(ALeft, ARight: TFiles; ARemoveLeft,
-  ARemoveRight: Boolean);
+function TfrmSyncDirsDlg.fileProcessorWithUICopyFiles(
+  const sourceFS: IFileSource;
+  const targetFS: IFileSource;
+  var files: TFiles;
+  const targetPath: String): Boolean;
 var
-  R, Y: Integer;
-  ARemove: Boolean;
-  Selection: TGridRect;
-  SyncRec: TFileSyncRec;
+  supported: Boolean = False;
 
-  procedure AddRemoveItem;
+  procedure operationHandle( const operation: TFileSourceOperation; const state: TFileSourceOperationState );
   begin
-    if Assigned(ALeft) and Assigned(SyncRec.FFileL) then
-      ALeft.Add(SyncRec.FFileL.Clone);
-
-    if Assigned(ARight) and Assigned(SyncRec.FFileR) then
-      ARight.Add(SyncRec.FFileR.Clone);
-
-    if ARemove then
-    begin
-      if ARemoveLeft and Assigned(SyncRec.FFileL) then
-        FreeAndNil(SyncRec.FFileL);
-      if ARemoveRight and Assigned(SyncRec.FFileR) then
-        FreeAndNil(SyncRec.FFileR);
-
-      if Assigned(SyncRec.FFileL) or Assigned(SyncRec.FFileR) then
-        SyncRec.UpdateState(chkIgnoreDate.Checked)
-      else begin
-        MainDrawGrid.DeleteRow(R);
-        FVisibleItems.Delete(R);
+    supported:= True;
+    case state of
+      fsosStarting: begin
+        operation.Elevate:= ElevateAction;
+        TFileSourceCopyOperation(operation).SymLinkOption := SymLinkOption;
+        TFileSourceCopyOperation(operation).FileExistsOption := FileExistsOption;
+        if operation is TFileSystemCopyOperation then
+          TFileSystemCopyOperation(operation).Verify := VerifyOption;
+        operation.AddUserInterface(FFileSourceOperationMessageBoxesUI);
+        FOperation:= operation;
+      end;
+      fsosStopped: begin
+        SymLinkOption := TFileSourceCopyOperation(operation).SymLinkOption;
+        FileExistsOption := TFileSourceCopyOperation(operation).FileExistsOption;
+        FCopyStatistics.DoneBytes+= TFileSourceCopyOperation(operation).RetrieveStatistics.TotalBytes;
+        FFileSizeProgressHelper.update(FCopyStatistics.DoneBytes);
+        FOperation:= nil;
       end;
     end;
   end;
 
 begin
-  Selection:= MainDrawGrid.Selection;
-  ARemove:= ARemoveLeft or ARemoveRight;
-  if (MainDrawGrid.HasMultiSelection) or (Selection.Bottom <> Selection.Top) then
+  Result:= TSyncDirsUtil.copyFiles(sourceFS, targetFS, files, targetPath, @operationHandle );
+  if NOT Result then begin
+    if NOT supported then
+      MessageDlg(rsMsgErrNotSupported, mtError, [mbOK], 0);
+  end;
+end;
+
+function TfrmSyncDirsDlg.fileProcessorWithUIDeleteFiles(
+  const FileSource: IFileSource;
+  var Files: TFiles ): Boolean;
+var
+  supported: Boolean = False;
+
+  procedure operationHandle( const operation: TFileSourceOperation; const state: TFileSourceOperationState );
   begin
-    if ARemove then MainDrawGrid.BeginUpdate;
-    for Y:= 0 to MainDrawGrid.SelectedRangeCount - 1 do
-    begin
-      Selection:= MainDrawGrid.SelectedRange[Y];
-      for R := Selection.Bottom downto Selection.Top do
-      begin
-        SyncRec := TFileSyncRec(FVisibleItems.Objects[R]);
-        if Assigned(SyncRec) then AddRemoveItem;
+    supported:= True;
+    case state of
+      fsosStarting: begin
+        if (operation is TFileSystemDeleteOperation) then begin
+          TFileSystemDeleteOperation(operation).Recycle:= gUseTrash;
+        end;
+        operation.Elevate:= ElevateAction;
+        operation.AddUserInterface(FFileSourceOperationMessageBoxesUI);
+        FOperation:= operation;
+      end;
+      fsosStopped: begin
+        FDeleteStatistics.DoneFiles+= TFileSourceDeleteOperation(operation).RetrieveStatistics.TotalFiles;
+        FFileCountProgressHelper.update(FDeleteStatistics.DoneFiles);
+        FOperation:= nil;
       end;
     end;
-    if ARemove then MainDrawGrid.EndUpdate;
-    Exit;
   end;
-  R := MainDrawGrid.Row;
-  if (R < 0) or (R >= FVisibleItems.Count) then Exit;
-  SyncRec := TFileSyncRec(FVisibleItems.Objects[r]);
-  if ARemove then MainDrawGrid.BeginUpdate;
-  if Assigned(SyncRec) then
-  begin
-    AddRemoveItem;
-  end
-  else begin
-    Y:= R;
-    Inc(R);
-    while R < FVisibleItems.Count do
-    begin
-      if (FVisibleItems.Objects[R] = nil) then Break;
-      Inc(R);
-    end;
-    Dec(R);
-    while R > Y do
-    begin
-      SyncRec := TFileSyncRec(FVisibleItems.Objects[R]);
-      AddRemoveItem;
-      Dec(R);
-    end;
+begin
+  Result:= TSyncDirsUtil.deleteFiles(FileSource, Files, @operationHandle);
+  if NOT Result then begin
+    if NOT supported then
+      MessageDlg(rsMsgErrNotSupported, mtError, [mbOK], 0);
   end;
-  if ARemove then MainDrawGrid.EndUpdate;
 end;
 
-procedure TfrmSyncDirsDlg.SetProgressBytes(AProgressBar: TKASProgressBar;
-  CurrentBytes: Int64; TotalBytes: Int64);
+function TfrmSyncDirsDlg.fileProcessorWithUICopyProperties(
+  const targetFS: IFileSource;
+  const sourceFile: TFile;
+  const targetFile: TFile;
+  const attrs: TCopyAttributesOptions ): Boolean;
 var
-  BarText : String;
-  CaptionText : String;
+  errMsg: String;
+  askResult: TModalResult;
 begin
-  BarText := cnvFormatFileSize(CurrentBytes, uoscOperation) + '/' + cnvFormatFileSize(TotalBytes, uoscOperation);
-  AProgressBar.SetProgress(CurrentBytes, TotalBytes, BarText );
-
-  {$IFDEF LCLCOCOA}
-  if TotalBytes > 0 then
-    CaptionText := rsOperCopying + ': ' + BarText + ' (' + FloatToStrF((CurrentBytes / TotalBytes) * 100, ffFixed, 0, 0) + '%)'
-  else
-    CaptionText := rsOperCopying;
-  lblProgress.Caption := CaptionText;
-  {$ENDIF}
-end;
-
-procedure TfrmSyncDirsDlg.SetProgressFiles(AProgressBar: TKASProgressBar;
-  CurrentFiles: Int64; TotalFiles: Int64);
-var
-  BarText : String;
-  CaptionText : String;
-begin
-  BarText := IntToStrTS(CurrentFiles) + '/' + IntToStrTS(TotalFiles);
-  AProgressBar.SetProgress(CurrentFiles, TotalFiles, BarText );
-
-  {$IFDEF LCLCOCOA}
-  if TotalFiles > 0 then
-    CaptionText := rsOperDeleting + ': ' + BarText + ' (' + FloatToStrF((CurrentFiles / TotalFiles) * 100, ffFixed, 0, 0) + '%)'
-  else
-    CaptionText := rsOperDeleting;
-  lblProgressDelete.Caption := CaptionText;
-  {$ENDIF}
+  Result:= TSyncDirsUtil.copyProperties(targetFS, sourceFile, targetFile, attrs);
+  Inc( FFileCountProgressHelper.done );
+  if NOT Result then begin
+    errMsg:= Format(rsMsgErrSetAttribute, [targetFile.FullPath]);
+    askResult:= MessageDlg(errMsg, mtError, [mbIgnore, mbAbort], 0, mbAbort);
+    Result:= (askResult = mrIgnore);
+  end;
 end;
 
 procedure TfrmSyncDirsDlg.DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
@@ -2034,57 +1821,42 @@ end;
 
 constructor TfrmSyncDirsDlg.Create(AOwner: TComponent; FileView1,
   FileView2: TFileView);
-var
-  Index: Integer;
-  AFiles: TFiles;
 begin
   inherited Create(AOwner);
-  FFoundItems := TStringListEx.Create;
-  FFoundItems.CaseSensitive := FileNameCaseSensitive;
-  FFoundItems.Sorted := True;
-  FFileSourceL := FileView1.FileSource;
-  FFileSourceR := FileView2.FileSource;
-  FAddressL := FileView1.CurrentAddress;
-  FAddressR := FileView2.CurrentAddress;
-  with FileView1 do
-    edPath1.Text := FAddressL + CurrentPath;
-  with FileView2 do
-    edPath2.Text := FAddressR + CurrentPath;
+  FState := TSyncDirsDlgStateHelper.Create;
+  FSortService := TSyncDirsSortService.Create;
+  FFullTree := TTwoLevelTree.Create;
+  FFilteredList := TFlatDirFileList.Create(FFullTree);
+  self.leftFS := FileView1.FileSource;
+  self.rightFS := FileView2.FileSource;
+  self.leftAddress := FileView1.CurrentAddress;
+  self.rightAddress := FileView2.CurrentAddress;
+  with FileView1 do begin
+    edPath1.Text := self.leftAddress + CurrentPath;
+{$if lcl_fullversion >= 4990000}
+    edPath1.DialogOptionsEx:= [ofShowsFilePackagesSwitch];
+{$endif}
+  end;
+  with FileView2 do begin
+    edPath2.Text := self.rightAddress + CurrentPath;
+{$if lcl_fullversion >= 4990000}
+    edPath2.DialogOptionsEx:= [ofShowsFilePackagesSwitch];
+{$endif}
+  end;
   RecalcHeaderCols;
   MainDrawGrid.DoubleBuffered := True;
   MainDrawGrid.Font.Bold := True;
   FSortIndex := -1;
   SortIndex := 0;
-  FScanning := False;
-  FSortDesc := False;
   MainDrawGrid.RowCount := 0;
-  // ---------------------------------------------------------------------------
-  FSelectedItems := TStringListEx.Create;
-  FSelectedItems.Sorted := True;
-  FSelectedItems.Duplicates := dupIgnore;
-  FSelectedItems.CaseSensitive := FileNameCaseSensitive;
-  // Get selected items from active panel
-  AFiles := FileView1.CloneSelectedFiles;
-  for Index := 0 to AFiles.Count - 1 do
-  begin
-    FSelectedItems.Add(AFiles[Index].Name);
-  end;
-  AFiles.Free;
-  // Get selected items from passive panel
-  AFiles := FileView2.CloneSelectedFiles;
-  for Index := 0 to AFiles.Count - 1 do
-  begin
-    FSelectedItems.Add(AFiles[Index].Name);
-  end;
-  AFiles.Free;
-  // ---------------------------------------------------------------------------
-  chkOnlySelected.Enabled := (FSelectedItems.Count > 0) and
+  FSelectedFiles[dsLeft]:= FileView1.CloneSelectedFiles;
+  FSelectedFiles[dsRight]:= FileView2.CloneSelectedFiles;
+  chkOnlySelected.Enabled := ((FSelectedFiles[dsLeft].Count>0) or (FSelectedFiles[dsRight].Count>0)) and
                              (FileView1.FlatView = False) and
                              (FileView2.FlatView = False);
   chkOnlySelected.Checked := chkOnlySelected.Enabled;
   // ---------------------------------------------------------------------------
-  chkByContent.Enabled := FFileSourceL.IsClass(TFileSystemFileSource) and
-                          FFileSourceR.IsClass(TFileSystemFileSource);
+  chkByContent.Enabled := TSyncDirsUtil.supportsCompareByContent(FFileSources);
   chkAsymmetric.Enabled := fsoDelete in FileView2.FileSource.GetOperationsTypes;
   // ---------------------------------------------------------------------------
   actDeleteLeft.Enabled := fsoDelete in FileView1.FileSource.GetOperationsTypes;
@@ -2092,180 +1864,102 @@ begin
   actDeleteBoth.Enabled := actDeleteLeft.Enabled and actDeleteRight.Enabled;
   // ---------------------------------------------------------------------------
   FFileSourceOperationMessageBoxesUI := TFileSourceOperationMessageBoxesUI.Create;
-  if (FFileSourceL.IsClass(TFileSystemFileSource)) and (FFileSourceR.IsClass(TFileSystemFileSource)) then
-  begin
-    FNtfsShift := gNtfsHourTimeDelay and NtfsHourTimeDelay(FileView1.CurrentPath, FileView2.CurrentPath);
-  end;
 end;
 
 destructor TfrmSyncDirsDlg.Destroy;
 begin
   HotMan.UnRegister(Self);
   FFileSourceOperationMessageBoxesUI.Free;
-  FVisibleItems.Free;
-  FSelectedItems.Free;
-  if Assigned(FFoundItems) then
-  begin
-    ClearFoundItems;
-    FFoundItems.Free;
-  end;
+  FSelectedFiles[dsLeft].Free;
+  FSelectedFiles[dsRight].Free;
+  FFilteredList.Free;
+  FFullTree.Free;
+  FSortService.Free;
+  FCompareOption.Free;
+  FFileSizeProgressHelper.Free;
+  FFileCountProgressHelper.Free;
+  FState.Free;
   inherited Destroy;
 end;
 
 procedure TfrmSyncDirsDlg.CopyToClipboard;
 var
-  sl: TStringList;
-  RowList: TIntegerList;
-  I: Integer;
-
-  procedure FillRowList(RowList: TIntegerList);
-  var
-    R, Y: Integer;
-    Selection: TGridRect;
-  begin
-    Selection := MainDrawGrid.Selection;
-    if (MainDrawGrid.HasMultiSelection) or (Selection.Bottom <> Selection.Top) then
-    begin
-      for Y:= 0 to MainDrawGrid.SelectedRangeCount - 1 do
-      begin
-        Selection:= MainDrawGrid.SelectedRange[Y];
-        for R := Selection.Top to Selection.Bottom do
-        begin
-          if RowList.IndexOf(R) = -1 then
-          begin
-            RowList.Add(R);
-          end;
-        end;
-      end;
-    end
-    else
-    begin
-      R := MainDrawGrid.Row;
-      if RowList.IndexOf(R) = -1 then
-      begin
-        RowList.Add(R);
-      end;
-    end;
-    RowList.Sort;
-  end;
-
-  procedure PrintRow(R: Integer);
-  var
-    s: string;
-    SyncRec: TFileSyncRec;
-  begin
-    s := '';
-    SyncRec := TFileSyncRec(FVisibleItems.Objects[R]);
-    if not Assigned(SyncRec) then
-    begin
-      s := s + FVisibleItems[R];
-    end
-    else
-    begin
-      if Assigned(SyncRec.FFileL) then
-      begin
-        s := s + FVisibleItems[R];
-        s := s + #9;
-        s := s + IntToStrTS(SyncRec.FFileL.Size);
-        s := s + #9;
-        s := s + FormatDateTime(gDateTimeFormatSync, SyncRec.FFileL.ModificationTime);
-      end;
-      if Length(s) <> 0 then
-        s := s + #9;
-      case SyncRec.FState of
-        srsUnknown:
-          s := s + '?';
-        srsEqual:
-          s := s + '=';
-        srsNotEq:
-          s := s + '!=';
-        srsCopyLeft:
-          s := s + '<-';
-        srsCopyRight:
-          s := s + '->';
-      end;
-      if Length(s) <> 0 then
-        s := s + #9;
-      if Assigned(SyncRec.FFileR) then
-      begin
-        s := s + FormatDateTime(gDateTimeFormatSync, SyncRec.FFileR.ModificationTime);
-        s := s + #9;
-        s := s + IntToStrTS(SyncRec.FFileR.Size);
-        s := s + #9;
-        s := s + FVisibleItems[R];
-      end;
-    end;
-    sl.Add(s);
-  end;
+  indexes: TIntegerList = nil;
+  sl: TStringList = nil;
 begin
-  sl := TStringList.Create;
-  RowList := TIntegerList.Create;
   try
-    FillRowList(RowList);
-    for I := 0 to RowList.Count - 1 do
-    begin
-      PrintRow(RowList[I]);
-    end;
+    indexes:= self.createSelectionIndexes;
+    sl:= TSyncDirsUtil.selectionToStringList(FFilteredList, indexes, FCompareOption);
     ClipboardSetText(sl.Text);
   finally
     FreeAndNil(sl);
-    FreeAndNil(RowList);
+    FreeAndNil(indexes);
   end;
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectClear(const Params: array of string);
 begin
-  SetSyncRecState(srsDoNothing);
+  setSelectionAction(srsDoNothing);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectDeleteLeft(const Params: array of string);
 begin
-  SetSyncRecState(srsDeleteLeft);
+  setSelectionAction(srsDeleteLeft);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectDeleteRight(const Params: array of string);
 begin
-  SetSyncRecState(srsDeleteRight);
+  setSelectionAction(srsDeleteRight);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectDeleteBoth(const Params: array of string);
 begin
-  SetSyncRecState(srsDeleteBoth);
+  setSelectionAction(srsDeleteBoth);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectCopyDefault(const Params: array of string);
 begin
-  SetSyncRecState(srsUnknown);
+  setSelectionAction(srsUnknown);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectCopyReverse(const Params: array of string);
 begin
-  SetSyncRecState(srsNotEq);
+  setSelectionAction(srsNotEq);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectCopyLeftToRight(const Params: array of string);
 begin
-  SetSyncRecState(srsCopyRight);
+  setSelectionAction(srsCopyToRight);
 end;
 
 procedure TfrmSyncDirsDlg.cm_SelectCopyRightToLeft(const Params: array of string);
 begin
-  SetSyncRecState(srsCopyLeft);
+  setSelectionAction(srsCopyToLeft);
 end;
 
 procedure TfrmSyncDirsDlg.cm_DeleteLeft(const Params: array of string);
 begin
-  DeleteFiles(True, False);
+  DeleteSelectedFiles(True, False);
 end;
 
 procedure TfrmSyncDirsDlg.cm_DeleteRight(const Params: array of string);
 begin
-  DeleteFiles(False, True);
+  DeleteSelectedFiles(False, True);
 end;
 
 procedure TfrmSyncDirsDlg.cm_DeleteBoth(const Params: array of string);
 begin
-  DeleteFiles(True, True);
+  DeleteSelectedFiles(True, True);
+end;
+
+procedure TfrmSyncDirsDlg.cm_CopyPropertiesLeftToRight(const Params: array of string);
+begin
+  self.doCopyProperties(dsRight);
+end;
+
+procedure TfrmSyncDirsDlg.cm_CopyPropertiesRightToLeft(const Params: array of string);
+begin
+  self.doCopyProperties(dsLeft);
 end;
 
 initialization

@@ -27,16 +27,16 @@ unit uDCVersion;
 interface
 
 uses
-  Classes, SysUtils, LCLVersion;
+  Classes, SysUtils, LCLVersion, LazVersion;
 
 {$I dcrevision.inc} // Double Commander revision number
 
 const
-  dcBuildDate = {$I %DATE%};
-  lazVersion  = lcl_version;         // Lazarus version (major.minor.micro)
-  fpcVersion  = {$I %FPCVERSION%};   // FPC version (major.minor.micro)
-  TargetCPU   = {$I %FPCTARGETCPU%}; // Target CPU of FPC
-  TargetOS    = {$I %FPCTARGETOS%};  // Target Operating System of FPC
+  dcBuildDate  = {$I %DATE%};
+  dcLazVersion = laz_version;       // Lazarus version (major.minor.micro)
+  fpcVersion   = {$I %FPCVERSION%};   // FPC version (major.minor.micro)
+  TargetCPU    = {$I %FPCTARGETCPU%}; // Target CPU of FPC
+  TargetOS     = {$I %FPCTARGETOS%};  // Target Operating System of FPC
 
 var
   DCVersion,   // Double Commander version
@@ -314,6 +314,7 @@ procedure InitializeVersionInfo;
 {$IF DEFINED(MSWINDOWS)}
 const
   PROCESSOR_ARCHITECTURE_AMD64 = 9;
+  PROCESSOR_ARCHITECTURE_ARM64 = 12;
   CURRENT_VERSION = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion';
 var
   si: SYSTEM_INFO;
@@ -460,6 +461,8 @@ begin
 
       if si.wProcessorArchitecture in [PROCESSOR_ARCHITECTURE_AMD64] then
         OSVersion := OSVersion + ' x86_64'
+      else if si.wProcessorArchitecture = PROCESSOR_ARCHITECTURE_ARM64 then
+        OSVersion := OSVersion + ' aarch64'
       else
         OSVersion := OSVersion + ' i386';
     end
@@ -546,7 +549,7 @@ begin
                   'Platform: %s' + LineEnding +
                   'System: %s',
                   [dcVersion, dcRevision, dcCommit, dcBuildDate,
-                   lazVersion, fpcVersion,
+                   dcLazVersion, fpcVersion,
                    TargetCPU + '-' + TargetOS + '-' + TargetWS,
                    OSVersion
                   ]);

@@ -119,6 +119,10 @@ function ExecutableInSystemPath(const FileName: String): Boolean;
 function GetDefaultAppCmd(const FileName: String): String;
 function GetFileMimeType(const FileName: String): String;
 {en
+   Fix invalid default format settings
+}
+procedure FixFormatSettings;
+{en
    Fix separators in case they are broken UTF-8 characters
    (FPC takes only first byte as it doesn't support Unicode).
 }
@@ -369,6 +373,20 @@ begin
 end;
 {$ENDIF}
 
+procedure FixFormatSettings;
+begin
+  try
+    FormatDateTime(DefaultFormatSettings.ShortDateFormat, Now);
+  except
+    on E: Exception do
+    begin
+      DebugLn('Warning: %s (%s)', [E.Message, DefaultFormatSettings.ShortDateFormat]);
+      DefaultFormatSettings.ShortDateFormat:= 'yyyy.mm.dd';
+    end;
+  end;
+  FixDateTimeSeparators;
+end;
+
 procedure FixDateTimeSeparators;
 var
   TimeEnv: String;
@@ -584,7 +602,7 @@ begin
       if Length(StartPath) > 0 then fpChdir(StartPath);
 
       { The child does the actual exec, and then exits }
-      if FpExecLP(Command, Args) = -1 then
+      if FpExecLPE(Command, Args, EnvP) = -1 then
         DebugLn('Execute error %d: %s', [fpgeterrno, SysErrorMessage(fpgeterrno)]);
 
       { If the FpExecLP fails, we return an exitvalue of 127, to let it be known }

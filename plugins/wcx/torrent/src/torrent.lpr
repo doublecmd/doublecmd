@@ -26,6 +26,9 @@ library torrent;
 
 uses
 {$IFDEF UNIX}
+  {$IFNDEF HEAPTRC}
+  cmem,
+  {$ENDIF}
   cthreads,
 {$ENDIF}
   FPCAdds,

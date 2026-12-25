@@ -40,12 +40,29 @@ procedure FsGetDefRootName(DefRootName:pchar;maxlen:integer); cdecl;
 
 implementation
 
+uses
+  InitC;
+
 procedure ExtensionInitialize(StartupInfo: PExtensionStartupInfo); cdecl;
 var
   configPath: String;
 begin
   try
     configPath:= StartupInfo^.PluginConfDir + 'MacCloud.json';
+
+    // the initialization of WFX plugins is somewhat unique， it is possible that:
+    // 1. first call FsInit(), then call ExtensionInitialize(), and subsequently
+    //    call other functions (ExtensionInitialize() may be called multiple times)
+    //    it is what happens during normal use of WFX Plugins
+    // 2. First call ExtensionInitialize(), then call other functions;
+    //    do not call FsInit() at all.
+    //    for example, when opening the properties of a WFX Plugin within
+    //    the VFS list, the WFXPluginFileSource is not created;
+    //    however, LoadModule() is invoked.
+    // therefore, a WFX Plugin cannot rely on FsInit() necessarily being called
+    if WFXMacCloudPlugin = nil then
+      WFXMacCloudPlugin:= TWFXMacCloudPlugin.Create( 0, nil, nil );
+
     if WFXMacCloudPlugin <> nil then begin
       WFXMacCloudPlugin.configPath:= configPath;
       WFXMacCloudPlugin.pluginPath:= StartupInfo^.PluginDir;
@@ -80,6 +97,7 @@ var
   parser: TWFXPathParser = nil;
   lister: TCloudDriverLister = nil;
   driver: TCloudDriverBase;
+  isEmpty: Boolean = False;
 
   function doFindFirst: THandle;
   var
@@ -96,8 +114,10 @@ var
     Result:= THandle( lister );
     lister.listFolderBegin;
     cloudFile:= lister.listFolderGetNextFile;
-    if cloudFile = nil then
+    if cloudFile = nil then begin
+      isEmpty:= True;
       Exit( wfxInvalidHandle );
+    end;
 
     TWFXPluginUtil.cloudFileToWinFindData( cloudFile, FindData );
   end;
@@ -118,6 +138,10 @@ begin
 
   if (Result=wfxInvalidHandle) and Assigned(lister) then
     lister.listFolderEnd;
+
+  // must be the last, any other call can change the error code
+  if isEmpty then
+    fpsetCerrno( ERROR_NO_MORE_FILES );
 end;
 
 function FsFindNextW(
@@ -297,11 +321,6 @@ var
   end;
 
 begin
-  if TThread.CurrentThread.ThreadID <> MainThreadID then begin
-    TLogUtil.logError( 'Not Called in Main Thread!' );
-    Exit( False );
-  end;
-
   try
     try
       doCreateFolder;
@@ -412,6 +431,12 @@ begin
   end;
 end;
 
+{
+  don't enable BG_EXECUTE in the MacCloud plugin, as there are no time-consuming
+  tasks within FsExecuteFileW.
+  since it involves custom UI access, having it synchronized to the Main Thread
+  is actually the most appropriate approach.
+}
 function FsExecuteFileW(
   MainWin: HWND;
   RemoteName: pwidechar;
@@ -472,6 +497,11 @@ var
   begin
     Result:= EmptyStr;
     utf8Path:= TStringUtil.widecharsToString( RemoteName );
+    if utf8Path = PathDelim then begin
+      Result:= WFXMacCloudPlugin.pluginPath + 'MacCloud.ico';
+      Exit;
+    end;
+
     parser:= TWFXPathParser.Create( utf8Path );
     if parser.driverPath = EmptyStr then begin
       if parser.connectionName = rsAddNewConnection then

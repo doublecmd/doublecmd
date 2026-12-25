@@ -8,6 +8,9 @@ uses
   Classes, SysUtils, Controls, LMessages, Grids, Graphics,
   uDisplayFile, DCXmlConfig, uTypes,
   uFileView, uFileViewWithMainCtrl, uFileViewWithGrid,
+{$IFDEF DARWIN}
+  uDarwinFileView,
+{$ENDIF}
   uFile, uFileSource, uFileProperty;
 
 type
@@ -19,7 +22,6 @@ type
   TBriefDrawGrid = class(TFileViewGrid)
   protected
     FBriefView: TBriefFileView;
-    FOnDrawCell: TFileViewOnDrawCell;
   protected
     procedure UpdateView; override;
     procedure CalculateColRowCount; override;
@@ -37,21 +39,16 @@ type
     function  CellToIndex(ACol, ARow: Integer): Integer; override;
     procedure IndexToCell(Index: Integer; out ACol, ARow: Integer); override;
     procedure DrawCell(aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState); override;
-
-    property OnDrawCell: TFileViewOnDrawCell read FOnDrawCell write FOnDrawCell;
   end;
 
   { TBriefFileView }
 
   TBriefFileView = class (TFileViewWithGrid)
   protected
-    function GetOnDrawCell: TFileViewOnDrawCell;
-    procedure SetOnDrawCell( OnDrawCell: TFileViewOnDrawCell );
-  protected
     procedure CreateDefault(AOwner: TWinControl); override;
     function GetFileViewGridClass: TFileViewGridClass; override;
-    procedure ShowRenameFileEdit(var aFile: TFile); override;
-    procedure UpdateRenameFileEditPosition; override;
+    procedure ShowRenameFileEdit(var aFile: TFile; const withExt: Boolean); override;
+    procedure UpdateRenameFileEditPosition(const withExt: Boolean); override;
     function GetVisibleFilesIndexes: TRange; override;
     function GetIconRect(FileIndex: PtrInt): TRect; override;
     procedure MouseScrollTimer(Sender: TObject); override;
@@ -59,9 +56,7 @@ type
     procedure DoFileUpdated(AFile: TDisplayFile; UpdatedProperties: TFilePropertiesTypes = []); override;
   public
     function Clone(NewParent: TWinControl): TBriefFileView; override;
-    procedure CloneTo(FileView: TFileView); override;
     procedure SaveConfiguration(AConfig: TXmlConfig; ANode: TXmlNode; ASaveHistory:boolean); override;
-    property OnDrawCell: TFileViewOnDrawCell read GetOnDrawCell write SetOnDrawCell;
   end;
 
 implementation
@@ -255,7 +250,7 @@ var
   FileIndex: Integer;
   ACol, ARow: Integer;
 begin
-  if FBriefView.IsLoadingFileList then
+  if FBriefView.isLoadProcessing then
   begin
     FBriefView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;
@@ -356,44 +351,8 @@ begin
 end;
 
 procedure TBriefDrawGrid.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-
-  function handleMBLeft: Boolean;
-  var
-    handler: TFileSourceUIHandler;
-    params: TFileSourceUIParams;
-    index: Integer;
-  begin
-    Result:= False;
-
-    params:= Default( TFileSourceUIParams );
-    params.sender:= FBriefView;
-    params.fs:= FBriefView.FileSource;
-    params.multiColumns:= False;
-
-    handler:= params.fs.GetUIHandler;
-    if handler = nil then
-      Exit;
-
-    params.shift:= Shift;
-    params.x:= X;
-    params.y:= Y;
-    MouseToCell( X, Y, params.col, params.row );
-    if NOT self.IsRowIndexValid(params.row) then
-      Exit;
-
-    index:= CellToIndex( params.col, params.row );
-    if index < 0 then
-      Exit;
-
-    ColRowToOffset(True, True, params.col, params.drawingRect.Left, params.drawingRect.Right );
-    ColRowToOffset(False, True, params.row, params.drawingRect.Top, params.drawingRect.Bottom );
-
-    params.displayFile:= FBriefView.FFiles[index];
-    Result:= handler.click( params );
-  end;
-
 begin
-  if (Button = mbLeft) and handleMBLeft then
+  if (Button = mbLeft) and self.doCellClick( Shift, X, Y ) then
   begin
     FBriefView.tmRenameFile.Enabled := False;
     FBriefView.FRenameFileIndex := -1;
@@ -410,7 +369,7 @@ end;
 function TBriefDrawGrid.DoMouseWheelDown(Shift: TShiftState; MousePos: TPoint): Boolean;
 begin
 
-  if not FBriefView.IsLoadingFileList then
+  if not FBriefView.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomOut()) then
@@ -429,7 +388,7 @@ end;
 function TBriefDrawGrid.DoMouseWheelUp(Shift: TShiftState; MousePos: TPoint): Boolean;
 begin
 
-  if not FBriefView.IsLoadingFileList then
+  if not FBriefView.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomIn()) then
@@ -503,23 +462,19 @@ var
                                    );
 
         // Draw overlay icon for a file if needed
-        if gIconOverlays then
-        begin
-          PixMapManager.DrawBitmapOverlay(AFile,
-                                          FileSourceDirectAccess,
-                                          Canvas,
-                                          params.iconRect.Left,
-                                          params.iconRect.Top
-                                          );
-        end;
-
+        PixMapManager.DrawBitmapOverlay(AFile,
+                                        FileSourceDirectAccess,
+                                        Canvas,
+                                        params.iconRect.Left,
+                                        params.iconRect.Top
+                                        );
       end;
       // Print filename with align
       targetWidth:= (DefaultColWidth - 2 - Canvas.TextWidth('I'));
       if (gShowIcons <> sim_none) then targetWidth:= targetWidth - gIconsSize - 2;
       if (not gBriefViewFileExtAligned) or (AFile.FSFile.Extension = '') then
         begin
-          s:= AFile.DisplayStrings[0];
+          s:= AFile.DisplayName;
           s:= FitFileName(s, Canvas, AFile.FSFile, targetWidth);
         end
       else
@@ -536,23 +491,6 @@ var
         Canvas.TextOut(aRect.Left + 2, iTextTop, s);
     end; //of DrawIconCell
 
-  procedure callFileSourceDrawCell;
-  var
-    handler: TFileSourceUIHandler;
-  begin
-    handler:= FBriefView.FileSource.GetUIHandler;
-    if handler = nil then
-      Exit;
-
-    handler.draw( params );
-  end;
-
-  procedure callOnDrawCell;
-  begin
-    if Assigned(OnDrawCell) and not(CsDesigning in ComponentState) then
-      OnDrawCell(FBriefView,aCol,aRow,params.drawingRect,params.focused,AFile);
-  end;
-
   //------------------------------------------------------
   //end of subprocedures
   //------------------------------------------------------
@@ -565,26 +503,18 @@ begin
       FileSourceDirectAccess:= fspDirectAccess in FBriefView.FileSource.Properties;
 
       params:= Default( TFileSourceUIParams );
-      params.sender:= FBriefView;
-      params.fs:= FBriefView.FileSource;
-      params.multiColumns:= False;
       params.col:= aCol;
       params.row:= aRow;
       params.displayFile:= aFile;
-
-      if AFile.DisplayStrings.Count = 0 then
-        FBriefView.MakeColumnsStrings(AFile);
+      params.drawingRect:= aRect;
+      params.focused:= (gdSelected in aState) and FBriefView.Active;
 
       PrepareColors(aFile, aCol, aRow, aRect, aState);
 
-      iTextTop := aRect.Top + (RowHeights[aRow] - Canvas.TextHeight('Wg')) div 2;
+      iTextTop := aRect.Top + (RowHeights[aRow] - self.calcTextHeight) div 2;
 
       DrawIconCell;
-
-      params.drawingRect:= aRect;
-      params.focused:= (gdSelected in aState) and FBriefView.Active;
-      callFileSourceDrawCell;
-      callOnDrawCell;
+      self.doCellEnhancedDraw( params );
     end
   else
     begin
@@ -599,16 +529,6 @@ end;
 
 { TBriefFileView }
 
-function TBriefFileView.GetOnDrawCell: TFileViewOnDrawCell;
-begin
-  Result:= TBriefDrawGrid(dgPanel).OnDrawCell;
-end;
-
-procedure TBriefFileView.SetOnDrawCell(OnDrawCell: TFileViewOnDrawCell);
-begin
-  TBriefDrawGrid(dgPanel).OnDrawCell:= OnDrawCell;
-end;
-
 procedure TBriefFileView.CreateDefault(AOwner: TWinControl);
 begin
   inherited CreateDefault(AOwner);
@@ -616,6 +536,10 @@ begin
 
   // Changing height of a FileView with horizontal scrolling when hiding quick search causes file jumps under mouse
   quickSearch.LimitedAutoHide := True;
+
+  {$IFDEF DARWIN}
+  TBriefDrawGrid(dgPanel).OnDrawCell:= @darwinFileViewDrawHandler.onDrawCell;
+  {$ENDIF}
 end;
 
 function TBriefFileView.GetFileViewGridClass: TFileViewGridClass;
@@ -623,8 +547,12 @@ begin
   Result:= TBriefDrawGrid;
 end;
 
-procedure TBriefFileView.ShowRenameFileEdit(var aFile: TFile);
+procedure TBriefFileView.ShowRenameFileEdit(
+  var aFile: TFile; const withExt: Boolean);
 begin
+  if aFile.Name = EmptyStr then
+    Exit;;
+
   if not edtRename.Visible then
   begin
     edtRename.Font.Name  := gFonts[dcfMain].Name;
@@ -633,17 +561,17 @@ begin
 
     dgPanel.LeftCol:= dgPanel.Col;
 
-    UpdateRenameFileEditPosition;
+    UpdateRenameFileEditPosition(withExt);
   end;
 
-  inherited ShowRenameFileEdit(AFile);
+  inherited ShowRenameFileEdit(AFile, withExt);
 end;
 
-procedure TBriefFileView.UpdateRenameFileEditPosition;
+procedure TBriefFileView.UpdateRenameFileEditPosition(const withExt: Boolean);
 var
   ARect: TRect;
 begin
-  inherited UpdateRenameFileEditPosition;
+  inherited UpdateRenameFileEditPosition(withExt);
 
   ARect := dgPanel.CellRect(dgPanel.Col, dgPanel.Row);
   Dec(ARect.Top, 2);
@@ -654,6 +582,11 @@ begin
 
   if gInplaceRenameButton and (ARect.Right + edtRename.ButtonWidth < dgPanel.ClientWidth) then
     Inc(ARect.Right, edtRename.ButtonWidth);
+
+  {$IFDEF LCLCOCOA}
+  Dec( ARect.Top );
+  Dec( ARect.Left, 2 );
+  {$ENDIF}
 
   edtRename.SetBounds(ARect.Left, ARect.Top, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
 end;
@@ -716,13 +649,6 @@ end;
 function TBriefFileView.Clone(NewParent: TWinControl): TBriefFileView;
 begin
   Result := TBriefFileView.Create(NewParent, Self);
-end;
-
-procedure TBriefFileView.CloneTo(FileView: TFileView);
-begin
-  inherited CloneTo(FileView);
-  if FileView is TBriefFileView then
-    TBriefFileView(FileView).OnDrawCell:= self.OnDrawCell;
 end;
 
 procedure TBriefFileView.SaveConfiguration(AConfig: TXmlConfig; ANode: TXmlNode; ASaveHistory:boolean);

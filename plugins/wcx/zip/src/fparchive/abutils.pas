@@ -39,6 +39,7 @@ uses
 {$IFDEF MSWINDOWS}
   Windows,
   DCWindows,
+  DCNtfsLinks,
   DCConvertEncoding,
 {$ENDIF}
 {$IFDEF LibcAPI}
@@ -64,6 +65,7 @@ uses
   DCClassesUtf8,
 {$ENDIF}
   DCBasicTypes,
+  DCOSUtils,
   DateUtils,
   SysUtils,
   Classes;
@@ -209,6 +211,9 @@ type
      because if you have a path x:\dir, and request x:\dir\sub1\sub2,
      (/dir and /dir/sub1/sub2 on Unix) it fails.}
 
+  function AbCreateSymLinkUnix(const Path, LinkName: string;
+                               Attr: UInt32 = faInvalidAttributes): Boolean;
+
   function AbCreateTempFile(const Dir : string) : string;
 
   function AbGetTempDirectory : string;
@@ -333,6 +338,8 @@ const
   function AbGetFileTime(const aFileName: string): TWinFileTime;
   function AbSetFileTime(const aFileName: string; aValue: TWinFileTime): Boolean;
 
+  function AbIsSymlink(const aFileName: String): Boolean; inline;
+
 { file attributes }
   function AbDOS2UnixFileAttributes(Attr: LongInt): LongInt;
   function AbUnix2DosFileAttributes(Attr: LongInt): LongInt;
@@ -377,7 +384,6 @@ uses
   LazUTF8,
   AbConst,
   AbExcept,
-  DCOSUtils,
   DCStrUtils,
   DCDateTimeUtils;
 
@@ -486,6 +492,17 @@ begin
     inc( iStartSlash );
   until ( Length( TempPath ) = Length( Path ) );
 end;
+{ -------------------------------------------------------------------------- }
+function AbCreateSymLinkUnix(const Path, LinkName: string; Attr: UInt32): Boolean;
+{$IF DEFINED(UNIX)}
+begin
+  Result:= CreateSymLink(Path, LinkName, Attr);
+end;
+{$ELSE}
+begin
+  Result:= CreateSymLinkUnix(Path, UTF16LongName(LinkName));
+end;
+{$ENDIF}
 { -------------------------------------------------------------------------- }
 function AbCreateTempFile(const Dir : string) : string;
 begin
@@ -1129,6 +1146,12 @@ begin
   for i := 3 downto 0 do
     TCastArray(Result)[3-i] := TCastArray(Value)[i];
 end;
+
+function AbIsSymlink(const aFileName: String): Boolean;
+begin
+  Result:= ReadSymLink(aFileName) <> EmptyStr
+end;
+
 { -------------------------------------------------------------------------- }
 function AbDOS2UnixFileAttributes(Attr: LongInt): LongInt;
 begin

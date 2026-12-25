@@ -6,15 +6,15 @@ unit uiCloudDrive;
 interface
 
 uses
-  Classes, SysUtils, syncobjs, fgl, LazMethodList,
-  Menus, Forms, Dialogs, System.UITypes,
+  Classes, SysUtils, syncobjs, fgl, LazMethodList, LazFileUtils,
+  Graphics, Menus, Forms, Dialogs, System.UITypes,
   uiCloudDriveConfig, uiCloudDriveUtil,
   uFile, uDisplayFile,
-  uFileSource, uFileSourceOperationTypes, uFileSourceManager,
-  uFileSourceWatcher, uMountedFileSource, uVfsModule,
-  uDCUtils, uLng, uGlobs,
-  uDarwinApplication, uDarwinFSWatch, uDarwinSimpleFSWatch,
-  uDarwinFile, uDarwinImage,
+  uFileSource, uFileSourceOperationTypes, uFileSourceManager, uFileSourceWatcher,
+  uMountedFileSource, uVfsModule, uStashFileSource,
+  uDCUtils, DCStrUtils, uLng,
+  uDarwinFSWatch, uDarwinSimpleFSWatch, uDarwinDC,
+  uDarwinFile, uDarwinImage, uDarwinUtil,
   CocoaAll, CocoaUtils;
 
 type
@@ -30,6 +30,7 @@ type
   public
     constructor Create; override;
     destructor Destroy; override;
+    class function GetFileSource: IFileSource; override;
 
     class function IsSupportedPath(const Path: String): Boolean; override;
 
@@ -37,18 +38,20 @@ type
     function getAppIconByPath( const path: String ): NSImage;
     function getDefaultPointForPath( const path: String ): String; override;
   public
-    class function GetFileSource: TiCloudDriveFileSource;
-
     function GetWatcher: TFileSourceWatcher; override;
     function GetProcessor: TFileSourceProcessor; override;
     function GetUIHandler: TFileSourceUIHandler; override;
+    function GetDescriber: TFileSourceDescriber; override;
+    function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; override;
     class function GetMainIcon(out Path: String): Boolean; override;
 
-    function GetRootDir(sPath : String): String; override;
     function IsSystemFile(aFile: TFile): Boolean; override;
     function IsPathAtRoot(Path: String): Boolean; override;
+    function GetRealPath(const APath: String): String; override;
     function GetDisplayFileName(aFile: TFile): String; override;
     function QueryContextMenu(AFiles: TFiles; var AMenu: TPopupMenu): Boolean; override;
+
+    procedure AddSearchPath( const startPath: String; paths: TStringList); override;
   end;
 
 implementation
@@ -73,18 +76,14 @@ type
   private
     _watcher: TSimpleDarwinFSWatcher;
     _watcherItems: TWatcherItems;
-    _currentItem: TWatcherItem;
-    _currentFSEvent: TFSWatcherEventData;
   private
     procedure createWatcher;
     procedure destroyWatcher;
+    procedure tryDestroyWatcher( data: PtrInt );
     function findWatch(const path: String; const event: TFSWatcherEvent): Integer;
   private
-    function toFileSourceEventCommon( event: TDarwinFSWatchEvent;
-      var fileSourceEvent: TFSWatcherEventData ): Boolean;
     function toFileSourceEvent( event: TDarwinFSWatchEvent;
       var fileSourceEvent: TFSWatcherEventData ): Boolean;
-    procedure handleEventInMainThread;
     procedure handleEvent( event: TDarwinFSWatchEvent );
   public
     function canWatch(const path: String): Boolean; override;
@@ -101,21 +100,22 @@ type
   TiCloudDriveProcessor = class( TMountedFileSourceProcessor )
   public
     procedure consultOperation(var params: TFileSourceConsultParams); override;
+    procedure confirmOperation(var params: TFileSourceConsultParams); override;
   end;
 
   { TiCloudDriveUIHandler }
 
   TiCloudDriveUIHandler = class( TFileSourceUIHandler )
-  private
-    _downloadImage: NSImage;
-  private
-    procedure createImages;
-    procedure releaseImages;
   public
-    constructor Create;
-    destructor Destroy; override;
     procedure draw( var params: TFileSourceUIParams ); override;
     function click( var params: TFileSourceUIParams): Boolean; override;
+  end;
+
+  { TiCloudDriveDescriber }
+
+  TiCloudDriveDescriber = class( TFileSourceDescriber )
+    function tabCaption(const fs: IFileSource; const path: String): String; override;
+    function tabHint(const fs: IFileSource; const path: String): String; override;
   end;
 
   { TSeedFileUtil }
@@ -137,9 +137,32 @@ type
   end;
 
 var
-  iCloudDriveWatcher: TiCloudDriveWatcher;
-  iCloudDriveProcessor: TiCloudDriveProcessor;
-  iCloudDriveUIProcessor: TiCloudDriveUIHandler;
+  iCloudDriveWatcher: TFileSourceWatcher;
+  iCloudDriveProcessor: TFileSourceProcessor;
+  iCloudDriveUIProcessor: TFileSourceUIHandler;
+  iCloudDriveDescriber: TFileSourceDescriber;
+
+{ TiCloudDriveDescriber }
+
+function TiCloudDriveDescriber.tabCaption(
+  const fs: IFileSource;
+  const path: String): String;
+var
+  basePath: String;
+begin
+  if fs.IsPathAtRoot(path) then begin
+    basePath:= uDCUtils.ReplaceTilde( iCloudDriveConfig.path.drive );
+    Result:= TDarwinFileUtil.getDisplayName( basePath );
+  end else
+    Result:= GetLastDir( path );
+end;
+
+function TiCloudDriveDescriber.tabHint(
+  const fs: IFileSource;
+  const path: String): String;
+begin
+  Result:= fs.CurrentAddress + ExcludeBackPathDelimiter(path);
+end;
 
 { TiCloudDriveProcessor }
 
@@ -168,13 +191,50 @@ procedure TiCloudDriveProcessor.consultOperation( var params: TFileSourceConsult
   end;
 
 begin
-  if params.operationType = fsoCopy then
+  if params.operationType in [fsoCopy, fsoPack] then
     confirmIfSeedFiles;
 
   if params.handled then
     Exit;
 
   inherited consultOperation(params);
+end;
+
+procedure TiCloudDriveProcessor.confirmOperation( var params: TFileSourceConsultParams );
+
+  {
+    when copying files from iCloud to Stash, it's more appropriate to set
+    the App MountPoint path to the App path. for examples:
+        ~/Library/Mobile Documents/com~apple~Pages/Documents
+    -->
+        ~/Library/Mobile Documents/com~apple~Pages
+  }
+  procedure setMountPointPathForStash;
+  var
+    mountedFS: TMountedFileSource;
+    mountPoint: TMountPoint;
+    files: TFiles;
+    f: TFile;
+    i: Integer;
+  begin
+    if params.phase <> TFileSourceConsultPhase.source then
+      Exit;
+    if NOT params.targetFS.IsClass(TStashFileSource) then
+      Exit;
+    mountedFS:= params.currentFS as TMountedFileSource;
+    files:= params.files;
+    for i:= 0 to files.Count-1 do begin
+      f:= files[i];
+      mountPoint:= mountedFS.getMountPointFromPath( f.FullPath );
+      if mountPoint <> nil then
+        f.FullPath:= mountedFS.GetParentDir( f.FullPath );
+    end;
+  end;
+
+begin
+  if params.operationType = fsoCopy then
+    setMountPointPathForStash;
+  inherited confirmOperation(params);
 end;
 
 { TiCloudDriveWatcher }
@@ -200,6 +260,17 @@ begin
   FreeAndNil( _watcher );
 end;
 
+procedure TiCloudDriveWatcher.tryDestroyWatcher( data: PtrInt );
+begin
+  _lockObject.Acquire;
+  try
+    if _watcherItems.Count = 0 then
+      destroyWatcher;
+  finally
+    _lockObject.Release;
+  end;
+end;
+
 function TiCloudDriveWatcher.findWatch(const path: String; const event: TFSWatcherEvent): Integer;
 var
   i: Integer;
@@ -221,74 +292,22 @@ begin
   end;
 end;
 
-// todo: refactor with TFileSystemWatcherImpl.handleFSEvent(event:TDarwinFSWatchEvent);
-function TiCloudDriveWatcher.toFileSourceEventCommon(event: TDarwinFSWatchEvent;
-  var fileSourceEvent: TFSWatcherEventData ): Boolean;
-begin
-  Result:= False;
-  if [watch_file_name_change, watch_attributes_change] * gWatchDirs = [] then exit;
-  if event.isDropabled then exit;
-///  if (ecChildChanged in event.categories) and (not isWatchSubdir(event.watchPath) ) then exit;
-
-  fileSourceEvent.Path := event.watchPath;
-  fileSourceEvent.FileName := EmptyStr;
-  fileSourceEvent.NewFileName := EmptyStr;
-  fileSourceEvent.OriginalEvent := event;
-  fileSourceEvent.EventType := fswUnknownChange;
-
-  if TDarwinFSWatchEventCategory.ecRootChanged in event.categories then begin
-    fileSourceEvent.EventType := fswSelfDeleted;
-  end else if event.fullPath.Length >= event.watchPath.Length+2 then begin
-    // 1. file-level update only valid if there is a FileName,
-    //    otherwise keep directory-level update
-    // 2. the order of the following judgment conditions must be preserved
-    if (not (watch_file_name_change in gWatchDirs)) and
-       ([ecStructChanged, ecAttribChanged] * event.categories = [ecStructChanged])
-         then exit;
-    if (not (watch_attributes_change in gWatchDirs)) and
-       ([ecStructChanged, ecAttribChanged] * event.categories = [ecAttribChanged])
-         then exit;
-
-    fileSourceEvent.FileName := ExtractFileName( event.fullPath );
-
-    if TDarwinFSWatchEventCategory.ecRemoved in event.categories then
-      fileSourceEvent.EventType := fswFileDeleted
-    else if TDarwinFSWatchEventCategory.ecRenamed in event.categories then begin
-      if ExtractFilePath(event.fullPath)=ExtractFilePath(event.renamedPath) then begin
-        // fswFileRenamed only when FileName and NewFileName in the same dir
-        // otherwise keep fswUnknownChange
-        fileSourceEvent.EventType := fswFileRenamed;
-        fileSourceEvent.NewFileName := ExtractFileName( event.renamedPath );
-      end;
-    end else if TDarwinFSWatchEventCategory.ecCreated in event.categories then
-      fileSourceEvent.EventType := fswFileCreated
-    else if TDarwinFSWatchEventCategory.ecAttribChanged in event.categories then
-      fileSourceEvent.EventType := fswFileChanged
-    else
-      exit;
-  end;
-
-  Result:= True;
-end;
-
 function TiCloudDriveWatcher.toFileSourceEvent(event: TDarwinFSWatchEvent;
   var fileSourceEvent: TFSWatcherEventData ): Boolean;
+var
+  fs: TiCloudDriveFileSource;
 begin
-  Result:= Self.toFileSourceEventCommon( event, fileSourceEvent );
+  Result:= TDarwinFSWatcherUtil.convertToFileSourceEvent( event, fileSourceEvent );
   if Result = false then
     Exit;
 
-  if TiCloudDriveFileSource.GetFileSource.getMountPointFromPath(event.fullPath)<>nil then begin
+  fs:= TiCloudDriveFileSource.GetFileSource as TiCloudDriveFileSource;
+  if fs.getMountPointFromPath(event.fullPath)<>nil then begin
     fileSourceEvent.Path:= event.fullPath;
     fileSourceEvent.FileName:= '';
   end else begin
     fileSourceEvent.Path:= ExtractFilePath( event.fullPath );
   end;
-end;
-
-procedure TiCloudDriveWatcher.handleEventInMainThread;
-begin
-  _currentItem.eventHandler( _currentFSEvent );
 end;
 
 procedure TiCloudDriveWatcher.handleEvent(event: TDarwinFSWatchEvent);
@@ -297,8 +316,10 @@ var
   virtualPath: String;
   item: TWatcherItem;
   fileSourceEvent: TFSWatcherEventData;
+  fs: TiCloudDriveFileSource;
 begin
-  virtualPath:= TiCloudDriveFileSource.GetFileSource.GetVirtualPath( event.fullPath );
+  fs:= TiCloudDriveFileSource.GetFileSource as TiCloudDriveFileSource;
+  virtualPath:= fs.GetVirtualPath( event.fullPath );
   virtualPath:= ExtractFilePath( ExcludeTrailingPathDelimiter(virtualPath) );
   ok:= Self.toFileSourceEvent( event, fileSourceEvent );
   if NOT ok then
@@ -309,10 +330,8 @@ begin
     for item in _watcherItems do begin
       if virtualPath = item.path then begin
         if not Application.Terminated then begin
-          _currentItem:= item;
-          _currentFSEvent:= fileSourceEvent;
-          _currentFSEvent.UserData:= item.userData;
-          _watcher.Synchronize( _watcher, @handleEventInMainThread );
+          fileSourceEvent.UserData:= item.userData;
+          item.eventHandler( fileSourceEvent );
         end;
       end;
     end;
@@ -326,8 +345,10 @@ begin
   Result:= True;
 end;
 
-function TiCloudDriveWatcher.addWatch(const path: String;
-  const filter: TFSWatchFilter; const event: TFSWatcherEvent;
+function TiCloudDriveWatcher.addWatch(
+  const path: String;
+  const filter: TFSWatchFilter;
+  const event: TFSWatcherEvent;
   const UserData: Pointer): Boolean;
 var
   watcherItem: TWatcherItem;
@@ -362,7 +383,7 @@ begin
 
     _watcherItems.Delete( index );
     if _watcherItems.count = 0 then
-      destroyWatcher;
+      Application.QueueAsyncCall( @tryDestroyWatcher, PtrInt(self) );
   finally
     _lockObject.Release;
   end;
@@ -376,6 +397,7 @@ end;
 
 destructor TiCloudDriveWatcher.Destroy;
 begin
+  application.RemoveAsyncCalls( self );
   destroyWatcher;
   FreeAndNil( _watcherItems );
   FreeAndNil( _lockObject );
@@ -388,10 +410,16 @@ var
   manager: NSFileManager;
   files: NSArray;
   name: NSString;
+  error: NSError = nil;
 begin
   manager:= NSFileManager.defaultManager;
   files:= manager.contentsOfDirectoryAtPath_error(
-    path, nil );
+    path, @error );
+  if files = nil then begin
+    logDarwinError( 'TSeedFileUtil.doDownloadDirectory', error );
+    Exit;
+  end;
+
   for name in files do begin
     doDownload( path.stringByAppendingPathComponent(name) );
   end;
@@ -402,6 +430,8 @@ var
   manager: NSFileManager;
   isDirectory: ObjCBOOL;
   url: NSURL;
+  error: NSError = nil;
+  ok: Boolean;
 begin
   manager:= NSFileManager.defaultManager;
   manager.fileExistsAtPath_isDirectory( path, @isDirectory );
@@ -409,7 +439,9 @@ begin
     doDownloadDirectory( path );
   end else begin
     url:= NSUrl.fileURLWithPath( path );
-    manager.startDownloadingUbiquitousItemAtURL_error( url, nil );
+    ok:= manager.startDownloadingUbiquitousItemAtURL_error( url, @error );
+    if NOT ok then
+      logDarwinError( 'TSeedFileUtil.doDownload', error );
   end;
 end;
 
@@ -417,7 +449,7 @@ class procedure TSeedFileUtil.download(const aFile: TFile);
 var
   path: NSString;
 begin
-  path:= StrToNSString( aFile.FullPath );
+  path:= StringToNSString( aFile.FullPath );
   doDownload( path );
 end;
 
@@ -425,18 +457,19 @@ class procedure TSeedFileUtil.evict(const aFile: TFile);
 var
   url: NSUrl;
   manager: NSFileManager;
+  error: NSError = nil;
+  ok: Boolean;
 begin
   url:= NSUrl.fileURLWithPath( StrToNSString(aFile.FullPath) );
   manager:= NSFileManager.defaultManager;
-  manager.evictUbiquitousItemAtURL_error( url, nil );
+  ok:= manager.evictUbiquitousItemAtURL_error( url, @error );
+  if NOT ok then
+    logDarwinError( 'TSeedFileUtil.evict', error );
 end;
 
 class function TSeedFileUtil.isSeedFile(const aFile: TFile): Boolean;
 begin
-  if aFile.MacOSSpecificProperty <> nil then
-    Result:= aFile.MacOSSpecificProperty.IsiCloudSeedFile
-  else
-    Result:= False;
+  Result:= aFile.MacOSSpecificProperty.IsiCloudSeedFile
 end;
 
 class function TSeedFileUtil.isSeedFiles(const aFiles: TFiles): Boolean;
@@ -444,6 +477,8 @@ var
   i: Integer;
 begin
   Result:= False;
+  if aFiles = nil then
+    Exit;
   for i:=0 to aFiles.Count-1 do begin
     Result:= isSeedFile( aFiles[i] );
     if Result then
@@ -534,40 +569,6 @@ end;
 
 { TiCloudDriveUIHandler }
 
-procedure TiCloudDriveUIHandler.createImages;
-var
-  tempImage: NSImage;
-begin
-  _downloadImage.release;
-  tempImage:= NSImage.alloc.initWithContentsOfFile( StrToNSString(mbExpandFileName(iCloudDriveConfig.icon.download)) );
-  tempImage.setSize( NSMakeSize(16,16) );
-  if TDarwinApplicationUtil.isDarkTheme then begin
-    _downloadImage:= TDarwinImageUtil.invertColor( tempImage );
-  end else begin
-    _downloadImage:= tempImage;
-  end;
-  _downloadImage.retain;
-  tempImage.release;
-end;
-
-procedure TiCloudDriveUIHandler.releaseImages;
-begin
-  _downloadImage.release;
-  _downloadImage:= nil;
-end;
-
-constructor TiCloudDriveUIHandler.Create;
-begin
-  Inherited;
-  TDarwinApplicationUtil.addThemeObserver( @self.releaseImages );
-end;
-
-destructor TiCloudDriveUIHandler.Destroy;
-begin
-  self.releaseImages;
-  Inherited;
-end;
-
 procedure TiCloudDriveUIHandler.draw( var params: TFileSourceUIParams );
 var
   graphicsContext: NSGraphicsContext;
@@ -578,12 +579,15 @@ var
     destRect: NSRect;
     fs: TiCloudDriveFileSource;
   begin
+    if params.iconRect.IsEmpty then
+      Exit;
+
     fs:= params.fs as TiCloudDriveFileSource;
     image:= fs.getAppIconByPath( params.displayFile.FSFile.FullPath );
     if image = nil then
       Exit;
 
-    destRect:= RectToNSRect( params.iconRect );
+    destRect:= TCocoaTypeUtil.toRect( params.iconRect );
     destRect.origin.y:= destRect.origin.y + params.iconRect.Height/16;
     destRect:= NSInsetRect( destRect, params.iconRect.Width/4, params.iconRect.Height/4 );
 
@@ -599,19 +603,22 @@ var
   procedure drawDownloadIcon;
   var
     destRect: NSRect;
+    icon: NSImage;
   begin
     if NOT TSeedFileUtil.isSeedFile(params.displayFile.FSFile) then
       Exit;
 
-    if _downloadImage = nil then
-      createImages;
+    icon:= darwinImageCacheForPath.getNSImageForFileContent(
+      mbExpandFileName(iCloudDriveConfig.icon.download),
+      16,
+      True );
 
-    destRect.size:= _downloadImage.size;
-    destRect.origin.x:= params.drawingRect.Right - Round(_downloadImage.size.width) - 8;
-    destRect.origin.y:= params.drawingRect.Top + (params.drawingRect.Height-Round(_downloadImage.size.height))/2;
-    params.drawingRect.Right:= Round(destRect.origin.x) - 4;
+    destRect.size:= icon.size;
+    destRect.origin.x:= params.decorationRect.Right - Round(icon.size.width) - 8;
+    destRect.origin.y:= params.decorationRect.Top + (params.decorationRect.Height-Round(icon.size.height))/2;
+    params.decorationRect.Right:= Round(destRect.origin.x) - 4;
 
-    _downloadImage.drawInRect_fromRect_operation_fraction_respectFlipped_hints(
+    icon.drawInRect_fromRect_operation_fraction_respectFlipped_hints(
       destRect,
       NSZeroRect,
       NSCompositeSourceOver,
@@ -651,7 +658,11 @@ begin
   if NOT TSeedFileUtil.isSeedFile(aFile) then
     Exit;
 
-  if params.x < params.drawingRect.Right - 28 then
+  if params.x < params.decorationRect.Right - 28 then
+    Exit;
+  if params.y < params.decorationRect.Top then
+    Exit;
+  if params.y > params.decorationRect.Bottom then
     Exit;
 
   TSeedFileUtil.downloadOrEvict( params.fs, aFile );
@@ -722,9 +733,34 @@ begin
   Result:= iCloudDriveUIProcessor;
 end;
 
+function TiCloudDriveFileSource.GetDescriber: TFileSourceDescriber;
+begin
+  Result:= iCloudDriveDescriber;
+end;
+
+function TiCloudDriveFileSource.GetCustomIcon(
+  const path: String;
+  const iconSize: Integer ): TBitmap;
+var
+  realPath: String;
+  iconPath: String;
+  image: NSImage;
+begin
+  Result:= nil;
+  if path = GetRootDir(path) then begin
+    TiCloudDriveFileSource.GetMainIcon( iconPath );
+    Result:= darwinImageCacheForPath.copyBitmapForFileContent( iconPath, iconSize );
+  end else begin
+    realPath:= self.GetRealPath( path );
+    image:= getAppIconByPath( realPath );
+    if image <> nil then
+      Result:= darwinImageCacheForPath.copyBitmapForNSImage( realPath, image );
+  end;
+end;
+
 class function TiCloudDriveFileSource.GetMainIcon(out Path: String): Boolean;
 begin
-  Path:= iCloudDriveConfig.icon.main;
+  Path:= mbExpandFileName( iCloudDriveConfig.icon.main );
   Result:= True;
 end;
 
@@ -744,15 +780,11 @@ begin
   Result:= TDarwinFileUtil.getDisplayName( path );
 end;
 
-class function TiCloudDriveFileSource.GetFileSource: TiCloudDriveFileSource;
-var
-  aFileSource: IFileSource;
+class function TiCloudDriveFileSource.GetFileSource: IFileSource;
 begin
-  aFileSource := FileSourceManager.Find(TiCloudDriveFileSource, iCloudDriveConfig.scheme );
-  if not Assigned(aFileSource) then
-    Result:= TiCloudDriveFileSource.Create
-  else
-    Result:= aFileSource as TiCloudDriveFileSource;
+  Result:= FileSourceManager.Find( TiCloudDriveFileSource, iCloudDriveConfig.scheme );
+  if not Assigned(Result) then
+    Result:= TiCloudDriveFileSource.Create;
 end;
 
 function TiCloudDriveFileSource.GetWatcher: TFileSourceWatcher;
@@ -763,16 +795,6 @@ end;
 function TiCloudDriveFileSource.GetProcessor: TFileSourceProcessor;
 begin
   Result:= iCloudDriveProcessor;
-end;
-
-function TiCloudDriveFileSource.GetRootDir(sPath: String): String;
-var
-  path: String;
-  displayName: String;
-begin
-  path:= uDCUtils.ReplaceTilde( iCloudDriveConfig.path.drive );
-  displayName:= TDarwinFileUtil.getDisplayName( path );
-  Result:= PathDelim + displayName + PathDelim;
 end;
 
 function TiCloudDriveFileSource.IsSystemFile(aFile: TFile): Boolean;
@@ -795,12 +817,24 @@ begin
   end;
 end;
 
+function TiCloudDriveFileSource.GetRealPath(const APath: String): String;
+begin
+  if self.IsPathAtRoot(APath) then
+    Result:= IncludeTrailingPathDelimiter( uDCUtils.ReplaceTilde(iCloudDriveConfig.path.drive) )
+  else
+    Result:= inherited;
+end;
+
 function TiCloudDriveFileSource.GetDisplayFileName(aFile: TFile): String;
 begin
-  if aFile.Name = '..' then
-    Result:= Inherited
-  else
+  if aFile.Name = '..' then begin
+    Result:= EmptyStr
+  end else begin
     Result:= TDarwinFileUtil.getDisplayName( aFile.FullPath );
+    Result:= GetDarwinNormalizedFilename( Result );
+    if Result = aFile.Name then
+      Result:= EmptyStr;
+  end;
 end;
 
 function TiCloudDriveFileSource.QueryContextMenu(AFiles: TFiles; var AMenu: TPopupMenu): Boolean;
@@ -828,16 +862,34 @@ begin
   Result:= True;
 end;
 
+procedure TiCloudDriveFileSource.AddSearchPath( const startPath: String; paths: TStringList );
+var
+  iCloudDrivePath: String;
+  iCloudBasePath: String;
+begin
+  if paths.Count > 0 then
+    Exit;
+
+  iCloudDrivePath:= uDCUtils.ReplaceTilde( iCloudDriveConfig.path.drive );
+  if ExcludeTrailingPathDelimiter(startPath) <> iCloudDrivePath then
+    Exit;
+
+  iCloudBasePath:= uDCUtils.ReplaceTilde( iCloudDriveConfig.path.base );
+  paths.Add( iCloudBasePath );
+end;
+
 initialization
   iCloudDriveWatcher:= TiCloudDriveWatcher.Create;
   iCloudDriveProcessor:= TiCloudDriveProcessor.Create;
   iCloudDriveUIProcessor:= TiCloudDriveUIHandler.Create;
-  RegisterVirtualFileSource( 'iCloud', TiCloudDriveFileSource, True );
+  iCloudDriveDescriber:= TiCloudDriveDescriber.Create;
+  RegisterVirtualFileSource( 'iCloud', 'iCloud://', TiCloudDriveFileSource, True );
 
 finalization
-  FreeAndNil( iCloudDriveWatcher );
-  FreeAndNil( iCloudDriveProcessor );
+  FreeAndNil( iCloudDriveDescriber );
   FreeAndNil( iCloudDriveUIProcessor );
+  FreeAndNil( iCloudDriveProcessor );
+  FreeAndNil( iCloudDriveWatcher );
 
 end.
 

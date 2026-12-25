@@ -5,7 +5,7 @@ unit uFileViewWorker;
 interface
 
 uses
-  Classes, SysUtils, contnrs, syncobjs, DCStringHashListUtf8,
+  Classes, SysUtils, fgl, contnrs, syncobjs, DCStringHashListUtf8,
   uDisplayFile, uFile, uFileSource, uFileSorting, uFileProperty,
   DCBasicTypes,
   uFileSourceOperation,
@@ -52,6 +52,22 @@ type
     property OnStarting: TStartingWorkMethod read FOnStarting write FOnStarting;
     property Working: Boolean read IsWorking;
     property WorkType: TFileViewWorkType read FWorkType;
+  end;
+
+  { TFileViewWorkers }
+
+  TFileViewWorkers = class
+  private
+    FList: specialize TFPGObjectList<TFileViewWorker>;
+  private
+    function tryRemove(const index: Integer): Boolean;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    procedure Add(const newWorker: TFileViewWorker);
+    procedure RemoveOrStopAll;
+    function GetCurrentWorkType: TFileViewWorkType;
   end;
 
   TFVWorkerFileList = class
@@ -105,12 +121,12 @@ type
     }
     procedure DoSetFileList;
 
-    class function InternalMatchesFilter(const fs: IFileSource; aFile: TFile;
+    class function InternalMatchesFilter(const fs: IFileSource; aDisplayFile: TDisplayFile;
                                          const aFileFilter: String;
                                          const aFilterOptions: TQuickSearchOptions): Boolean;overload;
 
 
-    class function InternalMatchesFilter(const fs: IFileSource; aFile: TFile;
+    class function InternalMatchesFilter(const fs: IFileSource; aDisplayFile: TDisplayFile;
       const aMasks: TMaskList; const aFilterOptions: TQuickSearchOptions): Boolean;overload;
 
 
@@ -167,7 +183,7 @@ type
                                            aExistingDisplayFilesHashed: TStringHashListUtf8);
 
     class function MatchesFilter(const fs: IFileSource;
-                                 aFile: TFile;
+                                 aDisplayFile: TDisplayFile;
                                  aFileFilter: String;
                                  const aFilterOptions: TQuickSearchOptions): Boolean;
   end;
@@ -242,6 +258,31 @@ type
     property CompletedCalculations: Integer read FCompletedCalculations;
   end;
 
+  TUpdatePathAvailabilityParam = class
+    fs: IFileSource;
+    path: String;
+    available: Boolean;
+  end;
+
+  TUpdatePathAvailabilityMethod = procedure (const objParam: TObject) of object;
+
+  { TCheckPathAvailabilityWorker }
+
+  TCheckPathAvailabilityWorker = class(TFileViewWorker)
+  private
+    FFileSource: IFileSource;
+    FCallback: TUpdatePathAvailabilityMethod;
+    FPath: String;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(const AFileSource: IFileSource;
+                       const AThread: TThread;
+                       const ACallback: TUpdatePathAvailabilityMethod;
+                       const APath: String); reintroduce;
+  end;
+
+
 {$IFDEF timeFileView}
 var
   filelistTime,
@@ -254,8 +295,8 @@ implementation
 uses
   {$IFDEF timeFileView} uDebug, {$ENDIF}
   LCLProc, Graphics, DCFileAttributes,
-  uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions,
-  uGlobs, uPixMapManager, uFileSourceProperty,
+  uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions, uDebug,
+  uGlobs, uPixMapManager, uFileSourceProperty, uFileSourceUtil,
   uFileSourceCalcStatisticsOperation,
   uFileSourceOperationOptions;
 
@@ -367,11 +408,11 @@ begin
 
       if not Aborted then
         Execute; // virtual call
-
-      if Assigned(FOnFinished) then
-        TThread.Synchronize(Thread, @DoFinished);
     end;
   finally
+    if Assigned(FOnFinished) then
+      TThread.Synchronize(Thread, @DoFinished);
+
     FWorking := False;
     FCanBeDestroyed := True;
   end;
@@ -380,6 +421,92 @@ end;
 procedure TFileViewWorker.StartParam(Params: Pointer);
 begin
   Start;
+end;
+
+{ TFileViewWorkers }
+
+constructor TFileViewWorkers.Create;
+begin
+  FList:= specialize TFPGObjectList<TFileViewWorker>.Create(False);
+end;
+
+destructor TFileViewWorkers.Destroy;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do begin
+    if worker.Working then
+      DCDebug('Error: Worker still working.')
+    else if not worker.CanBeDestroyed then
+      DCDebug('Error: Worker cannot be destroyed.');
+    worker.Free;
+  end;
+  FreeAndNil(FList);
+end;
+
+function TFileViewWorkers.tryRemove(const index: Integer): Boolean;
+var
+  worker: TFileViewWorker;
+begin
+  worker:= FList[index];
+  if worker.CanBeDestroyed then
+  begin
+    worker.Free;
+    FList.Delete(index);
+    Result:= True;
+  end
+  else
+  begin
+    if worker.Working then
+      worker.Abort;
+    Result:= False;
+  end;
+end;
+
+procedure TFileViewWorkers.Add(const newWorker: TFileViewWorker);
+var
+  i: Integer = 0;
+  worker: TFileViewWorker;
+begin
+{
+  the current synchronization mechanism is insufficient to support this optimization;
+  it is therefore disabled for the time being.
+
+  while i < FList.Count do
+  begin
+    worker:= FList[i];
+    if worker.ClassName = newWorker.ClassName then
+      if tryRemove(i) then
+        continue;
+    Inc(i);
+  end;
+}
+  FList.Add(newWorker);
+end;
+
+procedure TFileViewWorkers.RemoveOrStopAll;
+var
+  i: Integer = 0;
+begin
+  // Abort any working workers and destroy those that have finished.
+  while i < FList.Count do
+  begin
+    if tryRemove(i) then
+      continue;
+    Inc(i);
+  end;
+end;
+
+function TFileViewWorkers.GetCurrentWorkType: TFileViewWorkType;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do
+  begin
+    if worker.Working then
+      Exit(worker.WorkType);
+  end;
+  Result := fvwtNone;
 end;
 
 { TFileListBuilder }
@@ -520,11 +647,20 @@ begin
       Exit;
 
     // Retrieve RetrievableFileProperties which used in sorting
-    if FFilePropertiesNeeded <> [] then
+    if (FFilePropertiesNeeded <> []) and Assigned(FileSourceFiles) then
     begin
       for I:= 0 to FileSourceFiles.Count - 1 do
         FFileSource.RetrieveProperties(FileSourceFiles[I], FFilePropertiesNeeded, FVariantProperties);
     end;
+
+    // MakeAllDisplayFileList transfers the TFile objects to FAllDisplayFiles one
+    // by one, and each TDisplayFile destroys the TFile it was given. Give up
+    // ownership before that starts: if the transfer is interrupted midway by an
+    // exception, the files not reached yet are leaked, whereas holding ownership
+    // until after the loop would leave both lists owning the transferred ones and
+    // free them twice in the finally block below.
+    if Assigned(FileSourceFiles) then
+      FileSourceFiles.OwnsObjects := False;
 
     // Make display file list from file source file list.
     if Assigned(FAllDisplayFiles) and Assigned(FExistingDisplayFilesHashed) then
@@ -542,10 +678,6 @@ begin
         FAllDisplayFiles := TDisplayFiles.Create(True);
       MakeAllDisplayFileList(FFileSource, FileSourceFiles, FAllDisplayFiles, FSortings);
     end;
-
-    // By now the TFile objects have been transfered to FAllDisplayFiles.
-    if Assigned(FileSourceFiles) then
-      FileSourceFiles.OwnsObjects := False;
 
     {$IFDEF timeFileView}
     filelistPrintTime('Made sorted disp.lst: ');
@@ -581,12 +713,14 @@ end;
 
 class function TFileListBuilder.InternalMatchesFilter(
   const fs: IFileSource;
-  aFile: TFile;
+  aDisplayFile: TDisplayFile;
   const aFileFilter: String;
   const aFilterOptions: TQuickSearchOptions): Boolean;
 var
+  AFile: TFile;
   AOptions: TMaskOptions = [];
 begin
+  AFile:= aDisplayFile.FSFile;
   if (gShowSystemFiles = False) and fs.IsSystemFile(AFile) and (AFile.Name <> '..') then
     Result := True
 
@@ -617,7 +751,7 @@ begin
       if (aFilterOptions.SearchCase = qscSensitive) then
         AOptions += [moCaseSensitive];
 
-      if MatchesMask(AFile.Name,
+      if MatchesMask(aDisplayFile.DisplayName,
                      aFileFilter,
                      AOptions)
       then
@@ -630,10 +764,13 @@ end;
 
 class function TFileListBuilder.InternalMatchesFilter(
   const fs: IFileSource;
-  aFile: TFile;
+  aDisplayFile: TDisplayFile;
   const aMasks: TMaskList;
   const aFilterOptions: TQuickSearchOptions): Boolean;
+var
+  AFile: TFile;
 begin
+  AFile:= aDisplayFile.FSFile;
   if (gShowSystemFiles = False) and fs.IsSystemFile(AFile) and (AFile.Name <> '..') then
     Result := True
 
@@ -659,7 +796,7 @@ begin
     else
     begin
       // Match the file name and Pinyin letter
-      if aMasks.Matches(AFile.Name) then
+      if aMasks.Matches(ADisplayFile.DisplayName) then
          Result := False;
     end;
   end
@@ -707,7 +844,6 @@ class procedure TFileListBuilder.MakeDisplayFileList(
 var
   S: String;
   I: Integer;
-  AFile: TFile;
   AFilter: Boolean;
   Masks: TMaskList;
   AOptions: TMaskOptions = [moPinyin];
@@ -731,10 +867,8 @@ begin
 
     for I := 0 to allDisplayFiles.Count - 1 do
     begin
-      AFile := allDisplayFiles[I].FSFile;
-
       try
-        AFilter := InternalMatchesFilter(fs, AFile, Masks, aFilterOptions);
+        AFilter := InternalMatchesFilter(fs, allDisplayFiles[I], Masks, aFilterOptions);
       except
         on EConvertError do
           aFileFilter := EmptyStr;
@@ -772,17 +906,15 @@ begin
     for i := 0 to aFileSourceFiles.Count - 1 do
     begin
       AFile := TDisplayFile.Create(aFileSourceFiles[i]);
-
+      AFile.DisplayName:= fs.GetDisplayFileName(aFileSourceFiles[i]);
       AFile.TextColor:= gColorExt.GetColorBy(AFile.FSFile);
-
       if HaveIcons then
       begin
         AFile.IconID := PixMapManager.GetIconByFile(fs,
                                                     AFile,
                                                     DirectAccess,
                                                     not gLoadIconsSeparately,
-                                                    gShowIcons,
-                                                    not gIconOverlays);
+                                                    gShowIcons);
       end;
 
       aDisplayFiles.Add(AFile);
@@ -827,17 +959,15 @@ begin
         else
         begin
           AFile := TDisplayFile.Create(aFileSourceFiles[i]);
-
+          AFile.DisplayName:= fs.GetDisplayFileName(aFileSourceFiles[i]);
           AFile.TextColor:= gColorExt.GetColorBy(AFile.FSFile);
-
           if HaveIcons then
           begin
             AFile.IconID := PixMapManager.GetIconByFile(fs,
                                                         AFile,
                                                         DirectAccess,
                                                         not gLoadIconsSeparately,
-                                                        gShowIcons,
-                                                        not gIconOverlays);
+                                                        gShowIcons);
           end;
 
           // New file.
@@ -867,13 +997,13 @@ end;
 
 class function TFileListBuilder.MatchesFilter(
   const fs: IFileSource;
-  aFile: TFile;
+  aDisplayFile: TDisplayFile;
   aFileFilter: String;
   const aFilterOptions: TQuickSearchOptions): Boolean;
 begin
   aFileFilter := PrepareFilter(aFileFilter, aFilterOptions);
   try
-    Result := InternalMatchesFilter(fs, AFile, aFileFilter, aFilterOptions);
+    Result := InternalMatchesFilter(fs, aDisplayFile, aFileFilter, aFilterOptions);
   except
     on EConvertError do
       Result := False;
@@ -941,8 +1071,11 @@ begin
       FWorkingFile := FFileList.Files[FIndex];
       FWorkingUserData := FFileList.Data[FIndex];
 
-      if FFileSource.CanRetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded) then
+      if FFileSource.CanRetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded) then begin
         FFileSource.RetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded, FVariantProperties);
+        if Aborted then
+          Break;
+      end;
 
       if FWorkingFile.TextColor = clNone then
         FWorkingFile.TextColor:= gColorExt.GetColorBy(FWorkingFile.FSFile);
@@ -955,10 +1088,9 @@ begin
               FWorkingFile,
               DirectAccess,
               True,
-              gShowIcons,
-              not gIconOverlays);
+              gShowIcons);
 
-        {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS)}
+        {$IF DEFINED(MSWINDOWS) OR DEFINED(RabbitVCS) OR DEFINED(XDG)}
         if gIconOverlays and (FWorkingFile.IconOverlayID < 0) then
           FWorkingFile.IconOverlayID := PixMapManager.GetIconOverlayByFile(
               FWorkingFile.FSFile,
@@ -978,6 +1110,9 @@ end;
 
 procedure TFilePropertiesRetriever.DoUpdateFile;
 begin
+  if Aborted then
+    Exit;
+
   if Assigned(FUpdateFileMethod) then
     FUpdateFileMethod(FWorkingFile, FWorkingUserData);
 end;
@@ -1133,6 +1268,32 @@ begin
       Inc(Index);
     end;
   end;
+end;
+
+{ TCheckPathAvailabilityWorker }
+
+procedure TCheckPathAvailabilityWorker.Execute;
+var
+  param: TUpdatePathAvailabilityParam;
+begin
+  param:= TUpdatePathAvailabilityParam.Create;
+  param.fs:= FFileSource;
+  param.path:= FPath;
+  param.available:= FileOrDirExists(FFileSource, FPath);
+  FCallback(param);
+  param.Free;
+end;
+
+constructor TCheckPathAvailabilityWorker.Create(
+  const AFileSource: IFileSource;
+  const AThread: TThread;
+  const ACallback: TUpdatePathAvailabilityMethod;
+  const APath: String);
+begin
+  inherited Create(AThread);
+  FFileSource:= AFileSource;
+  FCallback:= ACallback;
+  FPath:= APath;
 end;
 
 end.

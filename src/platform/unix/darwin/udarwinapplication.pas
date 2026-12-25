@@ -6,10 +6,12 @@ unit uDarwinApplication;
 interface
 
 uses
-  Classes, SysUtils, fgl, Menus, uLng,
+  Classes, SysUtils, Menus, uLng,
+  BaseUnix,
   MacOSAll, CocoaAll,
-  CocoaInt, CocoaPrivate, Cocoa_Extra, CocoaMenus, CocoaUtils, CocoaConst,
-  uDarwinUtil, uDarwinFinder;
+  CocoaPrivate, CocoaApplication, CocoaEvent, CocoaThemes, CocoaMenus,
+  CocoaUtils, CocoaConst, Cocoa_Extra,
+  uDarwinUtil, uDarwinFinder, uDarwinFNKey;
 
 const
   FINDER_FAVORITE_TAGS_MENU_ITEM_CAPTION = #$EF#$BF#$BC'FinderFavoriteTags';
@@ -19,9 +21,6 @@ type
   TDarwinServiceProviderCallBack = Procedure( filenames:TStringList ) of object;
   TDarwinServiceMenuIsReadyFunc = Function(): Boolean of object;
   TDarwinServiceMenuGetFilenamesFunc = Function(): TStringArray of object;
-
-  TDarwinThemeObserver = Procedure() of object;
-  TDarwinThemeObservers = specialize TFPGList<TDarwinThemeObserver>;
 
   { TDarwinServiceProvider }
 
@@ -37,8 +36,6 @@ type
   TDCCocoaApplication = objcclass(TCocoaApplication)
     function validRequestorForSendType_returnType (sendType: NSString; returnType: NSString): id; override;
     function writeSelectionToPasteboard_types (pboard: NSPasteboard; types: NSArray): ObjCBOOL; message 'writeSelectionToPasteboard:types:';
-    procedure observeValueForKeyPath_ofObject_change_context(keyPath: NSString;
-      object_: id; change: NSDictionary; context_: pointer); override;
   private
     _serviceProvider: TDarwinServiceProvider;
   public
@@ -49,27 +46,26 @@ type
   { TDarwinApplicationUtil }
 
   TDarwinApplicationUtil = class
-  private
-    class var _themeObservers: TDarwinThemeObservers;
-  private
-    class procedure init;
-    class procedure deinit;
-    class procedure themeNotify;
   public
     class procedure initServiceProvider(
       const serveCallback: TDarwinServiceProviderCallBack;
       const isReadyFunc: TDarwinServiceMenuIsReadyFunc;
       const getFilenamesFunc: TDarwinServiceMenuGetFilenamesFunc );
     class procedure popUpMenuWithServiceSubmenu( const menu: TPopupMenu; const caption: String; const paths: TStringArray );
+    class procedure openWithDefaultApp( const filePath: String );
     class procedure performService( const serviceName: String );
     class procedure openSystemSecurityPreferences_PrivacyAllFiles;
+    class function hasFullDiskAccess: Boolean;
   public
-    class procedure addThemeObserver( const observer: TDarwinThemeObserver );
+    class procedure installFNKeyTap;
+    class procedure uninstallFNKeyTap;
+  public
     class procedure setTheme( const mode: Integer );
-    class function isDarkTheme: Boolean;
   public
     class procedure fixFormatSettings;
     class procedure openNewInstance;
+  public
+    class function supportsModernForm: Boolean;
   end;
 
 procedure darwinOnMainMenuCreate( menu: NSMenu );
@@ -95,24 +91,10 @@ begin
   lclArray:= self.serviceMenuGetFilenames();
   if lclArray=nil then exit;
 
-  cocoaArray:= StringArrayFromLCLToNS( lclArray );
+  cocoaArray:= TCocoaCollectionUtil.stringArrayToNSArray( lclArray );
   pboard.declareTypes_owner( NSArray.arrayWithObject(NSFileNamesPboardType), nil );
   pboard.setPropertyList_forType( cocoaArray, NSFileNamesPboardType );
   Result:= true;
-end;
-
-procedure TDCCocoaApplication.observeValueForKeyPath_ofObject_change_context(
-  keyPath: NSString; object_: id; change: NSDictionary; context_: pointer);
-var
-  prior: NSNumber;
-begin
-  Inherited observeValueForKeyPath_ofObject_change_context( keyPath, object_, change, context_ );
-  if keyPath.isEqualToString(NSSTR('effectiveAppearance')) then begin
-    prior:= NSNumber( change.valueForKey( NSSTR('notificationIsPrior') ) );
-    if prior.intValue > 0 then
-      Exit;
-    TDarwinApplicationUtil.themeNotify;
-  end;
 end;
 
 { TDarwinServiceProvider }
@@ -136,32 +118,6 @@ end;
 
 { TDarwinApplicationUtil }
 
-class procedure TDarwinApplicationUtil.init;
-begin
-  _themeObservers:= TDarwinThemeObservers.Create;
-end;
-
-class procedure TDarwinApplicationUtil.deinit;
-begin
-  FreeAndNil( _themeObservers );
-end;
-
-class procedure TDarwinApplicationUtil.themeNotify;
-var
-  i: Integer;
-begin
-  if _themeObservers = nil then
-    Exit;
-  for i:= 0 to _themeObservers.Count-1 do begin
-    _themeObservers[i]();
-  end;
-end;
-
-class procedure TDarwinApplicationUtil.addThemeObserver( const observer: TDarwinThemeObserver );
-begin
-  _themeObservers.Add( observer );
-end;
-
 class procedure TDarwinApplicationUtil.setTheme(const mode: Integer);
 var
   appearance: NSAppearance;
@@ -178,18 +134,11 @@ begin
       appearance:= NSAppearance.appearanceNamed( NSAppearanceNameAqua );
   end;
   NSApp.setAppearance( appearance );
-  TDarwinApplicationUtil.themeNotify;
-end;
 
-class function TDarwinApplicationUtil.isDarkTheme: Boolean;
-var
-  appearanceName: NSString;
-begin
-  Result:= False;
-  if not NSApp.respondsToSelector( ObjCSelector('effectiveAppearance') ) then
-    exit;
-  appearanceName:= NSApp.effectiveAppearance.Name;
-  Result:= appearanceName.isEqualToString(NSSTR_DARK_NAME) or appearanceName.isEqualToString(NSSTR_DARK_NAME_VIBRANT);
+  if appearance = nil then
+    appearance:= NSApp.effectiveAppearance;
+  NSAppearance.setCurrentAppearance( appearance );
+  TCocoaThemeServices.darwinThemeChangedNotify;
 end;
 
 class procedure TDarwinApplicationUtil.fixFormatSettings;
@@ -216,6 +165,11 @@ begin
     NSWorkspaceLaunchNewInstance,
     nil,
     nil);
+end;
+
+class function TDarwinApplicationUtil.supportsModernForm: Boolean;
+begin
+  Result:= (NSAppKitVersionNumber >= NSAppKitVersionNumber11_0);
 end;
 
 class procedure TDarwinApplicationUtil.initServiceProvider(
@@ -274,6 +228,11 @@ begin
   menuManager.Free;
 end;
 
+class procedure TDarwinApplicationUtil.openWithDefaultApp( const filePath: String );
+begin
+  NSWorkspace.sharedWorkspace.openFile( StringToNSString(filePath) );
+end;
+
 class procedure TDarwinApplicationUtil.performService(const serviceName: String
   );
 var
@@ -287,6 +246,16 @@ begin
     NSPerformService( NSSTR(serviceName), pboard );
 end;
 
+class procedure TDarwinApplicationUtil.installFNKeyTap;
+begin
+  TCocoaEventTapUtil.installTap( TDarwinFNKeyTap );
+end;
+
+class procedure TDarwinApplicationUtil.uninstallFNKeyTap;
+begin
+  TCocoaEventTapUtil.uninstallTap;
+end;
+
 class procedure TDarwinApplicationUtil.openSystemSecurityPreferences_PrivacyAllFiles;
 const
   Privacy_AllFiles = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles';
@@ -295,6 +264,21 @@ var
 begin
   url:= NSURL.URLWithString( NSSTR(Privacy_AllFiles) );
   NSWorkspace.sharedWorkspace.openURL( url );
+end;
+
+class function TDarwinApplicationUtil.hasFullDiskAccess: Boolean;
+const
+  testFile = '/Library/Application Support/com.apple.TCC/TCC.db';
+var
+  fd: cInt;
+begin
+  fd:= fpopen( pchar(testFile), O_RDONLY );
+  if fd = -1 then begin
+    Result:= False;
+  end else begin
+    fpclose( fd );
+    Result:= True;
+  end;
 end;
 
 procedure TDarwinServiceMenuManager.attachSystemMenu(Sender: TObject);
@@ -318,10 +302,9 @@ begin
   servicesItem:= menu.Items.Find(serviceSubMenuCaption);
   if servicesItem<>nil then
   begin
-    subMenu:= TCocoaMenu.alloc.initWithTitle(NSString.string_);
+    subMenu:= NSApp.servicesMenu.copy;
     TCocoaMenuItem(servicesItem.Handle).setSubmenu( subMenu );
     subMenu.release;
-    NSApp.setServicesMenu( NSMenu(servicesItem.Handle) );
   end;
 end;
 
@@ -360,14 +343,8 @@ begin
   if keyWindow <> nil then
     lclForm:= keyWindow.lclGetTarget;
   if (lclForm=nil) or (lclForm.ClassName='TfrmMain') then
-    AttachEditMenu( menu, menu.numberOfItems, CocoaConst.NSSTR_EDIT_MENU );
+    TCocoaMenuUtil.attachEditMenu( menu, menu.numberOfItems, CocoaConst.NSSTR_EDIT_MENU );
 end;
-
-initialization
-  TDarwinApplicationUtil.init;
-
-finalization
-  TDarwinApplicationUtil.deinit;
 
 end.
 

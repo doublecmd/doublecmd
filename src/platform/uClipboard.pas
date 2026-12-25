@@ -1,9 +1,6 @@
 unit uClipboard;
 
 {$mode objfpc}{$H+}
-{$IFDEF DARWIN}
-{$modeswitch objectivec1}
-{$ENDIF}
 
 {$IF DEFINED(UNIX) and not DEFINED(DARWIN)}
   {$Define UNIX_not_DARWIN}
@@ -21,6 +18,7 @@ uses
   function CutToClipboard(const filenames:TStringList):Boolean;
   function PasteFromClipboard(out ClipboardOp: TClipboardOperation;
                               out filenames:TStringList):Boolean;
+  function GetFirstFilenameInClipboard: String;
 
   function URIDecode(encodedUri: String): String;
   function URIEncode(path: String): String;
@@ -55,6 +53,8 @@ const
 
 {$ELSEIF DEFINED(UNIX_not_DARWIN)}
 
+  CRLF = #13#10;
+
   // General MIME
   uriListMime     = 'text/uri-list';
   textPlainMime   = 'text/plain';
@@ -66,14 +66,6 @@ const
 
   // Kde
   kdeClipboardMime = 'application/x-kde-cutselection';
-
-{$ELSEIF DEFINED(DARWIN)}
-
-  TClipboardOperationName : array[TClipboardOperation] of string = (
-      'copy', 'cut'
-    );
-
-  darwinPasteboardOpMime = 'application/x-darwin-doublecmd-PbOp';
 
 {$ENDIF}
 
@@ -112,7 +104,7 @@ uses
 {$ELSEIF DEFINED(UNIX_not_DARWIN)}
   Clipbrd, LCLIntf
 {$ELSEIF DEFINED(DARWIN)}
-  DCStrUtils, CocoaAll, CocoaUtils, uDarwinUtil
+  uDarwinClipboard, uFileSystemFileSource, uFileProcs, fMain
 {$ENDIF}
   ;
 
@@ -327,7 +319,7 @@ begin
     // Separate previous uris with line endings,
     // but do not end the whole string with it.
     if i > 0 then
-      Result := Result + LineEnding;
+      Result := Result + CRLF;   // CRLF, per RFC 2483 §5
 
     Result := Result
             + fileScheme + '//'  { don't put hostname }
@@ -343,11 +335,9 @@ begin
   for i := 0 to filenames.Count-1 do
   begin
     if i > 0 then
-      Result := Result + LineEnding;
+      Result := Result + CRLF;   // CRLF, per RFC 2483 §5
 
-    Result := Result
-            + fileScheme + '//'  { don't put hostname }
-            + filenames[i];
+    Result := Result + filenames[i];
   end;
 end;
 
@@ -551,51 +541,59 @@ begin
 end;
 {$ENDIF}
 
-// MacOs 10.5 compatibility
 {$IFDEF DARWIN}
-function FilenamesToString(const filenames:TStringList): String;
-begin
-  Result := TrimRightLineEnding( filenames.Text, filenames.TextLineBreakStyle);
-end;
-
-procedure NSPasteboardAddFiles(const filenames:TStringList; pb:NSPasteboard);
-begin
-  pb.addTypes_owner(NSArray.arrayWithObject(NSFileNamesPboardType), nil);
-  pb.setPropertyList_forType(ListToNSArray(filenames), NSFileNamesPboardType);
-end;
-
-procedure NSPasteboardAddFiles(const filenames:TStringList);
-begin
-  NSPasteboardAddFiles( filenames, NSPasteboard.generalPasteboard );
-end;
-
-procedure NSPasteboardAddString(const value:String; const pbType:NSString );
-var
-  pb: NSPasteboard;
-begin
-  pb:= NSPasteboard.generalPasteboard;
-  pb.addTypes_owner(NSArray.arrayWithObject(pbType), nil);
-  pb.setString_forType(StringToNSString(value), pbType);
-end;
-
-procedure NSPasteboardAddString(const value:String);
-begin
-  NSPasteboardAddString( value , NSStringPboardType );
-end;
-
 function SendToClipboard(const filenames:TStringList; ClipboardOp: TClipboardOperation):Boolean;
+const
+  OperationToDarwin: Array[TClipboardOperation] of TDarwinClipboardOperation =
+    ( TDarwinClipboardOperation.copy, TDarwinClipboardOperation.cut );
 var
-   s : string;
+  darwinOp: TDarwinClipboardOperation;
 begin
-  Result := false;
-  if filenames.Count = 0 then Exit;
+  darwinOp:= OperationToDarwin[ClipboardOp];
+  Result:= TDarwinClipboardUtil.setFiles( darwinOp, filenames );
+end;
 
-  ClearClipboard;
-  NSPasteboardAddFiles( filenames );
-  NSPasteboardAddString( FilenamesToString(filenames) );
-  NSPasteboardAddString( TClipboardOperationName[ClipboardOp] , StringToNSString(darwinPasteboardOpMime) );
+function PasteFromClipboard(out ClipboardOp: TClipboardOperation; out filenames:TStringList):Boolean;
 
-  Result := true;
+  function pasteFiles: Boolean;
+  const
+    OperationFromDarwin: Array[TDarwinClipboardOperation] of TClipboardOperation =
+      ( ClipboardCopy, ClipboardCut );
+  var
+    darwinOp: TDarwinClipboardOperation;
+  begin
+    Result:= TDarwinClipboardUtil.getFiles( darwinOp, filenames );
+    ClipboardOp:= OperationFromDarwin[darwinOp];
+  end;
+
+  procedure pasteImageToFile;
+  var
+    imageFilename: String;
+  begin
+    if NOT frmMain.ActiveFrame.FileSource.IsClass(TFileSystemFileSource) then
+      Exit;
+    imageFilename:= frmMain.ActiveFrame.CurrentRealPath + 'PasteImage.png';
+    imageFilename:= GetNextCopyName( imageFilename, false );
+    TDarwinClipboardUtil.pasteImageToFile( imageFilename );
+  end;
+
+begin
+  Result:= pasteFiles;
+  if Result then
+    Exit;
+
+  if TDarwinClipboardUtil.hasImage then
+    pasteImageToFile;
+end;
+
+procedure ClipboardSetText(AText: String);
+begin
+  TDarwinClipboardUtil.setText( AText );
+end;
+
+procedure ClearClipboard;
+begin
+  TDarwinClipboardUtil.clear;
 end;
 {$ENDIF}
 
@@ -609,6 +607,17 @@ begin
   Result := SendToClipboard(filenames, ClipboardCut);
 end;
 
+function GetFirstFilenameInClipboard: String;
+var
+  op: TClipboardOperation;
+  filenamesList: TStringList;
+begin
+  filenamesList:= nil;
+  Result:= EmptyStr;
+  if PasteFromClipboard(op, filenamesList) then
+    Result:= filenamesList[0];
+  filenamesList.Free;
+end;
 
 {$IFDEF MSWINDOWS}
 function PasteFromClipboard(out ClipboardOp: TClipboardOperation; out filenames:TStringList):Boolean;
@@ -917,52 +926,6 @@ begin
 end;
 {$ENDIF}
 
-// MacOs 10.5 compatibility
-{$IFDEF DARWIN}
-function getStringFromPasteboard( pbType : NSString ) : String;
-var
-  pb : NSPasteboard;
-begin
-  pb := NSPasteboard.generalPasteboard;
-  Result := NSStringToString( pb.stringForType( pbType ) );
-end;
-
-function getOpFromPasteboard() : TClipboardOperation;
-var
-  opString : String;
-begin
-  Result := ClipboardCopy;
-  opString := getStringFromPasteboard( StringToNSString(darwinPasteboardOpMime) );
-  if TClipboardOperationName[ClipboardCut].CompareTo(opString) = 0 then Result := ClipboardCut;
-end;
-
-function getFilenamesFromPasteboard() : TStringList;
-var
-  pb : NSPasteboard;
-  filenameArray{, lClasses}: NSArray;
-begin
-  Result := nil;
-  pb := NSPasteboard.generalPasteboard;
-  filenameArray := pb.propertyListForType(NSFilenamesPboardType);
-  if filenameArray <> nil then Result := NSArrayToList( filenameArray );
-end;
-
-function PasteFromClipboard(out ClipboardOp: TClipboardOperation; out filenames:TStringList):Boolean;
-begin
-  Result := false;
-  ClipboardOp := ClipboardCopy;
-  filenames := getFilenamesFromPasteboard();
-  if filenames <> nil then
-  begin
-    ClipboardOp := getOpFromPasteboard();
-    Result := true;
-  end;
-end;
-{$ENDIF}
-
-
-
-
 {$IFDEF MSWINDOWS}
 procedure ClearClipboard;
 begin
@@ -980,19 +943,6 @@ begin
   Clipboard.Open;
   Clipboard.AsText := '';
   Clipboard.Close;
-end;
-{$ENDIF}
-
-// MacOs 10.5 compatibility
-{$IFDEF DARWIN}
-procedure ClearClipboard( pb:NSPasteboard );
-begin
-  pb.clearContents;
-end;
-
-procedure ClearClipboard;
-begin
-  ClearClipboard( NSPasteboard.generalPasteboard );
 end;
 {$ENDIF}
 
@@ -1017,15 +967,6 @@ begin
     Clipboard.AddFormat(PredefinedClipboardFormat(pcfText), AText[1], Length(AText));
   end;
 {$ENDIF}
-end;
-{$ENDIF}
-
-// MacOs 10.5 compatibility
-{$IFDEF DARWIN}
-procedure ClipboardSetText(AText: String);
-begin
-  ClearClipboard;
-  NSPasteboardAddString(AText);
 end;
 {$ENDIF}
 

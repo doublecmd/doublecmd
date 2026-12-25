@@ -18,7 +18,10 @@ uses
   DCXmlConfig,
   DCBasicTypes,
   uTypes,
-  uSmoothScrollingGrid,
+{$IFDEF DARWIN}
+  uDarwinFileView,
+{$ENDIF}
+  uFileViewBaseGrid,
   uFileViewWithGrid;
 
 type
@@ -29,21 +32,22 @@ type
 
   { TDrawGridEx }
 
-  TDrawGridEx = class(TSmoothScrollingGrid)
+  TDrawGridEx = class(TFileViewBaseGrid)
   private
     FMouseDownY: Integer;
     FLastMouseMoveTime: QWord;
     FLastMouseScrollTime: QWord;
     ColumnsView: TColumnsFileView;
 
-    FOnDrawCell: TFileViewOnDrawCell;
-
     function GetGridHorzLine: Boolean;
     function GetGridVertLine: Boolean;
     procedure SetGridHorzLine(const AValue: Boolean);
     procedure SetGridVertLine(const AValue: Boolean);
+    procedure SetCanvasColumnFont(const aCol: Integer);
 
   protected
+    function getFileView: TFileView; override;
+
     procedure DragCanceled; override;
     procedure DoMouseMoveScroll(X, Y: Integer);
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -62,6 +66,8 @@ type
     procedure DrawCell(aCol, aRow: Integer; aRect: TRect;
               aState: TGridDrawState); override;
 
+    procedure AutoAdjustColumn(aCol: Integer); override;
+
     procedure DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
                 const AXProportion, AYProportion: Double); override;
   public
@@ -70,8 +76,6 @@ type
     constructor Create(AOwner: TComponent; AParent: TWinControl); reintroduce;
 
     procedure UpdateView;
-
-    function MouseOnGrid(X, Y: LongInt): Boolean;
 
     // Returns height of all the header rows.
     function GetHeaderHeight: Integer;
@@ -89,7 +93,8 @@ type
     property GridVertLine: Boolean read GetGridVertLine write SetGridVertLine;
     property GridHorzLine: Boolean read GetGridHorzLine write SetGridHorzLine;
 
-    property OnDrawCell: TFileViewOnDrawCell read FOnDrawCell write FOnDrawCell;
+    function CellToIndex(ACol, ARow: Integer): Integer; override;
+    function isMultiColumns: Boolean; override;
   end;
 
   TColumnResized = procedure (Sender: TObject; ColumnIndex: Integer; ColumnNewsize: integer) of object;
@@ -97,6 +102,9 @@ type
   { TColumnsFileView }
 
   TColumnsFileView = class(TFileViewWithMainCtrl)
+  protected
+    procedure onLoadProcessStarting; override;
+    procedure doInteralAfterChangePathInMain;
 
   private
     FColumnsFunctions: String;
@@ -107,9 +115,6 @@ type
     pmColumnsMenu: TPopupMenu;
     dgPanel: TDrawGridEx;
     FOnColumnResized: TColumnResized;
-
-    function GetOnDrawCell: TFileViewOnDrawCell;
-    procedure SetOnDrawCell( OnDrawCell: TFileViewOnDrawCell );
 
     function GetColumnsClass: TPanelColumnsClass;
 
@@ -157,7 +162,6 @@ type
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
 
-    procedure BeforeMakeFileList; override;
     procedure ClearAfterDragDrop; override;
     procedure DisplayFileListChanged; override;
     procedure DoColumnResized(Sender: TObject; ColumnIndex: Integer; ColumnNewSize: Integer);
@@ -175,8 +179,8 @@ type
     procedure RedrawFiles; override;
     procedure SetActiveFile(FileIndex: PtrInt; ScrollTo: Boolean; aLastTopRowIndex: PtrInt = -1); override;
     procedure SetSorting(const NewSortings: TFileSortings); override;
-    procedure ShowRenameFileEdit(var aFile: TFile); override;
-    procedure UpdateRenameFileEditPosition; override;
+    procedure ShowRenameFileEdit(var aFile: TFile; const withExt: Boolean); override;
+    procedure UpdateRenameFileEditPosition(const withExt: Boolean); override;
     procedure UpdateInfoPanel; override;
 
     procedure MouseScrollTimer(Sender: TObject); override;
@@ -214,7 +218,6 @@ type
     procedure SetGridFunctionDim(ExternalDimFunction:TFunctionDime);
 
     property OnColumnResized: TColumnResized read FOnColumnResized write FOnColumnResized;
-    property OnDrawCell: TFileViewOnDrawCell read GetOnDrawCell write SetOnDrawCell;
   published
     procedure cm_SaveFileDetailsToFile(const Params: array of string);
     procedure cm_CopyFileDetailsToClip(const Params: array of string);
@@ -381,7 +384,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomIn()) then
@@ -408,7 +411,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomOut()) then
@@ -453,16 +456,19 @@ begin
   Notify([fvnVisibleFilePropertiesChanged]);
 end;
 
+procedure TColumnsFileView.doInteralAfterChangePathInMain;
+begin
+  FUpdatingActiveFile := True;
+  dgPanel.Row := 0;
+  FUpdatingActiveFile := False;
+end;
+
 procedure TColumnsFileView.AfterChangePath;
 begin
   inherited AfterChangePath;
 
-  if not IsLoadingFileList then
-  begin
-    FUpdatingActiveFile := True;
-    dgPanel.Row := 0;
-    FUpdatingActiveFile := False;
-  end;
+  if not isCreateWorkerWorking then
+    TThread.Synchronize(nil, @doInteralAfterChangePathInMain);
 end;
 
 function TColumnsFileView.GetVariantFileProperties: TDynamicStringArray;
@@ -475,7 +481,8 @@ begin
   dgPanel.ColumnsOwnDim:=ExternalDimFunction;
 end;
 
-procedure TColumnsFileView.ShowRenameFileEdit(var aFile: TFile);
+procedure TColumnsFileView.ShowRenameFileEdit(
+  var aFile: TFile; const withExt: Boolean);
 begin
   if FFileNameColumn = -1 then
     Exit;
@@ -488,17 +495,17 @@ begin
     edtRename.Font.Size  := GetColumnsClass.GetColumnFontSize(FFileNameColumn);
     edtRename.Font.Style := GetColumnsClass.GetColumnFontStyle(FFileNameColumn);
 
-    UpdateRenameFileEditPosition;
+    UpdateRenameFileEditPosition(withExt);
   end;
 
-  inherited ShowRenameFileEdit(AFile);
+  inherited ShowRenameFileEdit(AFile, withExt);
 end;
 
-procedure TColumnsFileView.UpdateRenameFileEditPosition;
+procedure TColumnsFileView.UpdateRenameFileEditPosition(const withExt: Boolean);
 var
   ARect: TRect;
 begin
-  inherited UpdateRenameFileEditPosition;
+  inherited UpdateRenameFileEditPosition(withExt);
 
   ARect := dgPanel.CellRect(FFileNameColumn, dgPanel.Row);
   Dec(ARect.Top, 2);
@@ -507,11 +514,26 @@ begin
   if (gShowIcons <> sim_none) and (FFileNameColumn = 0) then
     Inc(ARect.Left, gIconsSize + 2);
 
-  if Succ(FFileNameColumn) = FExtensionColumn then
-    Inc(ARect.Right, dgPanel.ColWidths[FExtensionColumn]);
+  if Succ(FFileNameColumn) = FExtensionColumn then begin
+    if withExt then begin
+      Inc(ARect.Right, dgPanel.ColWidths[FExtensionColumn]);
+    end else begin
+      Dec(ARect.Right, edtRename.ButtonWidth);
+    end;
+  end;
 
-  if gInplaceRenameButton and (ARect.Right + edtRename.ButtonWidth < dgPanel.ClientWidth) then
+  if gInplaceRenameButton then
     Inc(ARect.Right, edtRename.ButtonWidth);
+
+  if ARect.Right > dgPanel.ClientWidth then
+    ARect.Right:= dgPanel.ClientWidth;
+
+  Dec( ARect.Right );
+
+  {$IFDEF LCLCOCOA}
+  Dec( ARect.Top );
+  Dec( ARect.Left, 2 );
+  {$ENDIF}
 
   edtRename.SetBounds(ARect.Left, ARect.Top, ARect.Width, ARect.Height);
 end;
@@ -932,6 +954,12 @@ begin
   dgPanel.OnTopLeftChanged:= @dgPanelTopLeftChanged;
   dgpanel.OnResize:= @dgPanelResize;
   dgPanel.OnHeaderSized:= @dgPanelHeaderSized;
+  {$IFDEF DARWIN}
+  dgPanel.OnDrawCell:= @darwinFileViewDrawHandler.onDrawCell;
+  {$ENDIF}
+
+  // reduce the color contrast of the borders
+  dgPanel.BorderColor:= clInactiveBorder;
 
   pmColumnsMenu := TPopupMenu.Create(Self);
   pmColumnsMenu.Parent := Self;
@@ -962,7 +990,6 @@ begin
     with TColumnsFileView(FileView) do
     begin
       FColumnsSortDirections := Self.FColumnsSortDirections;
-      OnDrawCell := Self.OnDrawCell;
 
       ActiveColm := Self.ActiveColm;
       ActiveColmSlave := nil;
@@ -975,21 +1002,11 @@ function TColumnsFileView.AddFileSource(aFileSource: IFileSource; aPath: String)
 begin
   Result:= inherited AddFileSource(aFileSource, aPath);
 
-  if Result and (not IsLoadingFileList) then
+  if Result and (not isCreateWorkerWorking) then
   begin
     FUpdatingActiveFile := True;
     dgPanel.Row := 0;
     FUpdatingActiveFile := False;
-  end;
-end;
-
-procedure TColumnsFileView.BeforeMakeFileList;
-begin
-  inherited;
-  if gListFilesInThread then
-  begin
-    // Display info that file list is being loaded.
-    UpdateInfoPanel;
   end;
 end;
 
@@ -1075,11 +1092,16 @@ procedure TColumnsFileView.MakeColumnsStrings(AFile: TDisplayFile; ColumnsClass:
 var
   ACol: Integer;
 begin
+  // workaournd
+  // see also: https://github.com/doublecmd/doublecmd/discussions/3271#discussioncomment-20557516
+  if NOT IsReferenceValid(AFile) then
+    Exit;
+
   AFile.DisplayStrings.Clear;
   for ACol := 0 to ColumnsClass.Count - 1 do
   begin
     AFile.DisplayStrings.Add(ColumnsClass.GetColumnItemResultString(
-      ACol, AFile.FSFile, FileSource));
+      ACol, AFile, FileSource));
   end;
 end;
 
@@ -1121,14 +1143,14 @@ begin
   Dec(Result.Last, dgPanel.FixedRows);
 end;
 
-function TColumnsFileView.GetOnDrawCell: TFileViewOnDrawCell;
+procedure TColumnsFileView.onLoadProcessStarting;
 begin
-  Result:= dgPanel.OnDrawCell;
-end;
-
-procedure TColumnsFileView.SetOnDrawCell(OnDrawCell: TFileViewOnDrawCell);
-begin
-  dgPanel.OnDrawCell:= OnDrawCell;
+  inherited onLoadProcessStarting;
+  if gListFilesInThread then
+  begin
+    // Display info that file list is being loaded.
+    UpdateInfoPanel;
+  end;
 end;
 
 function TColumnsFileView.GetColumnsClass: TPanelColumnsClass;
@@ -1141,17 +1163,13 @@ end;
 
 function TColumnsFileView.GetFileIndexFromCursor(X, Y: Integer; out AtFileList: Boolean): PtrInt;
 var
-  bTemp: Boolean;
   iRow, iCol: LongInt;
 begin
   with dgPanel do
   begin
-    bTemp:= AllowOutboundEvents;
-    AllowOutboundEvents:= False;
-    MouseToCell(X, Y, iCol, iRow);
-    AllowOutboundEvents:= bTemp;
-    Result:= IfThen(iRow < 0, InvalidFileIndex, iRow - FixedRows);
-    AtFileList := Y >= GetHeaderHeight;
+    MouseToCellWithoutOutbound(X, Y, iCol, iRow);
+    Result:= CellToIndex(iCol, iRow);
+    AtFileList:= Y >= GetHeaderHeight;
   end;
 end;
 
@@ -1197,7 +1215,11 @@ begin
       if (Shift = []) then
       begin
         if gLynxLike then
-          ChooseFile(GetActiveDisplayFile, True)
+        begin
+          aFile := GetActiveDisplayFile;
+          if Assigned(aFile) then
+            ChooseFileInNewThread(aFile, True)
+        end
         else
           dgPanel.ScrollHorizontally(True);
         Key := 0;
@@ -1360,7 +1382,8 @@ begin
   Align := alClient;
 
   Options := [goFixedVertLine, goFixedHorzLine, goTabs, goRowSelect, goColSizing,
-              goThumbTracking, goSmoothScroll, goHeaderHotTracking, goHeaderPushedLook];
+              goThumbTracking, goSmoothScroll, goHeaderHotTracking, goHeaderPushedLook,
+              goDblClickAutoSize];
 
   TitleStyle := gColumnsTitleStyle;
   TabStop := False;
@@ -1402,10 +1425,7 @@ procedure TDrawGridEx.UpdateView;
     // Search columns settings for the biggest font (in height).
     for i := 0 to ColumnsSet.Count - 1 do
     begin
-      Canvas.Font.Name  := ColumnsSet.GetColumnFontName(i);
-      Canvas.Font.Style := ColumnsSet.GetColumnFontStyle(i);
-      Canvas.Font.Size  := ColumnsSet.GetColumnFontSize(i);
-
+      SetCanvasColumnFont(i);
       CurrentHeight := Canvas.GetTextHeight('Wg');
       MaxFontHeight := Max(MaxFontHeight, CurrentHeight);
     end;
@@ -1424,7 +1444,7 @@ procedure TDrawGridEx.UpdateView;
     OldFont     := Canvas.Font;
     Canvas.Font := Font;
     SetCanvasFont(GetColumnFont(0, True));
-    Result      := Canvas.TextHeight('Wg');
+    Result      := self.calcTextHeight;
     Canvas.Font := OldFont;
   end;
 
@@ -1586,15 +1606,12 @@ var
                                 );
 
       // Draw overlay icon for a file if needed
-      if gIconOverlays then
-      begin
-        PixMapManager.DrawBitmapOverlay(AFile,
-                                        FileSourceDirectAccess,
-                                        Canvas,
-                                        params.iconRect.Left,
-                                        params.iconRect.Top
-                                        );
-      end;
+      PixMapManager.DrawBitmapOverlay(AFile,
+                                      FileSourceDirectAccess,
+                                      Canvas,
+                                      params.iconRect.Left,
+                                      params.iconRect.Top
+                                      );
 
     end;
 
@@ -1659,10 +1676,7 @@ var
     IsCursorInactive: Boolean;
   //---------------------
   begin
-    Canvas.Font.Name    := ColumnsSet.GetColumnFontName(ACol);
-    Canvas.Font.Size    := ColumnsSet.GetColumnFontSize(ACol);
-    Canvas.Font.Style   := ColumnsSet.GetColumnFontStyle(ACol);
-    Canvas.Font.Quality := ColumnsSet.GetColumnFontQuality(ACol);
+    SetCanvasColumnFont(ACol);
 
     IsCursor := (gdSelected in aState) and ColumnsView.Active and (not ColumnsSet.UseFrameCursor);
     IsCursorInactive := (gdSelected in aState) and (not ColumnsView.Active) and (not ColumnsSet.UseFrameCursor);
@@ -1952,23 +1966,6 @@ var
     aRect := CCell.Rect;
   end;
 
-  procedure callFileSourceDrawCell;
-  var
-    handler: TFileSourceUIHandler;
-  begin
-    handler:= ColumnsView.FileSource.GetUIHandler;
-    if handler = nil then
-      Exit;
-
-    handler.draw( params );
-  end;
-
-  procedure callOnDrawCell;
-  begin
-    if Assigned(OnDrawCell) and not(CsDesigning in ComponentState) then
-      OnDrawCell(Self.ColumnsView,aCol,aRow,params.drawingRect,params.focused,AFile);
-  end;
-
   //------------------------------------------------------
   //end of subprocedures
   //------------------------------------------------------
@@ -1991,19 +1988,18 @@ begin
     FileSourceDirectAccess := fspDirectAccess in ColumnsView.FileSource.Properties;
 
     params:= Default( TFileSourceUIParams );
-    params.sender:= Self.ColumnsView;
-    params.fs:= Self.ColumnsView.FileSource;
-    params.multiColumns:= True;
     params.col:= aCol;
     params.row:= aRow;
     params.displayFile:= aFile;
+    params.drawingRect:= aRect;
+    params.focused:= (gdSelected in aState) and ColumnsView.Active;
 
     if AFile.DisplayStrings.Count = 0 then
       ColumnsView.MakeColumnsStrings(AFile, ColumnsSet);
 
     PrepareColors;
 
-    iTextTop := aRect.Top + (aRect.Height - Canvas.TextHeight('Wg')) div 2;
+    iTextTop := aRect.Top + (aRect.Height - self.calcTextHeight) div 2;
 
     if gExtendCellWidth then
       DrawExtendedCells
@@ -2015,10 +2011,7 @@ begin
         DrawOtherCell;
     end;
 
-    params.drawingRect:= aRect;
-    params.focused:= (gdSelected in aState) and ColumnsView.Active;
-    callFileSourceDrawCell;
-    callOnDrawCell;
+    self.doCellEnhancedDraw( params );
 
     DrawCellGrid(aCol,aRow,aRect,aState);
     DrawLines;
@@ -2039,6 +2032,35 @@ begin
   end;
 end;
 
+procedure TDrawGridEx.AutoAdjustColumn(aCol: Integer);
+var
+  displayFiles: TDisplayFiles;
+  aRow: Integer;
+  maxWidth: Integer;
+  currentWidth: Integer;
+
+  function calcCurrentWidth: Integer; inline;
+  var
+    currentText: String;
+  begin
+    currentText:= displayFiles[aRow-self.FixedRows].DisplayStrings[aCol];
+    Result:= Canvas.TextWidth(currentText) + 2*CELL_PADDING + CELL_PADDING;
+    if (gShowIcons <> sim_none) and (aCol=0) then
+      Result:= Result + gIconsSize + 2*CELL_PADDING;
+  end;
+
+begin
+  self.SetCanvasColumnFont( aCol );
+  displayFiles:= self.ColumnsView.FFiles;
+  maxWidth:= 0;
+  for aRow:= GCache.VisibleGrid.Top to GCache.VisibleGrid.Bottom do begin
+    currentWidth:= calcCurrentWidth;
+    if currentWidth > maxWidth then
+      maxWidth:= currentWidth;
+  end;
+  self.ColWidths[aCol]:= maxWidth;
+end;
+
 procedure TDrawGridEx.DoAutoAdjustLayout(const AMode: TLayoutAdjustmentPolicy;
   const AXProportion, AYProportion: Double);
 begin
@@ -2054,39 +2076,8 @@ var
   FileSystem: String;
   Background: Boolean;
 
-  procedure handleMBLeft;
-  var
-    handler: TFileSourceUIHandler;
-    params: TFileSourceUIParams;
-  begin
-    params:= Default( TFileSourceUIParams );
-    params.sender:= self.ColumnsView;
-    params.fs:= self.ColumnsView.FileSource;
-    params.multiColumns:= True;
-
-    handler:= params.fs.GetUIHandler;
-    if handler = nil then
-      Exit;
-
-    params.shift:= Shift;
-    params.x:= X;
-    params.y:= Y;
-    MouseToCell( X, Y, params.col, params.row );
-    if NOT self.IsRowIndexValid(params.row) then
-      Exit;
-
-    ColRowToOffset(True, True, params.col, params.drawingRect.Left, params.drawingRect.Right );
-    ColRowToOffset(False, True, params.row, params.drawingRect.Top, params.drawingRect.Bottom );
-
-    if params.row <= FixedRows then
-      Exit;
-
-    params.displayFile:= ColumnsView.FFiles[params.row - FixedRows];
-    handler.click( params );
-  end;
-
 begin
-  if ColumnsView.IsLoadingFileList then Exit;
+  if ColumnsView.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseUp event is sent just after doubleclick, so if we drop
@@ -2106,7 +2097,7 @@ begin
 
   if Button = mbLeft then
   begin
-    handleMBLeft;
+    self.doCellClick( Shift, X, Y );
   end else if Button = mbRight then
     begin
       { If right click on header }
@@ -2209,7 +2200,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if ColumnsView.IsLoadingFileList then Exit;
+  if ColumnsView.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseDown event is sent just before doubleclick, so if we drop
@@ -2236,18 +2227,6 @@ begin
   inherited MouseMove(Shift, X, Y);
   AllowOutboundEvents := True;
   if ColumnsView.IsMouseSelecting then DoMouseMoveScroll(X, Y);
-end;
-
-function TDrawGridEx.MouseOnGrid(X, Y: LongInt): Boolean;
-var
-  bTemp: Boolean;
-  iRow, iCol: LongInt;
-begin
-  bTemp:= AllowOutboundEvents;
-  AllowOutboundEvents:= False;
-  MouseToCell(X, Y, iCol, iRow);
-  AllowOutboundEvents:= bTemp;
-  Result:= not ((iCol < 0) and (iRow < 0));
 end;
 
 function TDrawGridEx.GetHeaderHeight: Integer;
@@ -2285,6 +2264,23 @@ begin
     Options := Options + [goVertLine]
   else
     Options := Options - [goVertLine];
+end;
+
+procedure TDrawGridEx.SetCanvasColumnFont(const aCol: Integer);
+var
+  ColumnsSet: TPanelColumnsClass;
+begin
+  ColumnsSet := self.ColumnsView.GetColumnsClass;
+  Canvas.Font.Name    := ColumnsSet.GetColumnFontName(aCol);
+  Canvas.Font.Size    := ColumnsSet.GetColumnFontSize(aCol);
+  Canvas.Font.Style   := ColumnsSet.GetColumnFontStyle(aCol);
+  Canvas.Font.Quality := ColumnsSet.GetColumnFontQuality(aCol);
+end;
+
+
+function TDrawGridEx.getFileView: TFileView;
+begin
+  Result:= self.ColumnsView;
 end;
 
 function TDrawGridEx.GetVisibleRows: TRange;
@@ -2370,7 +2366,7 @@ procedure TDrawGridEx.KeyDown(var Key: Word; Shift: TShiftState);
 var
   SavedKey: Word;
 begin
-  if ColumnsView.IsLoadingFileList then
+  if ColumnsView.isLoadProcessing then
   begin
     ColumnsView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;
@@ -2435,6 +2431,19 @@ begin
       if TryMove(i) then
         Break;
   end;
+end;
+
+function TDrawGridEx.CellToIndex(ACol, ARow: Integer): Integer;
+begin
+  Result:= -1;
+  if (ARow < 0) or (ARow >= RowCount) then
+    Exit;
+  Result:= ARow - FixedRows;
+end;
+
+function TDrawGridEx.isMultiColumns: Boolean;
+begin
+  Result:= True;
 end;
 
 end.

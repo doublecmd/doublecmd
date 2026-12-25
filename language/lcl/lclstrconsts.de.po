@@ -1,16 +1,16 @@
 msgid ""
 msgstr ""
-"Content-Type: text/plain; charset=utf-8\n"
-"Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: \n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2018-07-30 13:15+0200\n"
+"PO-Revision-Date: 2026-04-04 15:25+0200\n"
 "Last-Translator: Swen Heinig <swen@heinig.email>\n"
 "Language-Team: Deutsch <lazarus@miraclec.com>\n"
-"MIME-Version: 1.0\n"
-"X-Poedit-SourceCharset: utf-8\n"
 "Language: de_DE\n"
-"X-Generator: Poedit 2.1.1\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Poedit-SourceCharset: utf-8\n"
+"X-Generator: Poedit 3.9\n"
 
 #: lclstrconsts.hhshelpbrowsernotexecutable
 #, object-pascal-format
@@ -33,8 +33,8 @@ msgstr "Kann den HTML-Browser nicht finden."
 
 #: lclstrconsts.hhshelpnohtmlbrowserfoundpleasedefineone
 #, object-pascal-format
-msgid "No HTML Browser found.%sPlease define one in Tools -> Options -> Help -> Help Options"
-msgstr "Kein HTML-Browser gefunden.%sBitte legen Sie einen fest unter Werkzeuge -> Einstellungen -> Hilfe -> Hilfeeinstellungen"
+msgid "No HTML Browser found.%sPlease define one in Tools -> Options -> Help -> Help Options."
+msgstr "Kein HTML-Browser gefunden.%sBitte legen Sie einen fest unter \"Werkzeuge\" -> \"Einstellungen\" ->\" Hilfe\" -> \"Hilfeeinstellungen\"."
 
 #: lclstrconsts.hhshelpthehelpdatabasewasunabletofindfile
 #, object-pascal-format
@@ -56,6 +56,11 @@ msgstr "Strg"
 
 #: lclstrconsts.ifsvk_cmd
 msgid "Cmd"
+msgstr ""
+
+#: lclstrconsts.ifsvk_fn
+msgctxt "lclstrconsts.ifsvk_fn"
+msgid "Fn"
 msgstr ""
 
 #: lclstrconsts.ifsvk_help
@@ -121,7 +126,7 @@ msgstr "Aquamarin"
 #: lclstrconsts.rsascannothaveasparent
 #, object-pascal-format
 msgid "Class %s cannot have %s as parent."
-msgstr ""
+msgstr "Klasse %s kann %s nicht als Vorfahren haben."
 
 #: lclstrconsts.rsbackgroundcolorcaption
 msgid "Desktop"
@@ -132,10 +137,8 @@ msgid "Backward"
 msgstr "Rückwärts"
 
 #: lclstrconsts.rsbitmaps
-#, fuzzy
-#| msgid "Bitmaps"
 msgid "Bitmap Files"
-msgstr "Bitmaps"
+msgstr "Bitmap-Dateien"
 
 #: lclstrconsts.rsblackcolorcaption
 msgid "Black"
@@ -155,7 +158,7 @@ msgstr "Schalterfläche"
 
 #: lclstrconsts.rsbtnhighlightcolorcaption
 msgid "Button Highlight"
-msgstr "Schalter-Hervorheb."
+msgstr "Schalter-Hervorhebung"
 
 #: lclstrconsts.rsbtnshadowcolorcaption
 msgid "Button Shadow"
@@ -175,7 +178,7 @@ msgid "Cancel"
 msgstr "Abbrechen"
 
 #: lclstrconsts.rscannotfocus
-msgid "Can not focus"
+msgid "Cannot focus"
 msgstr "Kann nicht fokussieren"
 
 #: lclstrconsts.rscanvasdoesnotallowdrawing
@@ -193,7 +196,7 @@ msgstr "Schreibweisenabhängig"
 #: lclstrconsts.rscontrolclasscantcontainchildclass
 #, object-pascal-format
 msgid "Control of class '%s' can't have control of class '%s' as a child"
-msgstr ""
+msgstr "Ein Steuerelement der Klasse %s kann nicht ein Steuerelement der Klasse %s als Nachfahren haben."
 
 #: lclstrconsts.rscontrolhasnoparentformorframe
 #, object-pascal-format
@@ -203,17 +206,15 @@ msgstr ""
 #: lclstrconsts.rscontrolisnotaparent
 #, object-pascal-format
 msgid "'%s' is not a parent of '%s'"
-msgstr ""
+msgstr "'%s' ist kein Vorfahre von '%s'"
 
 #: lclstrconsts.rscreamcolorcaption
 msgid "Cream"
 msgstr "Cremefarbig"
 
 #: lclstrconsts.rscursor
-#, fuzzy
-#| msgid "Cursor"
 msgid "Cursor Files"
-msgstr "Zeiger"
+msgstr "Cursor-Dateien"
 
 #: lclstrconsts.rscustomcolorcaption
 msgid "Custom ..."
@@ -222,12 +223,12 @@ msgstr "Eigene ..."
 #: lclstrconsts.rsdatetoolarge
 #, object-pascal-format
 msgid "Date cannot be past %s"
-msgstr ""
+msgstr "Datum darf nicht nach dem %s liegen"
 
 #: lclstrconsts.rsdatetoosmall
 #, object-pascal-format
 msgid "Date cannot be before %s"
-msgstr ""
+msgstr "Datum darf nicht vor dem %s liegen"
 
 #: lclstrconsts.rsdefaultcolorcaption
 msgid "Default"
@@ -266,7 +267,7 @@ msgstr "Einfügen"
 
 #: lclstrconsts.rsduplicateiconformat
 msgid "Duplicate icon format."
-msgstr "Doppeltes Icon-Format"
+msgstr "Doppeltes Icon-Format."
 
 #: lclstrconsts.rseditrecordhint
 msgctxt "lclstrconsts.rseditrecordhint"
@@ -439,11 +440,11 @@ msgstr "--g-fatal-warnings    Von Gtk+/GDK generierte Warnungen und Fehler halte
 
 #: lclstrconsts.rsgradientactivecaptioncolorcaption
 msgid "Gradient Active Caption"
-msgstr "Gradient der aktiven Titelleiste"
+msgstr "Farbverlauf der aktiven Titelleiste"
 
 #: lclstrconsts.rsgradientinactivecaptioncolorcaption
 msgid "Gradient Inactive Caption"
-msgstr "Gradient der inaktiven Titelleiste"
+msgstr "Farbverlauf der inaktiven Titelleiste"
 
 #: lclstrconsts.rsgraphic
 msgid "Graphic"
@@ -467,7 +468,7 @@ msgstr ""
 
 #: lclstrconsts.rsgridhasnocols
 msgid "Cannot insert rows into a grid when it has no columns"
-msgstr "Kann keine Zeilen in ein Grid einfügen, wenn es keine Spalten hat."
+msgstr "Kann keine Zeilen in ein Grid einfügen, wenn es keine Spalten hat"
 
 #: lclstrconsts.rsgridhasnorows
 msgid "Cannot insert columns into a grid when it has no rows"
@@ -476,10 +477,6 @@ msgstr "Kann keine Spalten in ein Grid einfügen, wenn es keine Zeilen hat"
 #: lclstrconsts.rsgridindexoutofrange
 msgid "Grid index out of range."
 msgstr "Gitterindex außerhalb des Bereichs."
-
-#: lclstrconsts.rsgroupindexcannotbelessthanprevious
-msgid "GroupIndex cannot be less than a previous menu item's GroupIndex"
-msgstr "GroupIndex darf nicht kleiner als der GroupIndex eines vorherigen Menüeintrags sein"
 
 #: lclstrconsts.rsgtkfilter
 msgid "Filter:"
@@ -544,15 +541,14 @@ msgid "Call XSynchronize (display, True) after the Xserver connection has been e
 msgstr "--sync                Aufruf von XSynchronize (Display, True) nachdem die XServer-Verbindung zustandegekommen ist. Dies erleichtert das Debugging des X-Protokolls, weil die X-Anfragepufferung abgeschaltet ist und X-Fehler sofort ankommen, nachdem die Anfrage, die den Fehler erzeugt hat, beim X-Server angekommen ist."
 
 #: lclstrconsts.rshelp
-#, fuzzy
 msgctxt "lclstrconsts.rshelp"
 msgid "Help"
 msgstr "Hilfe"
 
 #: lclstrconsts.rshelpalreadyregistered
 #, object-pascal-format
-msgid "%s: Already registered"
-msgstr "%s: Bereits registriert"
+msgid "%s: already registered."
+msgstr "%s: Bereits registriert."
 
 #: lclstrconsts.rshelpcontextnotfound
 msgid "A help database was found for this topic, but this topic was not found"
@@ -578,13 +574,13 @@ msgstr "Hilfekontext %s nicht in der Datenbank \"%s\" gefunden."
 
 #: lclstrconsts.rshelphelpdatabasedidnotfoundaviewerforahelppageoftype
 #, object-pascal-format
-msgid "Help Database \"%s\" did not find a viewer for a help page of type %s"
-msgstr "Die Hilfedatenbank \"%s\" fand keinen Betrachter für eine Hilfeseite des Typs %s"
+msgid "Help Database \"%s\" did not find a viewer for a help page of type %s."
+msgstr "Die Hilfedatenbank \"%s\" fand keinen Betrachter für eine Hilfeseite des Typs %s."
 
 #: lclstrconsts.rshelphelpdatabasenotfound
 #, object-pascal-format
-msgid "Help Database \"%s\" not found"
-msgstr "Hilfedatenbank \"%s\" nicht gefunden"
+msgid "Help Database \"%s\" not found."
+msgstr "Hilfedatenbank \"%s\" nicht gefunden."
 
 #: lclstrconsts.rshelphelpfordirectivenotfound
 #, object-pascal-format
@@ -608,8 +604,8 @@ msgstr "Hilfeschlüsselwort \"%s\" nicht in der Datenbank \"%s\" gefunden."
 
 #: lclstrconsts.rshelphelpnodehasnohelpdatabase
 #, object-pascal-format
-msgid "Help node \"%s\" has no Help Database"
-msgstr "Hilfeknoten \"%s\" besitzt keine Hilfedatenbank"
+msgid "Help node \"%s\" has no Help Database."
+msgstr "Hilfeknoten \"%s\" besitzt keine Hilfedatenbank."
 
 #: lclstrconsts.rshelpnohelpfoundforsource
 #, object-pascal-format
@@ -617,8 +613,8 @@ msgid "No help found for line %d, column %d of %s."
 msgstr "Keine Hilfe für Zeile %d, Spalte %d von %s gefunden."
 
 #: lclstrconsts.rshelpnohelpnodesavailable
-msgid "No help entries available for this topic"
-msgstr "Keine Hilfeeinträge verfügbar"
+msgid "No help entries available for this topic."
+msgstr "Keine Hilfeeinträge verfügbar."
 
 #: lclstrconsts.rshelpnotfound
 msgid "No help found for this topic"
@@ -626,8 +622,8 @@ msgstr "Hilfe für dieses Thema nicht gefunden"
 
 #: lclstrconsts.rshelpnotregistered
 #, object-pascal-format
-msgid "%s: Not registered"
-msgstr "%s: Nicht registriert"
+msgid "%s: not registered."
+msgstr "%s: Nicht registriert."
 
 #: lclstrconsts.rshelpselectorerror
 msgid "Help Selector Error"
@@ -635,7 +631,7 @@ msgstr "Hilfeauswahlfehler"
 
 #: lclstrconsts.rshelpthereisnoviewerforhelptype
 #, object-pascal-format
-msgid "There is no viewer for help type \"%s\""
+msgid "There is no viewer for help type \"%s\"."
 msgstr "Es gibt keinen Viewer für den Hilfetyp \"%s\"."
 
 #: lclstrconsts.rshelpviewererror
@@ -648,7 +644,7 @@ msgstr "Hilfebetrachter nicht gefunden"
 
 #: lclstrconsts.rshidedetails
 msgid "Hide details"
-msgstr ""
+msgstr "Details verbergen"
 
 #: lclstrconsts.rshighlightcolorcaption
 msgid "Highlight"
@@ -663,16 +659,12 @@ msgid "Hot Light"
 msgstr "Kräftig hervorgehoben"
 
 #: lclstrconsts.rsicns
-#, fuzzy
-#| msgid "Mac OS X Icon"
 msgid "macOS Icon Files"
-msgstr "OSX-Icon-Ressource"
+msgstr "macOS-Icon-Dateien"
 
 #: lclstrconsts.rsicon
-#, fuzzy
-#| msgid "Icon"
 msgid "Icon Files"
-msgstr "Symbol"
+msgstr "Symbol-Dateien"
 
 #: lclstrconsts.rsiconimageempty
 msgid "Icon image cannot be empty"
@@ -715,12 +707,12 @@ msgstr "Inaktive Titelleiste"
 #: lclstrconsts.rsindexoutofbounds
 #, object-pascal-format
 msgid "%s Index %d out of bounds 0 .. %d"
-msgstr "%s Index %d außerhalb des Bereichs 0 .. %d"
+msgstr "%s Index %d außerhalb des Bereichs 0 ... %d"
 
 #: lclstrconsts.rsindexoutofboundsminusone
 #, object-pascal-format
 msgid "%s Index %d out of bounds -1 .. %d"
-msgstr ""
+msgstr "%s Index %d außerhalb des Bereichs -1 ... %d"
 
 #: lclstrconsts.rsindexoutofrange
 #, object-pascal-format
@@ -768,10 +760,8 @@ msgid "%s is already associated with %s"
 msgstr "%s ist bereits mit %s verbunden"
 
 #: lclstrconsts.rsjpeg
-#, fuzzy
-#| msgid "Joint Picture Expert Group"
 msgid "JPEG Files"
-msgstr "Jpint Picture Expert Group"
+msgstr "Joint Picture Expert Group"
 
 #: lclstrconsts.rslastrecordhint
 msgid "Last"
@@ -785,6 +775,10 @@ msgstr "Hellgrün"
 #, object-pascal-format
 msgid "List index exceeds bounds (%d)"
 msgstr "Listenindex überschreitet Grenzen (%d)"
+
+#: lclstrconsts.rsmacoscolordialogmbpick
+msgid "Pick"
+msgstr "Auswählen"
 
 #: lclstrconsts.rsmacoseditmenu
 msgctxt "lclstrconsts.rsmacoseditmenu"
@@ -817,9 +811,21 @@ msgstr "Alle wählen"
 msgid "Undo"
 msgstr "Rückgängig"
 
+#: lclstrconsts.rsmacosfiledialogpackageswitchtips
+msgid "Treat File Packages (such as *.app files) as Directories to access their internal files"
+msgstr "Dateipakete (etwa *.app-Dateien) als Verzeichnisse behandeln beim Zugriff auf die enthaltenen Dateien"
+
+#: lclstrconsts.rsmacosfiledialogpackageswitchtitle
+msgid "Show File Package Contents"
+msgstr "Inhalt des Dateipakets anzeigen"
+
 #: lclstrconsts.rsmacosfileformat
 msgid "File Format:"
-msgstr ""
+msgstr "Dateiformat:"
+
+#: lclstrconsts.rsmacosfontdialogmbselect
+msgid "Select"
+msgstr "Auswhählen"
 
 #: lclstrconsts.rsmacosmenuabout
 #, object-pascal-format
@@ -850,7 +856,11 @@ msgstr "Dienste"
 
 #: lclstrconsts.rsmacosmenushowall
 msgid "Show All"
-msgstr "alle anzeigen"
+msgstr "Alle anzeigen"
+
+#: lclstrconsts.rsmacosmenutogglefullscreen
+msgid "Toggle Full Screen"
+msgstr "Vollbildmodus umschalten"
 
 #: lclstrconsts.rsmarooncolorcaption
 msgid "Maroon"
@@ -938,10 +948,6 @@ msgstr "Menühervorhebung"
 msgid "Menu Text"
 msgstr "Menütext"
 
-#: lclstrconsts.rsmodified
-msgid "  modified "
-msgstr " geändert "
-
 #: lclstrconsts.rsmoneygreencolorcaption
 msgid "Money Green"
 msgstr "\"Geldgrün\""
@@ -1001,22 +1007,16 @@ msgid "Select a date"
 msgstr "Datum auswählen"
 
 #: lclstrconsts.rspixmap
-#, fuzzy
-#| msgid "Pixmap"
 msgid "Pixmap Files"
-msgstr "Pixmap"
+msgstr "Pixmap-Dateien"
 
 #: lclstrconsts.rsportablenetworkgraphic
-#, fuzzy
-#| msgid "Portable Network Graphic"
 msgid "PNG Files"
-msgstr "PNG-Grafik"
+msgstr "PNG-Dateien"
 
 #: lclstrconsts.rsportablepixmap
-#, fuzzy
-#| msgid "Portable PixMap"
 msgid "Portable Pixmap Files"
-msgstr "Portable Pixmap"
+msgstr "Portable Pixmap-Dateien"
 
 #: lclstrconsts.rspostrecordhint
 msgid "Post"
@@ -1025,7 +1025,7 @@ msgstr "Übertragen"
 #: lclstrconsts.rspressoktoignoreandriskdatacorruptionpressaborttok
 #, object-pascal-format
 msgid "%s%sPress OK to ignore and risk data corruption.%sPress Abort to kill the program."
-msgstr ""
+msgstr "%s%s\"OK\" klicken zum Ignorieren des Fehlers unter möglichem Datenverlust.%s \"Abbruch\" klicken, um das Programm zu beenden."
 
 #: lclstrconsts.rspriorrecordhint
 msgctxt "lclstrconsts.rspriorrecordhint"
@@ -1201,15 +1201,11 @@ msgstr "Schriftart auswählen"
 
 #: lclstrconsts.rsshowdetails
 msgid "Show details"
-msgstr ""
+msgstr "Details anzeigen"
 
 #: lclstrconsts.rssilvercolorcaption
 msgid "Silver"
 msgstr "Silber"
-
-#: lclstrconsts.rssize
-msgid "  size "
-msgstr "  Größe "
 
 #: lclstrconsts.rsskybluecolorcaption
 msgid "Sky Blue"
@@ -1217,7 +1213,7 @@ msgstr "Himmelblau"
 
 #: lclstrconsts.rstcustomtabcontrolaccessibilitydescription
 msgid "A control with tabs"
-msgstr ""
+msgstr "Ein Steuerelement mit Reitern"
 
 #: lclstrconsts.rstealcolorcaption
 msgid "Teal"
@@ -1229,11 +1225,11 @@ msgstr "Text"
 
 #: lclstrconsts.rstga
 msgid "TGA Image Files"
-msgstr ""
+msgstr "TGA-Bilddateien"
 
 #: lclstrconsts.rsthebuiltinurlisreadonlychangethebaseurlinstead
 msgid "The built-in URL is read only. Change the BaseURL instead."
-msgstr ""
+msgstr "Die eingebaute URL ist schreibgeschützt. Bitte stattdessen die Basis-URL ändern."
 
 #: lclstrconsts.rstiff
 #, fuzzy
@@ -1249,12 +1245,12 @@ msgstr ""
 #: lclstrconsts.rstsplitteraccessibilitydescription
 msgctxt "lclstrconsts.rstsplitteraccessibilitydescription"
 msgid "A grip to control how much size to give two parts of an area"
-msgstr ""
+msgstr "Ein Greifer zum Steuern, welche Größe zwei Teile einer Fläche bekommen sollen"
 
 #: lclstrconsts.rsttreeviewaccessibilitydescription
 msgctxt "lclstrconsts.rsttreeviewaccessibilitydescription"
 msgid "A tree of items"
-msgstr ""
+msgstr "Eine Baumstruktur von Einträgen"
 
 #: lclstrconsts.rsunabletoloaddefaultfont
 msgid "Unable to load default font"
@@ -1262,7 +1258,7 @@ msgstr "Kann Default-Schriftart nicht laden"
 
 #: lclstrconsts.rsunknownerrorpleasereportthisbug
 msgid "Unknown Error, please report this bug"
-msgstr "Unbekannter Fehler, bitte melden Sie diesen Bug."
+msgstr "Unbekannter Fehler, bitte melden Sie diesen Bug"
 
 #: lclstrconsts.rsunknownpictureextension
 msgid "Unknown picture extension"
@@ -1274,7 +1270,7 @@ msgstr "Unbekanntes Bildformat"
 
 #: lclstrconsts.rsunsupportedbitmapformat
 msgid "Unsupported bitmap format."
-msgstr "Nicht unterstütztes Bitmap-Format"
+msgstr "Nicht unterstütztes Bitmap-Format."
 
 #: lclstrconsts.rsunsupportedclipboardformat
 #, object-pascal-format
@@ -1284,27 +1280,27 @@ msgstr "Nicht unterstütztes Clipboard-Format: %s"
 #: lclstrconsts.rswarningunreleaseddcsdump
 #, object-pascal-format
 msgid " WARNING: There are %d unreleased DCs, a detailed dump follows:"
-msgstr "WARNUNG: Es gibt %d nicht freigegebene DCs. Es folgt ein detaillierter Dump:"
+msgstr " WARNUNG: Es gibt %d nicht freigegebene DCs. Es folgt ein detaillierter Dump:"
 
 #: lclstrconsts.rswarningunreleasedgdiobjectsdump
 #, object-pascal-format
 msgid " WARNING: There are %d unreleased GDIObjects, a detailed dump follows:"
-msgstr "WARNUNG: Es gibt %d nicht freigegebene GDI-Objekte. Es folgt ein detaillierter Dump:"
+msgstr " WARNUNG: Es gibt %d nicht freigegebene GDI-Objekte. Es folgt ein detaillierter Dump:"
 
 #: lclstrconsts.rswarningunreleasedmessagesinqueue
 #, object-pascal-format
 msgid " WARNING: There are %d messages left in the queue! I'll free them"
-msgstr "WARNUNG: Es sind %d Meldungen in der Queue übrig. Sie werden freigegeben"
+msgstr " WARNUNG: Es sind %d Meldungen in der Queue übrig. Sie werden freigegeben"
 
 #: lclstrconsts.rswarningunreleasedtimerinfos
 #, object-pascal-format
 msgid " WARNING: There are %d TimerInfo structures left, I'll free them"
-msgstr "WARNUNG: Es sind %d Timerinfo-Strukturen übrig, sie werden freigegeben"
+msgstr " WARNUNG: Es sind %d Timerinfo-Strukturen übrig, sie werden freigegeben"
 
 #: lclstrconsts.rswarningunremovedpaintmessages
 #, object-pascal-format
 msgid " WARNING: There are %s unremoved LM_PAINT/LM_GtkPAINT message links left."
-msgstr "WARNUNG: Es sind %s nicht entfernte LM_PAINT/LM_GtkPAINT-Meldungs-Links übrig."
+msgstr " WARNUNG: Es sind %s nicht entfernte LM_PAINT/LM_GtkPAINT-Meldungs-Links übrig."
 
 #: lclstrconsts.rswhitecolorcaption
 msgid "White"
@@ -1339,8 +1335,9 @@ msgid "Yellow"
 msgstr "Gelb"
 
 #: lclstrconsts.scannotfocus
-msgid "Cannot focus a disabled or invisible window"
-msgstr "Kann abgeschaltetes oder unsichtbares Fenster nicht fokussieren"
+#, object-pascal-format
+msgid "Cannot focus a disabled or invisible window \"%s\""
+msgstr "Kann abgeschaltetes oder unsichtbares Fenster \"%s\" nicht fokussieren"
 
 #: lclstrconsts.sduplicatemenus
 msgid "Duplicate menus"
@@ -1420,6 +1417,10 @@ msgstr "Enter"
 msgid "Esc"
 msgstr "Esc"
 
+#: lclstrconsts.smkcfn
+msgid "Fn+"
+msgstr ""
+
 #: lclstrconsts.smkchome
 msgctxt "lclstrconsts.smkchome"
 msgid "Home"
@@ -1436,7 +1437,7 @@ msgstr "Links"
 
 #: lclstrconsts.smkcmeta
 msgid "Meta+"
-msgstr ""
+msgstr "Meta+"
 
 #: lclstrconsts.smkcpgdn
 msgid "PgDn"
@@ -1476,7 +1477,7 @@ msgstr "Keine Timer verfügbar"
 #: lclstrconsts.sparentrequired
 #, object-pascal-format
 msgid "Control \"%s\" has no parent window."
-msgstr ""
+msgstr "Steuerelement \"%s\" hat kein übergeordnetes Fenster."
 
 #: lclstrconsts.sparexpected
 #, object-pascal-format
@@ -1504,7 +1505,7 @@ msgstr "Nicht abgeschlossener Byte-Wert"
 
 #: lclstrconsts.sparunterminatedstring
 msgid "Unterminated string"
-msgstr "Nicht abgeschlossene Zeichenkette "
+msgstr "Nicht abgeschlossene Zeichenkette"
 
 #: lclstrconsts.sparwrongtokensymbol
 #, object-pascal-format
@@ -1516,23 +1517,33 @@ msgstr "Falscher Token: %s erwartet, %s gefunden"
 msgid "Wrong token type: %s expected but %s found"
 msgstr "Falscher Token-Typ: %s erwartet, %s gefunden"
 
+#: lclstrconsts.sshellctrlsattributes
+msgid "Attributes"
+msgstr "Attribute"
+
 #: lclstrconsts.sshellctrlsbytes
 #, object-pascal-format
 msgid "%s bytes"
 msgstr "%s Bytes"
 
+#: lclstrconsts.sshellctrlsfolder
+msgid "Folder"
+msgstr "Ordner"
+
+#: lclstrconsts.sshellctrlsgb
+#, object-pascal-format
+msgid "%s GB"
+msgstr "%s GB"
+
 #: lclstrconsts.sshellctrlsinvalidpath
-#, object-pascal-format, fuzzy
-#| msgid ""
-#| "Invalid pathname:\n"
-#| "\"%s\"\n"
+#, object-pascal-format
 msgctxt "lclstrconsts.sshellctrlsinvalidpath"
 msgid ""
 "Invalid pathname:\n"
 "\"%s\""
 msgstr ""
 "Ungültiger Pfadname:\n"
-"\"%s\"\n"
+"\"%s\""
 
 #: lclstrconsts.sshellctrlsinvalidpathrelative
 #, object-pascal-format
@@ -1541,30 +1552,31 @@ msgid ""
 "\"%s\"\n"
 "in relation to rootpath:\n"
 "\"%s\""
-msgstr ""
+msgstr "Ungültiger relativer Pfadname \"%s\" in Bezug auf den Wurzelpfad \"%s\""
 
 #: lclstrconsts.sshellctrlsinvalidroot
-#, object-pascal-format, fuzzy
-#| msgid ""
-#| "Invalid pathname:\n"
-#| "\"%s\"\n"
+#, object-pascal-format
 msgctxt "lclstrconsts.sshellctrlsinvalidroot"
 msgid ""
 "Invalid pathname:\n"
 "\"%s\""
 msgstr ""
 "Ungültiger Pfadname:\n"
-"\"%s\"\n"
+"\"%s\""
 
 #: lclstrconsts.sshellctrlskb
 #, object-pascal-format
 msgid "%s kB"
-msgstr ""
+msgstr "%s kB"
 
 #: lclstrconsts.sshellctrlsmb
 #, object-pascal-format
 msgid "%s MB"
-msgstr ""
+msgstr "%s MB"
+
+#: lclstrconsts.sshellctrlsmodificationdate
+msgid "Date modified"
+msgstr "Änderungsdatum"
 
 #: lclstrconsts.sshellctrlsname
 msgid "Name"
@@ -1575,7 +1587,7 @@ msgstr "Name"
 msgid ""
 "The selected item does not exist on disk:\n"
 "\"%s\""
-msgstr ""
+msgstr "Der ausgewählte Eintrag existiert nicht auf Platte: \"%s\""
 
 #: lclstrconsts.sshellctrlssize
 msgid "Size"

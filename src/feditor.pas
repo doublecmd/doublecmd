@@ -60,6 +60,7 @@ type
     actEditFindPrevious: TAction;
     actFileReload: TAction;
     actEditTimeDate: TAction;
+    actWordWrap: TAction;
     actZoomOut: TAction;
     actZoomIn: TAction;
     ilBookmarks: TImageList;
@@ -73,6 +74,10 @@ type
     actFileNew: TAction;
     actFileExit: TAction;
     MenuItem1: TMenuItem;
+    miWordWrap: TMenuItem;
+    miZoomOut: TMenuItem;
+    miZoomIn: TMenuItem;
+    miView: TMenuItem;
     miFileReload: TMenuItem;
     miFindPrevious: TMenuItem;
     miGotoLine: TMenuItem;
@@ -116,6 +121,7 @@ type
     miReplace: TMenuItem;
     Help1: TMenuItem;
     miAbout: TMenuItem;
+    miSeparator3: TMenuItem;
     StatusBar: TStatusBar;
     Editor: TSynEdit;
     miHighlight: TMenuItem;
@@ -168,6 +174,9 @@ type
     FElevate: TDuplicates;
     FCommands: TFormCommands;
     FMultiCaret: TSynPluginMultiCaret;
+{$if lcl_fullversion >= 4990000}
+    FSynEditWrap: TLazSynEditPlugin;
+{$endif}
 
     property Commands: TFormCommands read FCommands implements IFormCommands;
 
@@ -236,6 +245,7 @@ type
      procedure cm_EditRplc(const {%H-}Params:array of string);
      procedure cm_ZoomIn(const {%H-}Params: array of string);
      procedure cm_ZoomOut(const {%H-}Params: array of string);
+     procedure cm_WordWrap(const {%H-}Params: array of string);
   end;
 
   procedure ShowEditor(const sFileName: String; WaitData: TWaitData = nil);
@@ -248,10 +258,17 @@ implementation
 {$R *.lfm}
 
 uses
-  Clipbrd, dmCommonData, dmHigh, SynEditTypes, LCLType, LConvEncoding,
+  Clipbrd, Dialogs, dmCommonData, dmHigh, SynEditTypes, LCLType, LConvEncoding,
   uLng, uShowMsg, uGlobs, fOptions, DCClassesUtf8, uAdministrator, uHighlighters,
   uOSUtils, uConvEncoding, fOptionsToolsEditor, uDCUtils, uClipboard, uFindFiles,
-  DCOSUtils;
+  DCOSUtils
+{$if lcl_fullversion >= 4990000}
+  , SynEditWrappedView
+{$endif}
+{$IFDEF DARWIN}
+  , uCocoaModernFormConfig
+{$ENDIF}
+  ;
 
 procedure ShowEditor(const sFileName: String; WaitData: TWaitData = nil);
 var
@@ -268,9 +285,9 @@ begin
       Exit;
   end;
   if (WaitData = nil) then
-    Editor.ShowOnTop
+    Editor.Show
   else begin
-    WaitData.ShowOnTop(Editor);
+    WaitData.Show(Editor);
   end;
   LastEditorUsedForConfiguration := Editor;
 end;
@@ -286,7 +303,8 @@ var
 begin
   InitPropStorage(Self);
 
-  Menu.Images:= dmComData.ilEditorImages;
+  if gIconsInMenus then
+    Menu.Images:= dmComData.ilEditorImages;
   StatusBar.OnShowHint:= @StatusBarShowHint;
 
   LoadGlobalOptions;
@@ -368,6 +386,10 @@ begin
   FCommands := TFormCommands.Create(Self, ActListEdit);
 
   FMultiCaret := TSynPluginMultiCaret.Create(Editor);
+
+{$IFDEF DARWIN}
+  self.BorderIcons:= self.BorderIcons - [biMinimize];
+{$ENDIF}
 end;
 
 procedure TfrmEditor.LoadGlobalOptions;
@@ -377,6 +399,22 @@ begin
   Editor.TabWidth := gEditorSynEditTabWidth;
   Editor.RightEdge := gEditorSynEditRightEdge;
   Editor.BlockIndent := gEditorSynEditBlockIndent;
+  Editor.VisibleSpecialChars:= gEditorSynEditSpecialChars;
+{$if lcl_fullversion >= 4990000}
+  if gEditorWordWrap then
+  begin
+    if not (eoScrollPastEoL in gEditorSynEditOptions) then
+    begin
+      Editor.ScrollBars:= ssVertical;
+    end;
+    FSynEditWrap:= TLazSynEditLineWrapPlugin.Create(Editor)
+  end;
+  actWordWrap.Checked := gEditorWordWrap
+{$else}
+  actWordWrap.Enabled:= False;
+  actWordWrap.Visible:= False;
+  miSeparator3.Visible:= False;
+{$endif}
 end;
 
 procedure TfrmEditor.actExecute(Sender: TObject);
@@ -642,6 +680,11 @@ begin
   tbToolBar.ImagesWidth:= gToolIconsSize;
   tbToolBar.SetButtonSize(gToolIconsSize + ScaleX(6, 96),
                           gToolIconsSize + ScaleY(6, 96));
+{$IFDEF DARWIN}
+  if TDCCocoaModernFormUtils.isEnabled then
+    tbToolBar.Hide;
+{$ENDIF}
+  pmContextMenu.ImagesWidth:= gIconsInMenusSize;
 end;
 
 procedure TfrmEditor.EditorReplaceText(Sender: TObject; const ASearch,
@@ -1031,7 +1074,10 @@ var
 begin
   FormCloseQuery(Self, CanClose);
   if not CanClose then Exit;
-  dmComData.OpenDialog.Filter:= AllFilesMask;
+  dmComData.OpenDialog.Filter:= EmptyStr;
+{$if lcl_fullversion >= 4990000}
+  dmComData.OpenDialog.OptionsEx:= [ofAllowsFilePackagesContents];
+{$endif}
   if not dmComData.OpenDialog.Execute then Exit;
   if OpenFile(dmComData.OpenDialog.FileName) then
     UpdateStatus;
@@ -1059,7 +1105,10 @@ var
   Highlighter: TSynCustomHighlighter;
 begin
   dmComData.SaveDialog.FileName := FileName;
-  dmComData.SaveDialog.Filter:= AllFilesMask; // rewrite for highlighter
+  dmComData.SaveDialog.Filter:= EmptyStr; // rewrite for highlighter
+{$if lcl_fullversion >= 4990000}
+  dmComData.SaveDialog.OptionsEx:= [ofAllowsFilePackagesContents];
+{$endif}
   if not dmComData.SaveDialog.Execute then
     Exit;
 
@@ -1099,6 +1148,32 @@ end;
 procedure TfrmEditor.cm_ZoomOut(const Params: array of string);
 begin
   self.DoZoomOut;
+end;
+
+procedure TfrmEditor.cm_WordWrap(const Params: array of string);
+{$if lcl_fullversion >= 4990000}
+var
+  TopLine: Integer;
+{$endif}
+begin
+  gEditorWordWrap:= not gEditorWordWrap;
+  actWordWrap.Checked:= gEditorWordWrap;
+{$if lcl_fullversion >= 4990000}
+  TopLine:= Editor.TopLine;
+  if gEditorWordWrap then
+  begin
+    if not (eoScrollPastEoL in Editor.Options) then
+    begin
+      Editor.ScrollBars:= ssVertical;
+    end;
+    FSynEditWrap:= TLazSynEditLineWrapPlugin.Create(Editor)
+  end
+  else begin
+    FreeAndNil(FSynEditWrap);
+    Editor.ScrollBars:= ssBoth;
+  end;
+  Editor.TopLine:= TopLine;
+{$endif}
 end;
 
 procedure TfrmEditor.frmEditorClose(Sender: TObject;

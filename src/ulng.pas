@@ -416,6 +416,9 @@ resourcestring
   rsVfsNetwork = 'Network';
   rsVfsRecycleBin = 'Recycle Bin';
 
+  // Stash
+  rsStashName = 'Stash';
+
   // Buttons.
   rsDlgButtonOK = '&OK';
   rsDlgButtonNo = '&No';
@@ -609,6 +612,7 @@ resourcestring
   rsDiffTextDifferenceEncoding = 'Encoding';
   rsDiffTextDifferenceLineEnding = 'Line-endings';
   // Find files dialog
+  rsFindConfirmAfterAddtoStash = '%d files/directories have been added. Close the search window and open %s now?';
   rsFindSearchFiles = 'Find files';
   rsFindDefineTemplate = 'Define template';
   rsFindScanning = 'Scanning';
@@ -620,6 +624,7 @@ resourcestring
   rsFindDepthAll = 'all (unlimited depth)';
   rsFindDepthCurDir = 'current dir only';
   rsFindDepth = '%s level(s)';
+  rsFindSelectDrives = 'Select drives';
   rsFindSaveTemplateCaption = 'Save search template';
   rsFindSaveTemplateTitle = 'Template name:';
   rsSearchTemplateUnnamed = '<unnamed template>';
@@ -1026,6 +1031,10 @@ resourcestring
   rsMFSTBIHorzSplitTips = 'Toggle Horizontal Split Mode';
   rsMFSTBISwapPanelsTitle = 'SwapPanels';
   rsMFSTBISwapPanelsTips = 'Swap Panels';
+  rsMFSTBIGoBackwardTitle = 'Backward';
+  rsMFSTBIGoBackwardTips = 'Backward';
+  rsMFSTBIGoForwardTitle = 'Forward';
+  rsMFSTBIGoForwardTips = 'Forward';
 
   rsMFSTBIiCloudDriveTitle = 'iCloud Drive';
   rsMFSTBIiCloudDriveTips = 'iCloud Drive';
@@ -1066,6 +1075,8 @@ resourcestring
   rsMFSTBITerminalTips  = 'Open in Terminal';
   rsMFSTBIPrivilegeTitle = 'Privilege';
   rsMFSTBIPrivilegeTips = 'As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add "Double Commander.app" to the "Full Disk Access" list to complete the authorization.';
+  rsMFSTBIPrivilegeTips2 = 'If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete.';
+  rsMFSTBIPrivilegeTips3 = 'You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work.';
 
   rsMFSTBIRefreshTitle = 'Refresh';
   rsMFSTBIRefreshTips = 'Refresh File List';
@@ -1085,6 +1096,8 @@ resourcestring
   rsiCloudDriveCopySeedFileConfirmDlgTitle = 'The operation may contain files that were not downloaded, continue anyway?';
   rsiCloudDriveCopySeedFileConfirmDlgMessage = 'It is recommended to download the files first. Otherwise, what is copied is not the content of the files, but the corresponding placeholder files, which will result in hidden files with the .iCloud extension.';
   rsMacOSAssignFinderTagsToMultiItems = 'Assign tags to %d items';
+  rsMacOSConnectServerTitle = 'SMB / Samba / WebDAV / NFS ...';
+  rsMacOSConnectServerPrompt = 'URL:'#10'(eg. smb://server/share; https://dav.server.com; nfs://server/path)'#10' ';
 
   //Columns Menu
   rsMenuConfigureCustomColumns= 'Configure custom columns';

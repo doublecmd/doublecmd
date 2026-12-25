@@ -52,6 +52,7 @@ type
                                          var Abort : Boolean);
     procedure AbArchiveProgressEvent (Sender : TObject; Progress : Byte; var Abort : Boolean);
     procedure AbNeedPasswordEvent(Sender : TObject; var NewPassword : AnsiString);
+    procedure AbProcessItemContinueEvent(Sender : TObject; Item : TAbArchiveItem; var Abort : Boolean);
     procedure AbProcessItemFailureEvent(Sender: TObject; Item: TAbArchiveItem; ProcessType: TAbProcessType;
                                         ErrorClass: TAbErrorClass; ErrorCode: Integer);
     procedure AbRequestImageEvent(Sender : TObject; ImageNumber : Integer;
@@ -78,7 +79,7 @@ function DeleteFilesW(PackedFile, DeleteList : PWideChar) : Integer;dcpcall; exp
 function GetPackerCaps : Integer;dcpcall; export;
 function GetBackgroundFlags: Integer; dcpcall; export;
 procedure ConfigurePacker (Parent: HWND;  DllInstance: THandle);dcpcall; export;
-function CanYouHandleThisFileW(FileName: PWideChar): Boolean; dcpcall; export;
+function CanYouHandleThisFileW(FileName: PWideChar): LongBool; dcpcall; export;
 {Extension API}
 procedure ExtensionInitialize(StartupInfo: PExtensionStartupInfo); dcpcall; export;
 
@@ -87,6 +88,7 @@ const
 
 var
   gStartupInfo: TExtensionStartupInfo;
+  gFollowLinks: Boolean;
   gTarAutoHandle : Boolean;
   
 implementation
@@ -389,6 +391,7 @@ end;
 
 function PackFilesW(PackedFile: PWideChar;  SubPath: PWideChar;  SrcPath: PWideChar;  AddList: PWideChar;  Flags: Integer): Integer;dcpcall; export;
 var
+  Exists: Boolean;
   FileExt: String;
   FilePath: String;
   Arc : TAbZipKitEx;
@@ -405,6 +408,7 @@ begin
   try
     Arc.AutoSave := False;
     Arc.OpenMode := opModify;
+    Arc.FollowLinks := gFollowLinks;
     Arc.TarAutoHandle:= True;
     Arc.FProcessDataProcW := gProcessDataProcW;
     Arc.OnProcessItemFailure := @Arc.AbProcessItemFailureEvent;
@@ -412,6 +416,7 @@ begin
     sPackedFile := UTF16ToUTF8(UnicodeString(PackedFile));
 
     try
+      Exists:= mbFileExists(sPackedFile);
       FileExt:= LowerCase(ExtractFileExt(sPackedFile));
 
       if ((Flags and PK_PACK_ENCRYPT) <> 0) then
@@ -450,8 +455,9 @@ begin
       Arc.ZipArchive.CompressionLevel:= PluginConfig[ArchiveFormat].Level;
       Arc.ZipArchive.CompressionMethod:= PluginConfig[ArchiveFormat].Method;
 
-      Arc.OnArchiveProgress := @Arc.AbArchiveProgressEvent;
       Arc.StoreOptions := Arc.StoreOptions + [soReplace];
+      Arc.OnArchiveProgress := @Arc.AbArchiveProgressEvent;
+      Arc.ZipArchive.OnArchiveItemContinue:= @Arc.AbProcessItemContinueEvent;
 
       Arc.BaseDirectory := UTF16ToUTF8(UnicodeString(SrcPath));
 
@@ -489,6 +495,10 @@ begin
   finally
     Result := Arc.FOperationResult;
     FreeAndNil(Arc);
+  end;
+  if (Result = E_EABORTED) and (not Exists) then
+  begin
+    mbDeleteFile(sPackedFile);
   end;
 end;
 
@@ -572,7 +582,7 @@ begin
   CreateZipConfDlg;
 end;
 
-function CanYouHandleThisFileW(FileName: PWideChar): Boolean; dcpcall; export;
+function CanYouHandleThisFileW(FileName: PWideChar): LongBool; dcpcall; export;
 begin
   try
     Result:= (AbDetermineArcType(UTF16ToUTF8(UnicodeString(FileName)), atUnknown) <> atUnknown);
@@ -707,6 +717,19 @@ begin
       FItemProgress := Progress;
     end;
     Abort := (FProcessDataProcW(PWideChar(CeUtf8ToUtf16(Item.FileName)), ASize) = 0);
+  end;
+end;
+
+procedure TAbZipKitEx.AbProcessItemContinueEvent(Sender: TObject;
+  Item: TAbArchiveItem; var Abort: Boolean);
+begin
+  try
+    if Assigned(FProcessDataProcW) then
+    begin
+      Abort := (FProcessDataProcW(nil, 0) = 0)
+    end;
+  except
+    Abort := True;
   end;
 end;
 

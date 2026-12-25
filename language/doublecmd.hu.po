@@ -1,17 +1,31 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Double Commander 1.1.0 alpha\n"
+"Project-Id-Version: Double Commander 1.2.11\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2022-11-15 11:15+0300\n"
-"PO-Revision-Date: 2025-10-18 21:58+0200\n"
-"Last-Translator: Faludi Zoltán <zoltan@faludi.info>\n"
-"Language-Team: Hungarian\n"
+"POT-Creation-Date: 2026-11-13 13:20+0100\n"
+"PO-Revision-Date: 2026-11-13 13:20+0100\n"
+"Last-Translator: Mihaly Nyilas <dr.dabzse+dctr@gmail.com>\n"
+"Language-Team: dabzse.net | nyilas.dev <dr.dabzse+dctr@gmail.com>\n"
 "Language: hu_HU\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: Magyar\n"
-"X-Generator: Poedit 2.4.2\n"
+"X-Generator: Poedit 3.10\n"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
+msgid "Active panel (source)"
+msgstr "Aktív panel (forrás)"
+
+#: fsetfileproperties.rssetfilepropertiesloadfromclipboard
+msgid "Clipboard"
+msgstr "Vágólap"
+
+#: fsetfileproperties.rssetfilepropertiesloadfrominactivepanel
+msgctxt "fsetfileproperties.rssetfilepropertiesloadfrominactivepanel"
+msgid "Inactive panel (target)"
+msgstr "Inaktív panel (cél)"
 
 #: fsyncdirsdlg.rscomparingpercent
 #, object-pascal-format
@@ -67,6 +81,10 @@ msgstr "Jogosultságok másolá&sa"
 msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Dátum/idő másolá&sa"
+
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -513,23 +531,23 @@ msgstr "Mégse"
 
 #: tfrmdiffer.actcopylefttoright.caption
 msgctxt "tfrmdiffer.actcopylefttoright.caption"
-msgid "Copy Block Right"
+msgid "Copy Block To Right"
 msgstr "Blokk másolása jobbra"
 
 #: tfrmdiffer.actcopylefttoright.hint
 msgctxt "TFRMDIFFER.ACTCOPYLEFTTORIGHT.HINT"
-msgid "Copy Block Right"
-msgstr "Blokk másolása jobbra"
+msgid "Copy Block From Left To Right"
+msgstr "Blokk másolása balról jobbra"
 
 #: tfrmdiffer.actcopyrighttoleft.caption
 msgctxt "tfrmdiffer.actcopyrighttoleft.caption"
-msgid "Copy Block Left"
+msgid "Copy Block To Left"
 msgstr "Blokk másolása balra"
 
 #: tfrmdiffer.actcopyrighttoleft.hint
 msgctxt "TFRMDIFFER.ACTCOPYRIGHTTOLEFT.HINT"
-msgid "Copy Block Left"
-msgstr "Blokk másolása balra"
+msgid "Copy Block From Right To Left"
+msgstr "Blokk másolása jobbról balra"
 
 #: tfrmdiffer.acteditcopy.caption
 msgctxt "tfrmdiffer.acteditcopy.caption"
@@ -1079,6 +1097,10 @@ msgstr "Mentés &másként..."
 msgid "Save As"
 msgstr "Mentés másként"
 
+#: tfrmeditor.actwordwrap.caption
+msgid "&Word wrap"
+msgstr "&Sortörés"
+
 #: tfrmeditor.actzoomin.caption
 msgctxt "tfrmeditor.actzoomin.caption"
 msgid "Zoom In"
@@ -1130,6 +1152,11 @@ msgstr "Szintaxis kiemelés"
 #: tfrmeditor.milineendtype.caption
 msgid "End Of Line"
 msgstr "Sorvége jel"
+
+#: tfrmeditor.miview.caption
+msgctxt "tfrmeditor.miview.caption"
+msgid "&View"
+msgstr "&Nézet"
 
 #: tfrmeditsearchreplace.buttonpanel.cancelbutton.caption
 msgctxt "TFRMEDITSEARCHREPLACE.BUTTONPANEL.CANCELBUTTON.CAPTION"
@@ -1490,6 +1517,11 @@ msgstr "Folyamat azonosító"
 msgid "Executable Path"
 msgstr "Végrehajtható útvonal"
 
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "Hozzáadás a gyűjteményhez"
+
 #: tfrmfinddlg.actcancel.caption
 msgctxt "TFRMFINDDLG.ACTCANCEL.CAPTION"
 msgid "C&ancel"
@@ -1595,6 +1627,10 @@ msgctxt "TFRMFINDDLG.BTNATTRSHELP.CAPTION"
 msgid "&Help"
 msgstr "&Súgó"
 
+#: tfrmfinddlg.btndrives.caption
+msgid "Drives"
+msgstr "Meghajtók"
+
 #: tfrmfinddlg.btnsavetemplate.caption
 msgctxt "TFRMFINDDLG.BTNSAVETEMPLATE.CAPTION"
 msgid "&Save"
@@ -1607,7 +1643,7 @@ msgstr "&Törlés"
 
 #: tfrmfinddlg.btnsearchload.caption
 msgid "L&oad"
-msgstr "Beto&ltás"
+msgstr "Betö&ltés"
 
 #: tfrmfinddlg.btnsearchsave.caption
 msgid "S&ave"
@@ -2035,6 +2071,11 @@ msgstr "Útvonal másolása a parancssorba"
 msgid "Add Plugin"
 msgstr "Bővítmény hozzáadása"
 
+#: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "Hozzáadás a gyűjteményhez"
+
 #: tfrmmain.actbenchmark.caption
 msgid "&Benchmark"
 msgstr "&Teljesítményteszt"
@@ -2050,6 +2091,14 @@ msgstr "Rövid nézet"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "&Foglalt terület számítása"
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr "Platformfunkciók hívása"
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr "Platformfüggvények meghívása (a meghívandó függvényt a „func” paraméter határozza meg)"
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2291,6 +2340,10 @@ msgstr "Új fájl szerkesztése"
 #: tfrmmain.acteditpath.caption
 msgid "Edit path field above file list"
 msgstr "Elérési út mező szerkesztése a fájllista felett"
+
+#: tfrmmain.actemptystash.caption
+msgid "Empty Stash"
+msgstr "Gyűjtemény kiűrítése"
 
 #: tfrmmain.actexchange.caption
 msgid "Swap &Panels"
@@ -2632,6 +2685,10 @@ msgstr "&Frissítés"
 msgid "Reload the last Favorite Tabs loaded"
 msgstr "Utoljára betöltött Kedvenc Lapok újratöltése"
 
+#: tfrmmain.actremovefromstash.caption
+msgid "Remove Stash Items"
+msgstr "Gyűjteményelemek eltávolítása"
+
 #: tfrmmain.actrename.caption
 msgctxt "tfrmmain.actrename.caption"
 msgid "Move"
@@ -2757,6 +2814,10 @@ msgstr "Minden lap zárt, de könyvtárváltás engedélyezett"
 #: tfrmmain.actsetfileproperties.caption
 msgid "Change &Attributes..."
 msgstr "Attribútumok módosítá&sa..."
+
+#: tfrmmain.actsetsortmode.caption
+msgid "Set Sort Mode"
+msgstr "Rendezési mód beállítása"
 
 #: tfrmmain.actsettaboptiondirsinnewtab.caption
 msgid "Locked with Directories Opened in New &Tabs"
@@ -3168,6 +3229,11 @@ msgctxt "tfrmmain.mnunetwork.caption"
 msgid "&Network"
 msgstr "Háló&zat"
 
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr "Gyűjtemény megnyitása"
+
 #: tfrmmain.mnushow.caption
 msgctxt "tfrmmain.mnushow.caption"
 msgid "&Show"
@@ -3240,6 +3306,7 @@ msgid "Select all categories by default"
 msgstr "Minden kategória kijelölése alapértelmezésként"
 
 #: tfrmmaincommandsdlg.gbselection.caption
+msgctxt "tfrmmaincommandsdlg.gbselection.caption"
 msgid "Selection:"
 msgstr "Kiválasztás:"
 
@@ -3333,60 +3400,58 @@ msgstr "Vagy válasszon előre meghatározott kiválasztási típust:"
 
 #: tfrmmasterkey.btntest.caption
 msgid "Test"
-msgstr ""
+msgstr "Teszt"
 
 #: tfrmmasterkey.caption
 msgid "Create Key"
-msgstr ""
+msgstr "Kulcs létrehozása"
 
 #: tfrmmasterkey.gbkeytransform.caption
 msgid "Key transformation"
-msgstr ""
+msgstr "Kulcsátalakítás"
 
 #: tfrmmasterkey.gbmasterkey.caption
-#, fuzzy
 msgctxt "tfrmmasterkey.gbmasterkey.caption"
 msgid "Main Password"
-msgstr "Fő jelszó"
+msgstr "Mesterjelszó"
 
 #: tfrmmasterkey.lblfooter.caption
 msgid "The more iterations, the harder are dictionary and guessing attacks, but also password store loading/saving takes more time."
-msgstr ""
+msgstr "Minél több az iteráció, annál nehezebbé válnak a szótár- és kitalálási támadások, ugyanakkor a jelszótár betöltése és mentése is több időt vesz igénybe."
 
 #: tfrmmasterkey.lblfunction.caption
 msgid "&Key derivation function:"
-msgstr ""
+msgstr "&Kulcs-képző függvény:"
 
 #: tfrmmasterkey.lblheader.caption
 msgid "The key is transformed using a key derivation function. This adds a work factor and makes dictionary and guessing attacks harder."
-msgstr ""
+msgstr "A kulcsot egy kulcslevezető függvény segítségével alakítják át. Ez megnöveli a számítási terhelést, és megnehezíti a szótár-alapú és a kitalálásos támadásokat."
 
 #: tfrmmasterkey.lbliterations.caption
 msgid "&Iterations:"
-msgstr ""
+msgstr "&Iterációk:"
 
 #: tfrmmasterkey.lblmemory.caption
 msgid "&Memory:"
-msgstr ""
+msgstr "&Memória:"
 
 #: tfrmmasterkey.lblparallelism.caption
 msgid "&Parallelism:"
-msgstr ""
+msgstr "&Párhuzamosság:"
 
 #: tfrmmasterkey.lblpassword.caption
 msgid "Pass&word:"
-msgstr ""
+msgstr "&Jelszó:"
 
 #: tfrmmasterkey.lblrepeat.caption
 msgid "&Repeat password:"
-msgstr ""
+msgstr "Jelszó &megismétlése:"
 
 #: tfrmmasterkey.lbltext.caption
 msgid "Specify a new key, which will be used to encrypt the password store."
-msgstr ""
+msgstr "Adjon meg egy új kulcsot, amelyet majd a jelszótároló titkosításához használunk."
 
 #: tfrmmasterkey.lblunit.caption
-#, fuzzy
 msgctxt "tfrmmasterkey.lblunit.caption"
 msgid "MB"
 msgstr "MB"
@@ -3691,7 +3756,7 @@ msgstr "Többszörös átnevezés eszköz"
 
 #: tfrmmultirename.cbcasesens.caption
 msgid "A≠a"
-msgstr "A≠a\"  # (This is a symbol that doesn't need translation"
+msgstr "A≠a"
 
 #: tfrmmultirename.cbcasesens.hint
 msgctxt "tfrmmultirename.cbcasesens.hint"
@@ -4208,11 +4273,11 @@ msgstr "Fájlkiterjesztések megjelenítése"
 
 #: tfrmoptionsbriefview.rbaligned.caption
 msgid "ali&gned (with Tab)"
-msgstr "igazí&tott (tabulátorral)"
+msgstr "Igazí&tott (tabulátorral)"
 
 #: tfrmoptionsbriefview.rbdirectly.caption
 msgid "di&rectly after filename"
-msgstr "közvetlenül a fájlnév &után"
+msgstr "Közvetlenül a fájlnév &után"
 
 #: tfrmoptionsbriefview.rbuseautosize.caption
 msgid "Auto"
@@ -4269,6 +4334,10 @@ msgstr "Kategória:"
 msgid "Deleted:"
 msgstr "Törölve:"
 
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
+msgstr "Mappa kiválasztása:"
+
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
 msgstr "Hiba:"
@@ -4315,6 +4384,11 @@ msgstr "Módosított:"
 #: tfrmoptionscolors.lblright.caption
 msgid "Right:"
 msgstr "Jobb:"
+
+#: tfrmoptionscolors.lblselection.caption
+msgctxt "tfrmoptionscolors.lblselection.caption"
+msgid "Selection:"
+msgstr "Kijelölés:"
 
 #: tfrmoptionscolors.lblsuccess.caption
 msgctxt "tfrmoptionscolors.lblsuccess.caption"
@@ -6040,6 +6114,14 @@ msgstr "Másolási művelet"
 msgid "&Delete operation"
 msgstr "Törlési művelet"
 
+#: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
+msgid "Delete hidden/system files"
+msgstr "Rejtett/rendszerfájlok törlése"
+
+#: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
+msgid "Delete read-only files"
+msgstr "Csak olvasható fájlok törlése"
+
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgid "Dele&te to recycle bin (Shift key reverses this setting)"
 msgstr "Lomtárba törlés (Shift billentyű megfordítja ezt a beállítást)"
@@ -6252,6 +6334,10 @@ msgstr "Használandó személyre szabott rövidítések:"
 msgid "Sorting"
 msgstr "Rendezés"
 
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr "1K ="
+
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
 msgstr "&Bájt:"
@@ -6316,6 +6402,14 @@ msgstr "&Terabyte:"
 msgid "&Move updated files:"
 msgstr "Frissített fájlok &áthelyezése:"
 
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr "1000"
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr "1024"
+
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
 msgid "&Add"
@@ -6377,6 +6471,11 @@ msgstr "Bejegyzések megjelölése/jelölés visszavonása"
 #: tfrmoptionsfilesviewscomplement.lbattributemask.caption
 msgid "Default attribute mask value to use:"
 msgstr "Alapértelmezett attribútummaszk érték:"
+
+#: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
+msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
+msgid "Extra line span:"
+msgstr "További sorköz:"
 
 #: tfrmoptionsfiletypescolors.btnaddcategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNADDCATEGORY.CAPTION"
@@ -6645,6 +6744,32 @@ msgstr "A következő fájlok és mappák &figyelmen kívül hagyása (ne jelenj
 #: tfrmoptionsignorelist.lblsavein.caption
 msgid "&Save in:"
 msgstr "Mentés &ide:"
+
+#: tfrmoptionskeyboard.cbfnkey.caption
+msgid ""
+"Force F1, F2, etc. to be treated as function keys\n"
+"ignore the settings in System Settings > Keyboard"
+msgstr ""
+"Az F1, F2 stb. billentyűk kezelése funkcióbillentyűként\n"
+"a Rendszerbeállítások > Billentyűzet beállításainak figyelmen kívül hagyása"
+
+#: tfrmoptionskeyboard.cbfnkey.hint
+msgid ""
+"This feature requires additional system permission.\n"
+"\n"
+"Enabling it will automatically guide you to the\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
+"\n"
+"Each time a new version of DC is installed, you must first\n"
+"remove DC from the list and then add it back in."
+msgstr ""
+"Ehhez a funkcióhoz további rendszerjogosultság szükséges.\n"
+"\n"
+"A funkció engedélyezésekor a rendszer automatikusan átirányít a\n"
+"Rendszerbeállítások > Adatvédelem és biztonság > Kisegítő lehetőségek menüpontba.\n"
+"\n"
+"A DC új verziójának telepítésekor minden alkalommal először\n"
+"törölnie kell a DC-t a listából, majd újra hozzá kell adnia."
 
 #: tfrmoptionskeyboard.cblynxlike.caption
 msgid "Le&ft, Right arrows change directory (Lynx-like movement)"
@@ -7213,7 +7338,7 @@ msgstr "Fájlnév"
 #: tfrmoptionspluginswlx.lblplugindescription.caption
 msgctxt "tfrmoptionspluginswlx.lblplugindescription.caption"
 msgid "Vie&wer plugins allow one to display file formats like images, spreadsheets, databases etc. in Viewer (F3, Ctrl+Q)"
-msgstr "A megjele&nítő bővítmények lehetővé teszik különböző fájlformátumok (például képek, táblázatok, adatbázisok stb.) megjelenítését a Megjelenítőben (F3, Ctrl+Q)."
+msgstr "A megjele&nítő bővítmények lehetővé teszik különböző fájlformátumok (például képek, táblázatok, adatbázisok stb.) megjelenítését a Megjelenítőben (F3, Ctrl+Q)"
 
 #: tfrmoptionspluginswlx.stgplugins.columns[0].title.caption
 msgctxt "tfrmoptionspluginswlx.stgplugins.columns[0].title.caption"
@@ -7315,6 +7440,10 @@ msgstr "Lap&bezáró gomb mutatása"
 #: tfrmoptionstabs.cbtabsshowdriveletter.caption
 msgid "Always show drive letter in tab title"
 msgstr "Meghajtóbetű mindig látható a lapcímben"
+
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr "&A lap címében az elérhetetlen útvonalat  kérdőjellel (?) jelölje"
 
 #: tfrmoptionstabs.gbtabs.caption
 msgid "Folder tabs headers"
@@ -8479,6 +8608,26 @@ msgstr "Kiválasztás &név/kiterjesztés alapján:"
 msgid "&2."
 msgstr "&2."
 
+#: tfrmselectfileproperties.chkattributes.caption
+msgctxt "tfrmselectfileproperties.chkattributes.caption"
+msgid "File &attributes"
+msgstr "Fájl&attribútumok"
+
+#: tfrmselectfileproperties.chkpermissions.caption
+msgctxt "tfrmselectfileproperties.chkpermissions.caption"
+msgid "&Permissions /  Ownership"
+msgstr "&Jogosultságok /  Tulajdonjog"
+
+#: tfrmselectfileproperties.chktime.caption
+msgctxt "tfrmselectfileproperties.chktime.caption"
+msgid "&Timestamp (date+time)"
+msgstr "&Időbélyeg (dátum+idő)"
+
+#: tfrmselectfileproperties.chkxattributes.caption
+msgctxt "tfrmselectfileproperties.chkxattributes.caption"
+msgid "&Extended attributes"
+msgstr "&Kiterjesztett attribútumok"
+
 #: tfrmselectpathrange.buttonpanel.cancelbutton.caption
 msgctxt "tfrmselectpathrange.buttonpanel.cancelbutton.caption"
 msgid "&Cancel"
@@ -8578,6 +8727,26 @@ msgctxt "TFRMSETFILEPROPERTIES.BTNCANCEL.CAPTION"
 msgid "&Cancel"
 msgstr "&Mégsem"
 
+#: tfrmsetfileproperties.btnloadadv.caption
+msgctxt "tfrmsetfileproperties.btnloadadv.caption"
+msgid "Advanced(&0)..."
+msgstr "Haladó(&0)..."
+
+#: tfrmsetfileproperties.btnloadfromclipboard.caption
+msgctxt "tfrmsetfileproperties.btnloadfromclipboard.caption"
+msgid "First file in clipboard(&3)"
+msgstr "Első fájl a vágólapon(&3)"
+
+#: tfrmsetfileproperties.btnloadfromsource.caption
+msgctxt "tfrmsetfileproperties.btnloadfromsource.caption"
+msgid "File under cursor in active panel (source)(&1)"
+msgstr "Kurzor alatti fájl az aktív panelen (forrás)(&1)"
+
+#: tfrmsetfileproperties.btnloadfromtarget.caption
+msgctxt "tfrmsetfileproperties.btnloadfromtarget.caption"
+msgid "File in target(&2)"
+msgstr "Fájl a célban(&2)"
+
 #: tfrmsetfileproperties.btnok.caption
 msgctxt "TFRMSETFILEPROPERTIES.BTNOK.CAPTION"
 msgid "&OK"
@@ -8637,6 +8806,11 @@ msgstr "Almappákkal együtt"
 msgctxt "tfrmsetfileproperties.chksystem.caption"
 msgid "System"
 msgstr "Rendszer"
+
+#: tfrmsetfileproperties.gbloadattributes.caption
+msgctxt "tfrmsetfileproperties.gbloadattributes.caption"
+msgid "Load attributes from"
+msgstr "Attribútumok betöltése innen"
 
 #: tfrmsetfileproperties.gbtimesamp.caption
 msgid "Timestamp properties"
@@ -8726,6 +8900,16 @@ msgstr " "
 msgctxt "tfrmsetfileproperties.zvlastwritedatetime.textfornulldate"
 msgid " "
 msgstr " "
+
+#: tfrmsetfilepropertiesadvload.gbloadattributes.caption
+msgid "Load these attributes"
+msgstr ""
+
+#: tfrmsetfilepropertiesadvload.rgloadfrom.caption
+#, fuzzy
+msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
+msgid "Load attributes from"
+msgstr "Attribútumok betöltése innen"
 
 #: tfrmsortanything.btnsort.caption
 msgid "&Sort"
@@ -8874,6 +9058,14 @@ msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "Link &neve"
 
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr "Fájltulajdonságok másolása -> (balról jobbra)..."
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr "Fájltulajdonságok másolása <- (jobbról balra)..."
+
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
 msgstr "Törlés mindkét oldalon"
@@ -8955,6 +9147,10 @@ msgstr "aszimmetrikus"
 msgid "by content"
 msgstr "tartalom alapján"
 
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr "üres könyvtárak"
+
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
 msgstr "dátum figyelmen kívül hagyása"
@@ -8964,8 +9160,8 @@ msgid "only selected"
 msgstr "csak kijelöltek"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
-msgstr "Alkönyvtárak"
+msgid "subdirs"
+msgstr "alkönyvtárak"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
 msgid "Show:"
@@ -9050,6 +9246,10 @@ msgstr "!="
 msgid "singles"
 msgstr "egyesek"
 
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
+msgstr "?"
+
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
 msgstr "Kattints az \"Összehasonlítás\" gombra az indításhoz"
@@ -9062,6 +9262,23 @@ msgstr "Szinkronizálás"
 #: tfrmsyncdirsperformdlg.chkconfirmoverwrites.caption
 msgid "Confirm overwrites"
 msgstr "Felülírások megerősítése"
+
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr "Bal oldal: Az összes üres mappa törlése"
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr "Jobb oldal: Az összes üres mappa törlése"
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr "Ellenőrzés"
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr "A következő fájltulajdonságok másolása:"
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
@@ -10418,7 +10635,7 @@ msgstr "Végrehajtás terminálon keresztül és nyitva maradás"
 #: ulng.rsextsclosedbracketnofound
 #, object-pascal-format
 msgid "\"]\" not found in line %s"
-msgstr "\"]\" karakter nem található ebben a sorban: %s"
+msgstr "\"]\" karakter nem található ebben a sorban %s"
 
 #: ulng.rsextscommandwithnoext
 #, object-pascal-format
@@ -10509,6 +10726,11 @@ msgstr "DC eszköztár fájlok"
 msgid ".xml Config files"
 msgstr ".xml konfigurációs fájlok"
 
+#: ulng.rsfindconfirmafteraddtostash
+#, object-pascal-format
+msgid "%d files/directories have been added. Close the search window and open %s now?"
+msgstr "%d fájl/könyvtár hozzáadva. Bezárja a keresési ablakot, és megnyitja most a következőt: %s?"
+
 #: ulng.rsfinddefinetemplate
 msgid "Define template"
 msgstr "Sablon meghatározása"
@@ -10557,6 +10779,10 @@ msgstr "Átvizsgálás"
 msgctxt "ulng.rsfindsearchfiles"
 msgid "Find files"
 msgstr "Fájlkeresés"
+
+#: ulng.rsfindselectdrives
+msgid "Select drives"
+msgstr "Meghajtók kiválasztása"
 
 #: ulng.rsfindtimeofscan
 msgid "Time of scan: "
@@ -10614,7 +10840,7 @@ msgstr "Nézőkönyv betűtípusa"
 #: ulng.rsfreemsg
 #, object-pascal-format
 msgid "%s of %s free"
-msgstr "%s szabad ebből: %s"
+msgstr "%s szabad ebből %s"
 
 #: ulng.rsfreemsgshort
 #, object-pascal-format
@@ -10850,6 +11076,20 @@ msgstr "\"Fájlkeresés\" ablakok listája"
 msgid "Assign tags to %d items"
 msgstr "Címkék hozzárendelése %d elemhez"
 
+#: ulng.rsmacosconnectserverprompt
+msgid ""
+"URL:\n"
+"(eg. smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+msgstr ""
+"URL:\n"
+"(pl. smb://server/share; https://dav.server.com; nfs://server/path)\n"
+" "
+
+#: ulng.rsmacosconnectservertitle
+msgid "SMB / Samba / WebDAV / NFS ..."
+msgstr "SMB / Samba / WebDAV / NFS ..."
+
 #: ulng.rsmarkminus
 msgid "Unselect mask"
 msgstr "Maszk kijelölésének megszüntetése"
@@ -10965,6 +11205,26 @@ msgstr "Megjelenítés a Finderben"
 msgid "Finder"
 msgstr "Finder"
 
+#: ulng.rsmfstbigobackwardtips
+msgctxt "ulng.rsmfstbigobackwardtips"
+msgid "Backward"
+msgstr "Visszafelé"
+
+#: ulng.rsmfstbigobackwardtitle
+msgctxt "ulng.rsmfstbigobackwardtitle"
+msgid "Backward"
+msgstr "Visszafelé"
+
+#: ulng.rsmfstbigoforwardtips
+msgctxt "ulng.rsmfstbigoforwardtips"
+msgid "Forward"
+msgstr "Előre"
+
+#: ulng.rsmfstbigoforwardtitle
+msgctxt "ulng.rsmfstbigoforwardtitle"
+msgid "Forward"
+msgstr "Előre"
+
 #: ulng.rsmfstbigotips
 msgctxt "ulng.rsmfstbigotips"
 msgid "Go"
@@ -11006,6 +11266,14 @@ msgstr "hálózat"
 #: ulng.rsmfstbiprivilegetips
 msgid "As a file manager, Double Command requires full disk access permissions. Clicking this button will pop up the macOS system settings page. Please add \"Double Commander.app\" to the \"Full Disk Access\" list to complete the authorization."
 msgstr "Fájlkezelőként a Double Commander teljes lemezhozzáférési engedélyt igényel. A gombra kattintva megjelenik a macOS rendszerbeállítások oldal. Adja hozzá a \"Double Commander.app\"-ot a \"Teljes lemezhozzáférés\" listához az engedélyezés befejezéséhez."
+
+#: ulng.rsmfstbiprivilegetips2
+msgid "If you can see me, it means DC has not been authorized yet. DC will hide me once it is complete."
+msgstr "Ha látsz engem, az azt jelenti, hogy a DC még nem kapott engedélyt. A DC el fog rejteni, amint ez megtörténik."
+
+#: ulng.rsmfstbiprivilegetips3
+msgid "You must re-authorize every time you install a new version. In this case you need to remove DC from the list first and then add DC back again. Because the new version has different fingerprints, simply enabling the checkboxes will not work."
+msgstr "Minden új verzió telepítésekor újra el kell végezni az engedélyezést. Ehhez először el kell távolítani a DC-t a listáról, majd újból hozzá kell adnia. Mivel az új verzió ujjlenyomatai eltérőek, a jelölőnégyzetek egyszerű bejelölése nem lesz elegendő."
 
 #: ulng.rsmfstbiprivilegetitle
 msgid "Privilege"
@@ -11271,12 +11539,12 @@ msgstr "A(z) \"%s\" fájlt nem másolhatja/helyezheti át önmagába!"
 #: ulng.rsmsgcannotcopyspecialfile
 #, object-pascal-format
 msgid "Cannot copy special file %s"
-msgstr "Nem másolható speciális fájl: %s"
+msgstr "Nem másolható speciális fájl %s"
 
 #: ulng.rsmsgcannotdeletedirectory
 #, object-pascal-format
 msgid "Cannot delete directory %s"
-msgstr "Nem törölhető könyvtár: %s"
+msgstr "Nem törölhető könyvtár %s"
 
 #: ulng.rsmsgcannotoverwritedirectory
 #, object-pascal-format
@@ -11727,7 +11995,7 @@ msgstr "Ez a következő parancsot hajtja végre:"
 
 #: ulng.rsmsghotdirdemoname
 msgid "This is hot dir named "
-msgstr "Ez a hot dir neve: "
+msgstr "Ez a hot dir neve "
 
 #: ulng.rsmsghotdirdemopath
 msgid "This will change active frame to the following path:"
@@ -11951,12 +12219,12 @@ msgstr "Érvénytelen kiválasztás."
 #: ulng.rsmsgkeytransformerror
 #, object-pascal-format
 msgid "The key transformation failed (error code %d)!"
-msgstr ""
+msgstr "A kulcsátalakítás sikertelen volt (hibakód: %d)!"
 
 #: ulng.rsmsgkeytransformtime
 #, object-pascal-format
 msgid "The key transformation took %f seconds."
-msgstr ""
+msgstr "A kulcs átalakítása %f másodpercet vett igénybe."
 
 #: ulng.rsmsgloadingfilelist
 msgid "Loading file list..."
@@ -12785,7 +13053,7 @@ msgstr "Ellenőrzőösszeg számítása"
 #: ulng.rsopercalculatingchecksumin
 #, object-pascal-format
 msgid "Calculating checksum in \"%s\""
-msgstr "Ellenőrzőösszeg számítása ebben: \"%s\""
+msgstr "Ellenőrzőösszeg számítása ebben \"%s\""
 
 #: ulng.rsopercalculatingchecksumof
 #, object-pascal-format
@@ -12808,7 +13076,7 @@ msgstr "Összefűzés"
 #: ulng.rsopercombiningfromto
 #, object-pascal-format
 msgid "Joining files in \"%s\" to \"%s\""
-msgstr "Fájlok összefűzése innen: \"%s\" ide: \"%s\""
+msgstr "Fájlok összefűzése innen \"%s\" ide \"%s\""
 
 #: ulng.rsopercopying
 msgid "Copying"
@@ -12817,12 +13085,12 @@ msgstr "Másolás"
 #: ulng.rsopercopyingfromto
 #, object-pascal-format
 msgid "Copying from \"%s\" to \"%s\""
-msgstr "Másolás innen: \"%s\" ide: \"%s\""
+msgstr "Másolás innen \"%s\" ide \"%s\""
 
 #: ulng.rsopercopyingsomethingto
 #, object-pascal-format
 msgid "Copying \"%s\" to \"%s\""
-msgstr "\"%s\" másolása ide: \"%s\""
+msgstr "\"%s\" másolása ide \"%s\""
 
 #: ulng.rsopercreatingdirectory
 msgid "Creating directory"
@@ -12840,7 +13108,7 @@ msgstr "Törlés"
 #: ulng.rsoperdeletingin
 #, object-pascal-format
 msgid "Deleting in \"%s\""
-msgstr "Törlés itt: \"%s\""
+msgstr "Törlés itt \"%s\""
 
 #: ulng.rsoperdeletingsomething
 #, object-pascal-format
@@ -12863,7 +13131,7 @@ msgstr "Kicsomagolás"
 #: ulng.rsoperextractingfromto
 #, object-pascal-format
 msgid "Extracting from \"%s\" to \"%s\""
-msgstr "Kicsomagolás innen: \"%s\" ide: \"%s\""
+msgstr "Kicsomagolás innen \"%s\" ide \"%s\""
 
 #: ulng.rsoperfinished
 msgid "Finished"
@@ -12885,12 +13153,12 @@ msgstr "Áthelyezés"
 #: ulng.rsopermovingfromto
 #, object-pascal-format
 msgid "Moving from \"%s\" to \"%s\""
-msgstr "Áthelyezés innen: \"%s\" ide: \"%s\""
+msgstr "Áthelyezés innen \"%s\" ide \"%s\""
 
 #: ulng.rsopermovingsomethingto
 #, object-pascal-format
 msgid "Moving \"%s\" to \"%s\""
-msgstr "\"%s\" áthelyezése ide: \"%s\""
+msgstr "\"%s\" áthelyezése ide \"%s\""
 
 #: ulng.rsopernotstarted
 msgid "Not started"
@@ -12903,12 +13171,12 @@ msgstr "Csomagolás"
 #: ulng.rsoperpackingfromto
 #, object-pascal-format
 msgid "Packing from \"%s\" to \"%s\""
-msgstr "Csomagolás innen: \"%s\" ide: \"%s\""
+msgstr "Csomagolás innen \"%s\" ide \"%s\""
 
 #: ulng.rsoperpackingsomethingto
 #, object-pascal-format
 msgid "Packing \"%s\" to \"%s\""
-msgstr "\"%s\" csomagolása ide: \"%s\""
+msgstr "\"%s\" csomagolása ide \"%s\""
 
 #: ulng.rsoperpaused
 msgid "Paused"
@@ -12929,7 +13197,7 @@ msgstr "Tulajdonság beállítása"
 #: ulng.rsopersettingpropertyin
 #, object-pascal-format
 msgid "Setting property in \"%s\""
-msgstr "Tulajdonság beállítása itt: \"%s\""
+msgstr "Tulajdonság beállítása itt \"%s\""
 
 #: ulng.rsopersettingpropertyof
 #, object-pascal-format
@@ -12943,7 +13211,7 @@ msgstr "Felosztás"
 #: ulng.rsopersplittingfromto
 #, object-pascal-format
 msgid "Splitting \"%s\" to \"%s\""
-msgstr "\"%s\" felosztása ide: \"%s\""
+msgstr "\"%s\" felosztása ide \"%s\""
 
 #: ulng.rsoperstarting
 msgid "Starting"
@@ -12964,7 +13232,7 @@ msgstr "Tesztelés"
 #: ulng.rsopertestingin
 #, object-pascal-format
 msgid "Testing in \"%s\""
-msgstr "Tesztelés itt: \"%s\""
+msgstr "Tesztelés itt \"%s\""
 
 #: ulng.rsopertestingsomething
 #, object-pascal-format
@@ -12978,7 +13246,7 @@ msgstr "Ellenőrzőösszeg ellenőrzése"
 #: ulng.rsoperverifyingchecksumin
 #, object-pascal-format
 msgid "Verifying checksum in \"%s\""
-msgstr "Ellenőrzőösszeg ellenőrzése itt: \"%s\""
+msgstr "Ellenőrzőösszeg ellenőrzése itt \"%s\""
 
 #: ulng.rsoperverifyingchecksumof
 #, object-pascal-format
@@ -13000,7 +13268,7 @@ msgstr "Törlés"
 #: ulng.rsoperwipingin
 #, object-pascal-format
 msgid "Wiping in \"%s\""
-msgstr "Törlés itt: \"%s\""
+msgstr "Törlés itt \"%s\""
 
 #: ulng.rsoperwipingsomething
 #, object-pascal-format
@@ -13196,7 +13464,7 @@ msgstr "A(z) %s gyorsbillentyű a cm_Delete-hez lesz regisztrálva, így haszná
 #: ulng.rsopthotkeysaddhotkey
 #, object-pascal-format
 msgid "Add hotkey for %s"
-msgstr "Gyorsbillentyű hozzáadása ehhez: %s"
+msgstr "Gyorsbillentyű hozzáadása ehhez %s"
 
 #: ulng.rsopthotkeysaddshortcutbutton
 msgid "Add shortcut"
@@ -13233,7 +13501,7 @@ msgstr "Leírás"
 #: ulng.rsopthotkeysedithotkey
 #, object-pascal-format
 msgid "Edit hotkey for %s"
-msgstr "Gyorsbillentyű szerkesztése ehhez: %s"
+msgstr "Gyorsbillentyű szerkesztése ehhez %s"
 
 #: ulng.rsopthotkeysfixparameter
 msgid "Fix parameter"
@@ -13265,7 +13533,7 @@ msgstr "Fájltörlés gyorsbillentyű beállítása"
 #: ulng.rsopthotkeysshortcutfordeletealreadyassigned
 #, object-pascal-format
 msgid "For this setting to work with shortcut %s, shortcut %s must be assigned to cm_Delete but it is already assigned to %s. Do you want to change it?"
-msgstr "Ahhoz, hogy ez a beállítás működjön a(z) %s gyorsbillentyűvel, a(z) %s gyorsbillentyűt a cm_Delete-hez kell rendelni, de ez már hozzá van rendelve ehhez: %s. Szeretné módosítani?"
+msgstr "Ahhoz, hogy ez a beállítás működjön a(z) %s gyorsbillentyűvel, a(z) %s gyorsbillentyűt a cm_Delete-hez kell rendelni, de ez már hozzá van rendelve ehhez %s. Szeretné módosítani?"
 
 #: ulng.rsopthotkeysshortcutfordeleteissequence
 #, object-pascal-format
@@ -13284,12 +13552,12 @@ msgstr "A(z) %s gyorsbillentyű már használatban van."
 #: ulng.rsopthotkeysshortcutusedtext2
 #, object-pascal-format
 msgid "Change it to %s?"
-msgstr "Módosítsa erre: %s?"
+msgstr "Módosítsa erre %s?"
 
 #: ulng.rsopthotkeysusedby
 #, object-pascal-format
 msgid "used for %s in %s"
-msgstr "használva ehhez: %s itt: %s"
+msgstr "használva ehhez %s itt %s"
 
 #: ulng.rsopthotkeysusedwithdifferentparams
 msgid "used for this command but with different parameters"
@@ -13457,7 +13725,7 @@ msgid ""
 "\n"
 "Do you want to save modifications?"
 msgstr ""
-"A beállítások megváltoztak itt: \"%s\"\n"
+"A beállítások megváltoztak itt \"%s\"\n"
 "\n"
 "Menti a módosításokat?"
 
@@ -13861,7 +14129,7 @@ msgstr "Válassza ki az ablakot"
 #: ulng.rsshowhelpfor
 #, object-pascal-format
 msgid "&Show help for %s"
-msgstr "&Súgó megjelenítése ehhez: %s"
+msgstr "&Súgó megjelenítése ehhez %s"
 
 #: ulng.rssimplewordall
 msgctxt "ulng.rssimplewordall"
@@ -13979,6 +14247,10 @@ msgstr "Automatikus;1457664B - 3.5\" High Density 1.44M;1213952B - 5.25\" High D
 #: ulng.rssplitseldir
 msgid "Select directory:"
 msgstr "Válasszon mappát:"
+
+#: ulng.rsstashname
+msgid "Stash"
+msgstr "Gyűjtemény"
 
 #: ulng.rsstrpreviewjustpreview
 msgid "Just preview"
@@ -14286,10 +14558,12 @@ msgid "Will show a simple message"
 msgstr "Egyszerű üzenetet jelenít meg"
 
 #: ulng.rsvarsourcepanel
+msgctxt "ulng.rsvarsourcepanel"
 msgid "Active panel (source)"
 msgstr "Aktív panel (forrás)"
 
 #: ulng.rsvartargetpanel
+msgctxt "ulng.rsvartargetpanel"
 msgid "Inactive panel (target)"
 msgstr "Inaktív panel (cél)"
 

@@ -6,6 +6,7 @@ interface
 
 uses
   Classes, SysUtils,
+  uThreadCoordinator,
   uFileSource, uFileView, uFile, uFileSourceOperationTypes,
   uFileSourceSetFilePropertyOperation;
 
@@ -28,6 +29,8 @@ function ParseFileSource(var aPath: String; const CurrentFileSource: IFileSource
 
 function ChooseFileSource(aFileView: TFileView; const aPath: String; bLocal: Boolean = False): Boolean; overload;
 
+function FindVfsPluginFileSource(const plugin: String): IFileSource;
+
 function ChooseArchive(aFileView: TFileView; aFileSource: IFileSource; aFile: TFile; bForce: Boolean = False): Boolean;
 
 function ChooseSpecialFile(aFile: TFile): Boolean;
@@ -39,23 +42,62 @@ procedure SetFileSystemPath(aFileView: TFileView; aPath: String);
 function RenameFile(aFileSource: IFileSource; const aFile: TFile;
                     const NewFileName: String; Interactive: Boolean; Reload: Boolean): TSetFilePropertyResult;
 
+function CreateDirectoryFromFile(
+  const targetFS: IFileSource;
+  const targetPath: String;
+  const sourceFS: IFileSource;
+  const sourceFile: TFile ): Boolean;
+
+function CreateDirectory(const fs: IFileSource; const path: String): Boolean;
+
+function FileExists(const fs: IFileSource; const path: String): Boolean; overload;
+function DirectoryExists(const fs: IFileSource; const path: String): Boolean; overload;
+function FileOrDirExists(const fs: IFileSource; const path: String): Boolean; overload;
+
+type
+  TAsyncFileSystemEntryExistsParam = class
+    owner: TComponent;
+    fs: IFileSource;
+    path: String;
+    options: TFileSourceExistsOptions;
+    callback: TThreadObjectParamMethod;
+    exists: Boolean;
+  end;
+
+  { TAsyncFileSourceProcessor }
+
+  TAsyncFileSourceProcessor = class
+  private
+    procedure existAction(const objParam: TObject);
+  public
+    class procedure exists(const param: TAsyncFileSystemEntryExistsParam); overload;
+    class procedure exists(
+      const fs: IFileSource;
+      const path: String;
+      const options: TFileSourceExistsOptions;
+      const callback: TThreadObjectParamMethod); overload;
+    class procedure fileExists(const fs: IFileSource; const path: String; const callback: TThreadObjectParamMethod);
+    class procedure directoryExists(const fs: IFileSource; const path: String; const callback: TThreadObjectParamMethod);
+    class procedure fileOrDirExists(const fs: IFileSource; const path: String; const callback: TThreadObjectParamMethod);
+  end;
+
+function GetSuitableFileName(const fs: IFileSource; const f: TFile): String;
 
 function isCompatibleFileSourceForCopyOperation( fs1: IFileSource; fs2: IFileSource ): Boolean;
-
-function GetCopyOperationType(SourceFileSource, TargetFileSource: IFileSource;
-                              out OperationType: TFileSourceOperationType): Boolean;
 
 implementation
 
 uses
-  LCLProc, fFileExecuteYourSelf, uGlobs, uShellExecute, uFindEx, uDebug,
-  uOSUtils, uShowMsg, uLng, uVfsModule, DCOSUtils, DCStrUtils,
+  LCLProc, FileUtil,
+  fFileExecuteYourSelf, uGlobs, uShellExecute, uFindEx, uDebug,
+  uOSUtils, uShowMsg, uLng, uVfsModule, DCOSUtils, DCStrUtils, uFileProcs,
   uFileSourceManager,
   uFileSourceOperation,
   uFileSourceExecuteOperation,
   uVfsFileSource,
   uFileSourceProperty,
   uFileSystemFileSource,
+  uFileSystemUtil,
   uWfxPluginFileSource,
   uArchiveFileSourceUtil,
   uFileSourceOperationMessageBoxesUI,
@@ -169,11 +211,40 @@ begin
     end;
 end;
 
+function FindVfsPluginFileSource(const plugin: String): IFileSource;
+var
+  VfsModule: TVfsModule;
+begin
+  if plugin.IsEmpty then begin
+    Result := TVfsFileSource.Create(gWFXPlugins);
+    Exit;
+  end;
+
+  // Check if there is a registered WFX plugin by file system root name.
+  Result := FileSourceManager.Find(TWfxPluginFileSource, 'wfx://' + plugin);
+  if Assigned(Result) then
+    Exit;
+
+  Result := TWfxPluginFileSource.CreateByRootName(plugin);
+  if Assigned(Result) then
+    Exit;
+
+  // Check if there is a registered Vfs module by file system root name.
+  VfsModule:= gVfsModuleList.VfsModule[plugin];
+  if NOT Assigned(VfsModule) then
+    Exit;
+
+  Result := FileSourceManager.Find(VfsModule.FileSourceClass, VfsModule.Address);
+  if Assigned(Result) then
+    Exit;
+
+  Result := VfsModule.FileSourceClass.Create;
+end;
+
 function ChooseFileSource(aFileView: TFileView; aFileSource: IFileSource;
   aFile: TFile): Boolean;
 var
   FileSource: IFileSource;
-  VfsModule: TVfsModule;
 begin
   Result := False;
 
@@ -187,22 +258,7 @@ begin
   if aFileView.FileSource.IsClass(TVfsFileSource) then
   begin
     // Check if there is a registered WFX plugin by file system root name.
-    FileSource := FileSourceManager.Find(TWfxPluginFileSource, 'wfx://' + aFile.Name);
-    if not Assigned(FileSource) then
-      FileSource := TWfxPluginFileSource.CreateByRootName(aFile.Name);
-
-    if not Assigned(FileSource) then
-    begin
-      // Check if there is a registered Vfs module by file system root name.
-      VfsModule:= gVfsModuleList.VfsModule[aFile.Name];
-      if Assigned(VfsModule) then
-      begin
-        FileSource := FileSourceManager.Find(VfsModule.FileSourceClass, aFile.Name);
-        if not Assigned(FileSource) then
-          FileSource := VfsModule.FileSourceClass.Create;
-      end;
-    end;
-
+    FileSource := FindVfsPluginFileSource(aFile.Name);
     if Assigned(FileSource) then
     begin
       aFileView.AddFileSource(FileSource, FileSource.GetRootDir);
@@ -263,17 +319,17 @@ begin
     begin
       // If path is URI
       if RemotePath <> aPath then
-        aFileView.AddFileSource(FileSource, RemotePath)
+        aFileView.AddFileSourceInNewThread(FileSource, RemotePath)
       // If found FileSource is same as current then simply change path
       else if aFileView.FileSource.Equals(FileSource) then
-        aFileView.CurrentPath := aPath
+        aFileView.SetCurrentPathInNewThread(aPath)
       // Else create new FileSource with given path
       else
-        aFileView.AddFileSource(FileSource, aPath);
+        aFileView.AddFileSourceInNewThread(FileSource, aPath);
     end
   // If current FileSource has address
   else if bLocal and (Length(aFileView.CurrentAddress) > 0) then
-     aFileView.CurrentPath := aPath
+     aFileView.SetCurrentPathInNewThread(aPath)
   // Else use FileSystemFileSource
   else
     begin
@@ -325,7 +381,9 @@ begin
   Result:= False;
 {$IFDEF DARWIN}
   if aFile.Extension = 'savedSearch' then begin
-    TDarwinFinderModelUtil.searchFilesBySavedSearch( aFile.FullPath, @darwinSearchResultHandler.onSearchFinderTagComplete );
+    TDarwinFinderModelUtil.searchFilesBySavedSearch(
+      aFile.FullPath,
+      @darwinSearchResultHandler.onSearchSavedSearchComplete );
     Result:= True;
   end;
 {$ENDIF}
@@ -372,9 +430,9 @@ begin
   with aFileView do
   begin
     if TFileSystemFileSource.ClassNameIs(FileSource.ClassName) then
-      CurrentPath := aPath
+      SetCurrentPathInNewThread(aPath)
     else
-      AddFileSource(TFileSystemFileSource.GetFileSource, aPath);
+      AddFileSourceInNewThread(TFileSystemFileSource.GetFileSource, aPath);
   end;
 end;
 
@@ -431,6 +489,132 @@ begin
   end;
 end;
 
+
+procedure internalCopyAttrToFile(const path: String; const templateFile: TFile);
+begin
+  if templateFile.AttributesProperty.IsNativeAttributes then
+    mbFileSetAttr( path, templateFile.Attributes );
+  FileSetTime( path, templateFile );
+end;
+
+function internalCreateDirByCopyInOperationFromFile(
+  const targetFS: IFileSource;
+  const targetPath: String;
+  const templateFile: TFile ): Boolean;
+var
+  files: TFiles = nil;
+  operation: TFileSourceOperation = nil;
+  tempDir: String;
+  tempPath: String;
+begin
+  tempDir:= GetTempName( GetTempFolderDeletableAtTheEnd, EmptyStr );
+  tempPath:= tempDir + PathDelim + GetLastDir(targetPath);
+  Result:= mbForceDirectory( tempPath );
+  if NOT Result then
+    Exit;
+
+  if Assigned(templateFile) then
+    internalCopyAttrToFile( tempPath, templateFile );
+
+  try
+    files:= TFiles.Create(tempDir);
+    files.Add(TFileSystemFileSource.CreateFileFromFile(tempPath));
+    operation:= targetFS.CreateCopyInOperation(
+      TFileSystemFileSource.GetFileSource,
+      files,
+      GetParentDir(targetPath));
+    operation.Execute;
+  finally
+    files.Free;
+    operation.Free;
+    DeleteDirectory(tempDir, False);
+  end;
+end;
+
+function internalCreateDirDirectlyFromFile(
+  const targetFS: IFileSource;
+  const targetPath: String;
+  const sourceFS: IFileSource;
+  const sourceFile: TFile ): Boolean;
+var
+  realPath: String;
+begin
+  Result:= targetFS.CreateDirectory( targetPath );
+  if NOT Result then
+    Exit;
+  realPath:= targetFS.GetRealPath( targetPath );
+  if fspDirectAccess in sourceFS.Properties then
+    mbFileCopyAttr( sourceFile.FullPath, realPath, CopyAttributesOptionCopyAll )
+  else
+    internalCopyAttrToFile( realPath, sourceFile );
+end;
+
+function CreateDirectoryFromFile(
+  const targetFS: IFileSource;
+  const targetPath: String;
+  const sourceFS: IFileSource;
+  const sourceFile: TFile ): Boolean;
+begin
+  if fspDirectAccess in targetFS.Properties then
+    Result:= internalCreateDirDirectlyFromFile( targetFS, targetPath, sourceFS, sourceFile )
+  else
+    Result:= internalCreateDirByCopyInOperationFromFile( targetFS, targetPath, sourceFile );
+end;
+
+
+// for FileSources that don't support CreateDirectory(), try CreateCopyInOperation
+function CreateDirectory(const fs: IFileSource; const path: String): Boolean;
+begin
+  Result:= fs.CreateDirectory(path);
+  if Result then
+    Exit;
+
+  internalCreateDirByCopyInOperationFromFile(fs, path, nil);
+end;
+
+function FileExists(const fs: IFileSource; const path: String): Boolean;
+var
+  ret: TFileSourceExistsResult;
+begin
+  ret:= fs.FileSystemEntryExists(
+    path,
+    [TFileSourceExistsOption.needFile] );
+  // treat notSupported as existing, maintaining compatibility with
+  // the previous TFileSource.FileSystemEntryExists().
+  Result:= ret <> TFileSourceExistsResult.notExist;
+end;
+
+function DirectoryExists(const fs: IFileSource; const path: String): Boolean;
+var
+  ret: TFileSourceExistsResult;
+begin
+  ret:= fs.FileSystemEntryExists(
+    path,
+    [TFileSourceExistsOption.needDir] );
+  // treat notSupported as existing, maintaining compatibility with
+  // the previous TFileSource.FileSystemEntryExists().
+  Result:= ret <> TFileSourceExistsResult.notExist;
+end;
+
+function FileOrDirExists(const fs: IFileSource; const path: String): Boolean;
+var
+  ret: TFileSourceExistsResult;
+begin
+  ret:= fs.FileSystemEntryExists(
+    path,
+    [TFileSourceExistsOption.needFile, TFileSourceExistsOption.needDir] );
+  // treat notSupported as existing, maintaining compatibility with
+  // the previous TFileSource.FileSystemEntryExists().
+  Result:= ret <> TFileSourceExistsResult.notExist;
+end;
+
+function GetSuitableFileName(const fs: IFileSource; const f: TFile): String;
+begin
+  Result:= f.Name;
+  if Result = EmptyStr then
+    Result:= fs.GetDisplayFileName( f );
+end;
+
 function isCompatibleFileSourceForCopyOperation(fs1: IFileSource; fs2: IFileSource): Boolean;
 begin
   Result:= (fsoCopy in fs1.GetOperationsTypes) and
@@ -439,34 +623,68 @@ begin
            SameText(fs1.GetCurrentAddress, fs2.GetCurrentAddress);
 end;
 
-function GetCopyOperationType(SourceFileSource, TargetFileSource: IFileSource;
-  out OperationType: TFileSourceOperationType): Boolean;
+{ TAsyncFileSourceProcessor }
+
+procedure TAsyncFileSourceProcessor.existAction(const objParam: TObject);
+var
+  param: TAsyncFileSystemEntryExistsParam absolute objParam;
+  ret: TFileSourceExistsResult;
 begin
-  // If same file source and address
-  if (fsoCopy in SourceFileSource.GetOperationsTypes) and
-     (fsoCopy in TargetFileSource.GetOperationsTypes) and
-     SourceFileSource.Equals(TargetFileSource) and
-     SameText(SourceFileSource.GetCurrentAddress, TargetFileSource.GetCurrentAddress) then
-  begin
-    Result:= True;
-    OperationType := fsoCopy;
-  end
-  else if TargetFileSource.IsClass(TFileSystemFileSource) and
-          (fsoCopyOut in SourceFileSource.GetOperationsTypes) then
-  begin
-    Result:= True;
-    OperationType := fsoCopyOut;
-  end
-  else if SourceFileSource.IsClass(TFileSystemFileSource) and
-          (fsoCopyIn in TargetFileSource.GetOperationsTypes) then
-  begin
-    Result:= True;
-    OperationType := fsoCopyIn;
-  end
-  else
-  begin
-    Result:= False;
-  end;
+  ret:= param.fs.FileSystemEntryExists(param.path, param.options);
+  // treat notSupported as existing, maintaining compatibility with
+  // the previous TFileSource.FileSystemEntryExists().
+  param.exists:= ret <> TFileSourceExistsResult.notExist;
+end;
+
+class procedure TAsyncFileSourceProcessor.exists(const param: TAsyncFileSystemEntryExistsParam);
+var
+  task: TBGTask;
+begin
+  task:= TBGTask.Create(param.owner, @self.existAction, param);
+  task.onFinishedUIWithData:= param.callback;
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+class procedure TAsyncFileSourceProcessor.exists(
+  const fs: IFileSource;
+  const path: String;
+  const options: TFileSourceExistsOptions;
+  const callback: TThreadObjectParamMethod);
+var
+  param: TAsyncFileSystemEntryExistsParam;
+begin
+  param:= TAsyncFileSystemEntryExistsParam.Create;
+  param.owner:= TComponent( TMethod(callback).Data );
+  param.fs:= fs;
+  param.path:= path;
+  param.options:= options;
+  param.callback:= callback;
+  exists(param);
+end;
+
+class procedure TAsyncFileSourceProcessor.fileExists(
+  const fs: IFileSource;
+  const path: String;
+  const callback: TThreadObjectParamMethod);
+begin
+  exists(fs, path, [TFileSourceExistsOption.needFile], callback);
+end;
+
+class procedure TAsyncFileSourceProcessor.directoryExists(
+  const fs: IFileSource;
+  const path: String;
+  const callback: TThreadObjectParamMethod);
+begin
+  exists(fs, path, [TFileSourceExistsOption.needDir], callback);
+end;
+
+class procedure TAsyncFileSourceProcessor.fileOrDirExists(
+  const fs: IFileSource;
+  const path: String;
+  const callback: TThreadObjectParamMethod);
+begin
+  exists(fs, path, [TFileSourceExistsOption.needFile, TFileSourceExistsOption.needDir], callback);
 end;
 
 end.

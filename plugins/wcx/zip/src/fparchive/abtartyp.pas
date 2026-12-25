@@ -233,7 +233,7 @@ type
       GNU_FORMAT   : ( gnu   : TAbTarEnd_GNU_old_Rec );
       USTAR_FORMAT : ( ustar : TAbTarEnd_UStar_Rec );
       STAR_FORMAT  : ( star  : TAbTarEnd_Star_Rec );
-      POSIX_FORMAT : ( pax   : TAbTarEnd_Empty_Rec );
+      POSIX_FORMAT : ( pax   : TAbTarEnd_UStar_Rec );
   end;{ end TAbTarHeaderRec }
    { There are three main types of headers we will see in a Tar file }
    { TAbTarHeaderType = (STANDARD_HDR, SPARSE_HDR, POSIX_EXTENDED_HDR); }
@@ -417,6 +417,9 @@ type
 
   TAbTarArchive = class(TAbArchive)
   private
+{$IF DEFINED(UNIX)}
+    FUserID: Integer;
+{$ENDIF}
     FArchReadOnly : Boolean;
     FArchFormat: TAbTarHeaderFormat;
   protected
@@ -474,7 +477,11 @@ implementation
 
 uses
   Math, RTLConsts, SysUtils, AbVMStrm, AbExcept, AbProgress,
-  DCOSUtils, DCClassesUtf8, DCConvertEncoding, DCStrUtils, DCDateTimeUtils;
+  DCOSUtils, DCClassesUtf8, DCConvertEncoding, DCStrUtils, DCDateTimeUtils
+{$IF DEFINED(UNIX)}
+  , BaseUnix, UnixType, DCUnix
+{$ENDIF}
+  ;
 
 { ****************** Helper functions Not from Classes Above ***************** }
 function OctalToInt(const Oct : PAnsiChar; aLen : integer): Int64;
@@ -938,13 +945,20 @@ begin
         SetLength(RawFileName, (Length(RawFileName)-1));
       end;
     end { end long filename link flag }
+    else if PHeader.LinkFlag in ([AB_TAR_LF_LONGLINK] + AB_UNSUPPORTED_MD_HEADERS) then
+    begin
+      { Skip meta data header body }
+      NameLength := OctalToInt(PHeader.Size, SizeOf(PHeader.Size));
+      NumMHeaders := Ceil(NameLength / AB_TAR_RECORDSIZE);
+      I := I + 1 + NumMHeaders;
+    end { end meta data header }
     else
       I := I + 1;
   end; { End While }
 
   if not FoundName then
   begin
-    if (FTarItem.ArchiveFormat = USTAR_FORMAT) and
+    if (FTarItem.ArchiveFormat in [USTAR_FORMAT, POSIX_FORMAT]) and
        (PTarHeader.ustar.Prefix[0] <> #0) then
       RawFileName := PTarHeader.ustar.Prefix+'/'+PTarHeader.Name
     else
@@ -1002,6 +1016,13 @@ begin
         SetLength(RawLinkName, (Length(RawLinkName)-1));
       end;
     end { end long filename link flag }
+    else if PHeader.LinkFlag in ([AB_TAR_LF_LONGNAME] + AB_UNSUPPORTED_MD_HEADERS) then
+    begin
+      { Skip meta data header body }
+      NameLength := OctalToInt(PHeader.Size, SizeOf(PHeader.Size));
+      NumMHeaders := Ceil(NameLength / AB_TAR_RECORDSIZE);
+      I := I + 1 + NumMHeaders;
+    end { end meta data header }
     else
       I := I + 1;
   end; { End While }
@@ -2080,6 +2101,9 @@ end;
 constructor TAbTarArchive.CreateFromStream(aStream : TStream; const aArchiveName : string);
 begin
   inherited;
+{$IF DEFINED(UNIX)}
+  FUserID:= Integer(fpGetEUID);
+{$ENDIF}
   FTarAutoHandle := True;
   FArchFormat := OLDGNU_FORMAT;  // Default for new archives
   FSuspiciousLinks := TStringList.Create;
@@ -2294,11 +2318,15 @@ begin
             FSuspiciousLinks.Add(NormalizePathDelimiters(CurItem.FileName));
         end;
 
-        if not CreateSymLink(LinkTarget, UseName) then
+        if not AbCreateSymLinkUnix(LinkTarget, UseName) then
           raise EOSError.Create(mbSysErrorMessage(GetLastOSError));
       end;
     end;
   end;
+{$IF DEFINED(UNIX)}
+  if (FUserID = 0) or (FUserID = CurItem.UserID) then
+    fpLChown(UseName, TUid(CurItem.UserID), TGid(CurItem.GroupID));
+{$ENDIF}
   if (CurItem.Mode and $F000) <> AB_FMODE_FILELINK then
   begin
     AbSetFileTime(UseName, CurItem.LastWriteTime);
@@ -2542,6 +2570,10 @@ begin
           end;
         end; { aaAdd ... }
       end; { case }
+
+      DoProcessItemContinue(CurItem, Abort);
+      if Abort then
+        raise EAbUserAbort.Create;
     end; { for i ... }
 
     if NewStream.Position > 0  then

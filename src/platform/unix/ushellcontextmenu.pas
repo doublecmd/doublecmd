@@ -319,7 +319,7 @@ begin
         if CopyFile(SelectedItem.Hint, AbsoluteTargetFileName) then
         begin
           frmMain.ActiveFrame.Reload;
-          frmMain.ActiveFrame.SetActiveFile(FileName);
+          frmMain.ActiveFrame.SetActiveFilename(FileName);
         end;
       end;
     end;
@@ -449,6 +449,7 @@ begin
   appDialog.DefaultExt:= 'app';
   appDialog.InitialDir:= '/Applications';
   appDialog.Filter:= rsOpenWithMacOSFilter;
+  appDialog.OptionsEx:= [ofShowsFilePackagesSwitch];
   if appDialog.Execute and (NOT appDialog.FileName.IsEmpty) then begin
     Result:= appDialog.FileName;
   end;
@@ -526,6 +527,7 @@ begin
     for I:= 0 to appArray.count-1 do begin
       appUrl:= NSURL( appArray.objectAtIndex(I) );
       mi:= TMenuItem.Create( miOpenWith );
+      mi.GlyphShowMode:= gsmAlways;
       mi.Caption:= NSFileManager.defaultManager.displayNameAtPath(appUrl.path).UTF8String;
       mi.Hint := appUrl.path.UTF8String;
       ImageIndex:= PixMapManager.CheckAddFileUniqueIcon(appUrl.path.UTF8String,gIconsInMenusSize);
@@ -586,6 +588,7 @@ begin
       begin
         Entry := PDesktopFileEntry(DesktopEntries[I]);
         mi := TMenuItem.Create(miOpenWith);
+        mi.GlyphShowMode:= gsmAlways;
         mi.Caption := Entry^.DisplayName;
         mi.Hint := Entry^.Exec;
         bmpTemp:= PixMapManager.LoadBitmapEnhanced(Entry^.IconName, 16, True, clMenu);
@@ -923,6 +926,14 @@ begin
       else
       begin
         CreateActionSubMenu(Self, aFile, ((FFiles.Count = 1) and not (aFile.IsDirectory or aFile.IsLinkToDirectory)))
+      end;
+
+      // Add the "Add to Stash"
+      if FUserWishForContextMenu = uwcmComplete then
+      begin
+        mi:= TMenuItem.Create(Self);
+        mi.Action:= frmMain.actAddToStash;
+        Self.Items.Add(mi);
       end;
 
       if FUserWishForContextMenu = uwcmComplete then

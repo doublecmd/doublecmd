@@ -24,7 +24,7 @@ type
     FOnQueryString: TOnReadLn;
     FOnProcessExit: TOnOperationProgress;
     FOnOperationProgress: TOnOperationProgress;
-    function _GetExitStatus(): Integer;
+    function _GetExitCode(): Integer;
   public
     constructor Create(CommandLine: String = '');
     procedure Execute;
@@ -33,7 +33,7 @@ type
     destructor Destroy; override;
 
     property Process: TProcess read FProcess;
-    property ExitStatus: Integer read _GetExitStatus;
+    property ExitCode: Integer read _GetExitCode;
     property QueryString: String read FQueryString write FQueryString;
     property OnReadLn: TOnReadLn read FOnReadLn write FOnReadLn;
     property OnQueryString: TOnReadLn read FOnQueryString write FOnQueryString;
@@ -51,9 +51,9 @@ const
 
 { TExProcess }
 
-function TExProcess._GetExitStatus(): Integer;
+function TExProcess._GetExitCode(): Integer;
 begin
-  Result:= FProcess.ExitStatus;
+  Result:= FProcess.ExitCode;
 end;
 
 constructor TExProcess.Create(CommandLine: String = '');

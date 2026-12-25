@@ -46,6 +46,7 @@ type
   public
     constructor Create; override;
     destructor Destroy; override;
+    class function GetFileSource: IFileSource; override;
 
     function GetWatcher: TFileSourceWatcher; override;
     function GetProcessor: TFileSourceProcessor; override;
@@ -75,8 +76,6 @@ type
 
     procedure RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String); override;
 
-    class function GetFileSource: IFileSystemFileSource;
-
     function GetSupportedFileProperties: TFilePropertiesTypes; override;
     function GetRetrievableFileProperties: TFilePropertiesTypes; override;
     function GetOperationsTypes: TFileSourceOperationTypes; override;
@@ -90,7 +89,7 @@ type
     function GetPathType(sPath : String): TPathType; override;
 
     function CreateDirectory(const Path: String): Boolean; override;
-    function FileSystemEntryExists(const Path: String): Boolean; override;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; override;
     function GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean; override;
 
     function CreateListOperation(TargetPath: String): TFileSourceOperation; override;
@@ -148,7 +147,7 @@ uses
 {$IFDEF UNIX}
   BaseUnix, uUsersGroups, LazUTF8, DCUnix, uMyUnix,
   {$IFDEF DARWIN}
-  uDarwinFile,
+  uDarwinFile, uDarwinFileProperty,
   {$ENDIF}
   {$IFDEF LINUX}
   statx,
@@ -256,6 +255,16 @@ begin
 end;
 
 {$ELSEIF DEFINED(UNIX)}
+
+{$IFDEF DARWIN}
+function PropertyLazyLoader(const path: String; const propertyType: TFilePropertyType): TFileProperty;
+begin
+  if propertyType = fpMacOSSpecific then
+    Result := TDarwinFilePropertyUtil.getSpecificProperty(path)
+  else
+    Result := nil;
+end;
+{$ENDIF}
 
 procedure FillFromStat(
   AFile: TFile;
@@ -370,6 +379,9 @@ end;
 class function TFileSystemFileSource.CreateFile(const APath: String): TFile;
 begin
   Result := TFile.Create(APath);
+  {$IF DEFINED(DARWIN)}
+  Result.SetPropertyLazyLoader(@PropertyLazyLoader);
+  {$ENDIF}
 
   with Result do
   begin
@@ -391,6 +403,9 @@ var
   LinkAttrs: TFileAttrs;
 begin
   Result := TFile.Create(APath);
+  {$IF DEFINED(DARWIN)}
+  Result.SetPropertyLazyLoader(@PropertyLazyLoader);
+  {$ENDIF}
 
   with Result do
   begin
@@ -429,10 +444,6 @@ begin
       end;
 {$ENDIF}
     end;
-    {$IFDEF DARWIN}
-    if pSearchRecord^.Name<>'..' then
-      MacOSSpecificProperty := TDarwinFileUtil.getSpecificProperty(AFilePath);
-    {$ENDIF}
   end;
 
   // Set name after assigning Attributes property, because it is used to get extension.
@@ -470,6 +481,9 @@ begin
     raise EFileNotFound.Create(aFilePath);
 
   Result := TFile.Create(ExtractFilePath(aFilePath));
+{$IF DEFINED(DARWIN)}
+  Result.SetPropertyLazyLoader(@PropertyLazyLoader);
+{$ENDIF}
   FillFromStat(Result, aFilePath, @StatInfo);
 
 {$ELSE}
@@ -487,10 +501,6 @@ begin
   end;
 
 {$ENDIF}
-
-  {$IFDEF DARWIN}
-  Result.MacOSSpecificProperty := TDarwinFileUtil.getSpecificProperty(AFilePath);
-  {$ENDIF}
 
   // Set name after assigning Attributes property, because it is used to get extension.
   Result.FullPath := aFilePath;
@@ -549,6 +559,10 @@ var
   SearchRec: TSearchRecEx;
 {$ENDIF}
 begin
+  {$IF DEFINED(DARWIN)}
+  Afile.SetPropertyLazyLoader(@PropertyLazyLoader);
+  {$ENDIF}
+
   AProps := AFile.AssignedProperties;
 
   // Omit properties that are already assigned.
@@ -642,6 +656,7 @@ begin
     if ([fpAttributes,
          fpSize,
          fpModificationTime,
+         {$IFDEF DARWIN}fpCreationTime,{$ENDIF}
          fpChangeTime,
          fpLastAccessTime,
          fpOwner] * PropertiesToSet <> []) or
@@ -762,11 +777,6 @@ begin
       CommentProperty.Value := FDescr.ReadDescription(sFullPath);
     end;
 
-{$IFDEF DARWIN}
-   if (AFile.Name<>'..') and (fpMacOSSpecific in PropertiesToSet) then
-     MacOSSpecificProperty := TDarwinFileUtil.getSpecificProperty(sFullPath);
-{$ENDIF}
-
     PropertiesToSet:= PropertiesToSet * fpVariantAll;
     for AProp in PropertiesToSet do
     begin
@@ -781,15 +791,11 @@ begin
   end;
 end;
 
-class function TFileSystemFileSource.GetFileSource: IFileSystemFileSource;
-var
-  aFileSource: IFileSource;
+class function TFileSystemFileSource.GetFileSource: IFileSource;
 begin
-  aFileSource := FileSourceManager.Find(TFileSystemFileSource, '');
-  if not Assigned(aFileSource) then
-    Result := TFileSystemFileSource.Create
-  else
-    Result := aFileSource as IFileSystemFileSource;
+  Result:= FileSourceManager.Find(TFileSystemFileSource, '');
+  if not Assigned(Result) then
+    Result := TFileSystemFileSource.Create;
 end;
 
 function TFileSystemFileSource.GetOperationsTypes: TFileSourceOperationTypes;
@@ -813,7 +819,8 @@ end;
 function TFileSystemFileSource.GetProperties: TFileSourceProperties;
 begin
   Result := [
-    fspDirectAccess, fspListFlatView, fspNoneParent
+    fspDirectAccess, fspListFlatView, fspNoneParent,
+    fspSearchable, fspSynchronizable, fspSaveableLoadable
 {$IFDEF UNIX}
   , fspCaseSensitive
 {$ENDIF}
@@ -828,11 +835,14 @@ begin
 end;
 
 function TFileSystemFileSource.SetCurrentWorkingDirectory(NewDir: String): Boolean;
+var
+  realPath: String;
 begin
-  if not mbDirectoryExists(NewDir) then
+  realPath:= self.GetRealPath(NewDir);
+  if not mbDirectoryExists(realPath) then
     Result := False
   else
-    Result := mbSetCurrentDir(NewDir);
+    Result := mbSetCurrentDir(realPath);
 end;
 
 procedure TFileSystemFileSource.DoReload(const PathsToReload: TPathsArray);
@@ -873,8 +883,11 @@ begin
 end;
 
 function TFileSystemFileSource.CreateDirectory(const Path: String): Boolean;
+var
+  realPath: String;
 begin
-  Result := mbCreateDir(Path);
+  realPath:= self.GetRealPath(Path);
+  Result := mbCreateDir(realPath);
   if Result then
   begin
     if (log_dir_op in gLogOptions) and (log_success in gLogOptions) then
@@ -886,9 +899,27 @@ begin
   end;
 end;
 
-function TFileSystemFileSource.FileSystemEntryExists(const Path: String): Boolean;
+function TFileSystemFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
+var
+  realPath: String;
+  exists: Boolean;
 begin
-  Result:= mbFileSystemEntryExists(Path);
+  Result:= TFileSourceExistsResult.notExist;
+  if Options = [] then
+    Exit;
+
+  realPath:= self.GetRealPath(Path);
+  if Options = [TFileSourceExistsOption.needFile] then
+    exists:= mbFileExists(realPath)
+  else if Options = [TFileSourceExistsOption.needDir] then
+    exists:= mbDirectoryExists(realPath)
+  else
+    exists:= mbFileSystemEntryExists(realPath);
+
+  if exists then
+    Result:= TFileSourceExistsResult.exists;
 end;
 
 function TFileSystemFileSource.GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean;
@@ -902,9 +933,10 @@ begin
           + [fpSize,
              fpAttributes,
              fpModificationTime,
-             {$IF DEFINED(MSWINDOWS)}
+             {$IF DEFINED(MSWINDOWS) or DEFINED(DARWIN)}
              fpCreationTime,
-             {$ELSE}
+             {$ENDIF}
+             {$IF not DEFINED(MSWINDOWS)}
              fpChangeTime,
              {$ENDIF}
              fpLastAccessTime,
@@ -921,7 +953,7 @@ begin
           + [fpSize,
              fpAttributes,
              fpModificationTime,
-             {$IF DEFINED(MSWINDOWS)}
+             {$IF DEFINED(MSWINDOWS) or DEFINED(DARWIN)}
              fpCreationTime,
              {$ENDIF}
              fpChangeTime,
@@ -1091,10 +1123,6 @@ var
     end else if fsoCopyIn in targetFS.GetOperationsTypes then begin
       params.resultOperationType:= fsoCopyIn;
       params.resultFS:= targetFS;
-    end else if (fsoCopyOut in sourceFS.GetOperationsTypes) and (fsoCopyIn in targetFS.GetOperationsTypes) then begin
-      params.resultOperationType:= fsoCopyOut;
-      params.resultFS:= params.sourceFS;
-      params.operationTemp:= True;
     end else begin
       params.consultResult:= fscrNotSupported;
     end;

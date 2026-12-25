@@ -55,6 +55,7 @@ type
     class function GetOptionsUIClass: TFileSourceOperationOptionsUIClass; override;
 
     property Verify: Boolean read FVerify write FVerify;
+    property TargetPath: String read FTargetPath write FTargetPath;
     property CheckFreeSpace: Boolean read FCheckFreeSpace write FCheckFreeSpace;
     property ReserveSpace: Boolean read FReserveSpace write FReserveSpace;
     property SkipAllBigFiles: Boolean read FSkipAllBigFiles write FSkipAllBigFiles;
@@ -160,6 +161,7 @@ begin
     TreeBuilder.ExcludeEmptyTemplateDirectories := Self.ExcludeEmptyTemplateDirectories;
 
     TreeBuilder.BuildFromFiles(SourceFiles);
+    Self.SymLinkOption := TreeBuilder.SymLinkOption;
     FSourceFilesTree := TreeBuilder.ReleaseTree;
     FStatistics.TotalFiles := TreeBuilder.FilesCount;
     FStatistics.TotalBytes := TreeBuilder.FilesSize;
