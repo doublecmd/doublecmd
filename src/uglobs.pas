@@ -315,6 +315,7 @@ var
   gInterfaceFlat,
   gDriveInd,
   gDriveFreeSpace,
+  gSortAscendingFirst,
   gProgInMenuBar,
   gPanelOfOp,
   gHorizontalFilePanels,
@@ -2069,6 +2070,7 @@ begin
   gInterfaceFlat := True;
   gDriveInd := False;
   gDriveFreeSpace := True;
+  gSortAscendingFirst := False;
   gProgInMenuBar := False;
   gPanelOfOp := True;
   gShortFormatDriveInfo := True;
@@ -3025,6 +3027,7 @@ begin
       gKeyButtons := GetValue(Node, 'KeyButtons', gKeyButtons);
       gInterfaceFlat := GetValue(Node, 'InterfaceFlat', gInterfaceFlat);
       gDriveFreeSpace := GetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
+      gSortAscendingFirst := GetValue(Node, 'SortAscendingFirst', gSortAscendingFirst);
       gDriveInd := GetValue(Node, 'DriveIndicator', gDriveInd);
       gProgInMenuBar := GetValue(Node, 'ProgressInMenuBar', gProgInMenuBar);
       gPanelOfOp := GetValue(Node, 'PanelOfOperationsInBackground', gPanelOfOp);
@@ -3761,6 +3764,7 @@ begin
     SetValue(Node, 'KeyButtons', gKeyButtons);
     SetValue(Node, 'InterfaceFlat', gInterfaceFlat);
     SetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
+    SetValue(Node, 'SortAscendingFirst', gSortAscendingFirst);
     SetValue(Node, 'DriveIndicator', gDriveInd);
     SetValue(Node, 'ProgressInMenuBar', gProgInMenuBar);
     SetValue(Node, 'PanelOfOperationsInBackground', gPanelOfOp);
