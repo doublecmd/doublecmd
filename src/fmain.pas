@@ -729,6 +729,7 @@ type
   private
     { Private declarations }
     FMainSplitterPos: Double;
+    FFileViewUpdatedHandlers: array of TFileViewUpdatedHandler;
     PanelSelected: TFilePanelSelect;
     DrivesList : TDrivesList;
     MainSplitterHintWnd: THintWindow;
@@ -850,6 +851,7 @@ type
                             const AXProportion, AYProportion: Double); override;
 
     procedure WMMove(var Message: TLMMove); message LM_MOVE;
+    procedure NotifyFileViewUpdated(const AFileView: TFileView);
     procedure WMSize(var message: TLMSize); message LM_Size;
 
   public
@@ -909,6 +911,7 @@ type
     procedure SetActiveFrame(panel: TFilePanelSelect);
     procedure SetActiveFrame(FileView: TFileView);
     procedure UpdateFileView;
+    procedure AddFileViewUpdatedHandler(const AHandler: TFileViewUpdatedHandler);
     procedure UpdateShellTreeView;
     procedure UpdateTreeViewPath;
     procedure UpdateTreeView;
@@ -986,7 +989,6 @@ type
 
 var
   frmMain: TfrmMain;
-  onFileViewUpdated: TFileViewUpdatedHandler;
   Cons: TCustomPtyDevice = nil;
   ConsLeft: TCustomPtyDevice = nil;
   ConsRight: TCustomPtyDevice = nil;
@@ -1184,6 +1186,9 @@ begin
   Application.MainForm.OnCloseQuery := @FormCloseQuery;
   // support closing windows with Command+W
   Application.AddOnKeyDownBeforeHandler( @GlobalMacOSKeyDownHandler );
+  // must be before LoadTabs
+  AddFileViewUpdatedHandler( @TDarwinFileViewUtil.onFileViewUpdated );
+  TDCCocoaModernFormUtils.initMainForm;
   {$ENDIF}
 
   {$IF DEFINED(LCLQT5) OR DEFINED(LCLQT6) OR DEFINED(LCLGTK3)}
@@ -5038,8 +5043,7 @@ begin
         ANoteBook.Hint := FileView.CurrentPath;
       end;
 
-      if Assigned(onFileViewUpdated) then
-        onFileViewUpdated(FileView);
+      NotifyFileViewUpdated(FileView);
 
       if (fspDirectAccess in FileView.FileSource.GetProperties) then
       begin
@@ -5191,8 +5195,21 @@ begin
     actBriefView.Checked:= True
   else if AFileView is TThumbFileView then
     actThumbnailsView.Checked:= True;
-  if Assigned(onFileViewUpdated) then
-    onFileViewUpdated(AFileView);
+  NotifyFileViewUpdated(AFileView);
+end;
+
+procedure TfrmMain.AddFileViewUpdatedHandler(const AHandler: TFileViewUpdatedHandler);
+begin
+  SetLength(FFileViewUpdatedHandlers, Length(FFileViewUpdatedHandlers) + 1);
+  FFileViewUpdatedHandlers[High(FFileViewUpdatedHandlers)]:= AHandler;
+end;
+
+procedure TfrmMain.NotifyFileViewUpdated(const AFileView: TFileView);
+var
+  AHandler: TFileViewUpdatedHandler;
+begin
+  for AHandler in FFileViewUpdatedHandlers do
+    AHandler(AFileView);
 end;
 
 procedure TfrmMain.UpdateShellTreeView;

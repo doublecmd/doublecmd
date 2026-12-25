@@ -14,6 +14,7 @@ type
 
   TDCCocoaModernFormUtils = class
     class procedure initConfig;
+    class procedure initMainForm;
     class function isEnabled: Boolean;
     class procedure checkAndSetPrivilegeItem;
   end;
@@ -21,6 +22,10 @@ type
 implementation
 
 class procedure TDCCocoaModernFormUtils.initConfig;
+begin
+end;
+
+class procedure TDCCocoaModernFormUtils.initMainForm;
 begin
 end;
 
