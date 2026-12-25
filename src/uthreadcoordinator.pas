@@ -1,0 +1,361 @@
+unit uThreadCoordinator;
+
+{
+  MT: Main Thread / UI Thread
+  BG: BackGround / Background Thread / Worker Thread
+}
+
+{$mode ObjFPC}{$H+}
+{$modeswitch duplicatelocals}
+{$interfaces corba}
+
+interface
+
+uses
+  Classes, SysUtils, Contnrs, syncobjs;
+
+type
+  TThreadStringParamMethod = procedure (const param: String) of object;
+  TThreadObjectParamMethod = procedure (const param: TObject) of object;
+
+type
+
+  { TMTCoordinator }
+
+  TMTCoordinator = class
+  private
+    _stringMethod: TThreadStringParamMethod;
+    _stringParam: String;
+    _objectMethod: TThreadObjectParamMethod;
+    _objectParam: TObject;
+  private
+    procedure callStringParamMethodInMainThread;
+    procedure callObjectParamMethodInMainThread;
+  public
+    procedure runInMainThread( const method: TThreadStringParamMethod; const param: String );
+    procedure runInMainThread( const method: TThreadObjectParamMethod; const param: TObject );
+  public
+    class function isMainThread: Boolean; inline;
+    class function isBackgroundThread: Boolean; inline;
+  public
+    class procedure ui( const method: TThreadStringParamMethod; const param: String ); overload;
+    class procedure ui( const method: TThreadObjectParamMethod; const param: TObject ); overload;
+    class procedure ui( const method: TThreadMethod ); overload;
+  end;
+
+type
+
+  { TBGTask }
+
+  TBGTask = class
+    manager: TComponent;
+    owner: TComponent;
+
+    thread: TThread;
+    forceNewThread: Boolean;
+    forceCurrentThread: Boolean;
+
+    data: TObject;
+    ownsData: Boolean;
+
+    onStarting: TThreadMethod;
+    onStartingUI: TThreadMethod;
+    onStartingUIWithData: TThreadObjectParamMethod;
+
+    onExecute: TThreadMethod;
+    onExecuteWithData: TThreadObjectParamMethod;
+
+    onFinished: TThreadMethod;
+    onFinishedUI: TThreadMethod;
+    onFinishedUIWithData: TThreadObjectParamMethod;
+
+    tag: String;
+  public
+    constructor Create(
+      const owner: TComponent;
+      const onExecuteWithData: TThreadObjectParamMethod;
+      const data: TObject );
+  end;
+
+  { TBGThread }
+
+  TBGThread = class( TThread )
+  private
+    _task: TBGTask;
+  private
+    procedure safeOnStartingUI;
+    procedure safeOnFinishedUI;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create( const task: TBGTask );
+  end;
+
+  { TBGManager }
+
+  TBGManager = class( TComponent )
+  private
+    _lock: TCriticalSection;
+    _list: TObjectList;
+  private
+    procedure terminateTaskOfOwner( const BGOwner: TComponent );
+  public
+    constructor Create; reintroduce;
+    destructor Destroy; override;
+  public
+    // TComponent
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    // TBGManager
+    procedure onBGFinished(const task: TBGTask);
+  public
+    procedure background(const task: TBGTask);
+  end;
+
+var
+  BGManager: TBGManager;
+
+implementation
+
+{ TMTCoordinator }
+
+procedure TMTCoordinator.callStringParamMethodInMainThread;
+begin
+  _stringMethod( _stringParam );
+end;
+
+procedure TMTCoordinator.callObjectParamMethodInMainThread;
+begin
+  _objectMethod( _objectParam );
+end;
+
+procedure TMTCoordinator.runInMainThread(
+  const method: TThreadStringParamMethod;
+  const param: String);
+begin
+  _stringMethod:= method;
+  _stringParam:= param;
+  TThread.Synchronize( nil, @self.callStringParamMethodInMainThread );
+end;
+
+procedure TMTCoordinator.runInMainThread(
+  const method: TThreadObjectParamMethod;
+  const param: TObject);
+begin
+  _objectMethod:= method;
+  _objectParam:= param;
+  TThread.Synchronize( nil, @self.callObjectParamMethodInMainThread );
+end;
+
+class function TMTCoordinator.isMainThread: Boolean;
+begin
+  Result:= ( GetCurrentThreadID = MainThreadID );
+end;
+
+class function TMTCoordinator.isBackgroundThread: Boolean;
+begin
+  Result:= NOT isMainThread;
+end;
+
+class procedure TMTCoordinator.ui(const method: TThreadMethod);
+begin
+  TThread.Synchronize( nil, method );
+end;
+
+class procedure TMTCoordinator.ui(
+  const method: TThreadStringParamMethod;
+  const param: String);
+var
+  mtc: TMTCoordinator;
+begin
+  mtc:= TMTCoordinator.Create;
+  mtc.runInMainThread( method, param );
+  mtc.Free;
+end;
+
+class procedure TMTCoordinator.ui(
+  const method: TThreadObjectParamMethod;
+  const param: TObject);
+var
+  mtc: TMTCoordinator;
+begin
+  mtc:= TMTCoordinator.Create;
+  mtc.runInMainThread( method, param );
+  mtc.Free;
+end;
+
+{ TBGTask }
+
+constructor TBGTask.Create(
+  const owner: TComponent;
+  const onExecuteWithData: TThreadObjectParamMethod;
+  const data: TObject );
+begin
+  self.owner:= owner;
+  self.onExecuteWithData:= onExecuteWithData;
+  self.data:= data;
+  self.ownsData:= True;
+end;
+
+{ TBGThread }
+
+constructor TBGThread.Create(const task: TBGTask);
+begin
+  Inherited Create( True );
+  _task:= task;
+end;
+
+procedure TBGThread.safeOnStartingUI;
+begin
+  {
+    the Owner might be destroyed while the callbacks are being synchronized to the Main Thread.
+    similarly, the thread may have already been terminated.
+    therefore, it is necessary to check again after synchronization to the Main Thread.
+    at this time, there is no risk of another thread releasing the Owner, because the LCL
+    specification dictates that controls should only be released within the Main Thread.
+  }
+  if self.Terminated then
+    Exit;
+
+  if Assigned(_task.onStartingUI) then
+    _task.onStartingUI()
+  else if Assigned(_task.onStartingUIWithData) then
+    _task.onStartingUIWithData( _task.data );
+end;
+
+procedure TBGThread.safeOnFinishedUI;
+begin
+  // see also: notes in TBGThread.safeOnStartingUI()
+  if self.Terminated then
+    Exit;
+
+  if Assigned(_task.onFinishedUI) then
+    _task.onFinishedUI()
+  else if Assigned(_task.onFinishedUIWithData) then
+    _task.onFinishedUIWithData( _task.data );
+end;
+
+procedure TBGThread.Execute;
+begin
+  try
+    if Assigned(_task.onStarting) then
+      _task.onStarting()
+    else
+      TMTCoordinator.ui( @self.safeOnStartingUI );
+
+    if Assigned(_task.onExecute) then
+      _task.onExecute()
+    else if Assigned(_task.onExecuteWithData) then
+      _task.onExecuteWithData( _task.data );
+
+    if self.Terminated then
+      Exit;
+
+    if Assigned(_task.onFinished) then
+      _task.onFinished()
+    else
+      TMTCoordinator.ui( @self.safeOnFinishedUI );
+  finally
+    TBGManager(_task.manager).onBGFinished( _task );
+  end;
+end;
+
+{ TBGManager }
+
+procedure TBGManager.terminateTaskOfOwner(const BGOwner: TComponent);
+var
+  task: TBGTask;
+  i: Integer;
+begin
+  _lock.Acquire;
+  try
+    for i:= 0 to _list.Count-1 do begin
+      task:= TBGTask( _list[i] );
+      if task.owner = BGOwner then begin
+        task.owner.RemoveFreeNotification( self );
+        task.owner:= nil;
+        task.thread.Terminate;
+      end;
+    end;
+  finally
+    _lock.Release;
+  end;
+end;
+
+constructor TBGManager.Create;
+begin
+  _lock:= TCriticalSection.Create;
+  _list:= TObjectList.Create;  // owns Object
+end;
+
+destructor TBGManager.Destroy;
+begin
+  FreeAndNil( _list );
+  FreeAndNil( _lock );
+end;
+
+procedure TBGManager.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+  if Operation = opRemove then
+    terminateTaskOfOwner( AComponent );
+end;
+
+procedure TBGManager.onBGFinished(const task: TBGTask);
+begin
+  _lock.Acquire;
+  try
+    if task.ownsData then
+      task.data.Free;
+    // task released by _list.Remove()
+    _list.Remove( task );
+
+    // don't call task.owner.RemoveFreeNotification(),
+    // maybe it still has other background threads
+    // we could consider iterating through _list to check if task.owner remains,
+    // but it doesn't seem necessary for now
+  finally
+    _lock.Release;
+  end;
+end;
+
+procedure TBGManager.background(const task: TBGTask);
+  function needNewThread: Boolean;
+  begin
+    if task.forceNewThread then
+      Exit( True );
+    if task.forceCurrentThread then
+      Exit( False );
+    Result:= TMTCoordinator.isMainThread;
+  end;
+
+  procedure run;
+  begin
+    if needNewThread then
+      task.thread.Start
+    else
+      TBGThread(task.thread).Execute;
+  end;
+
+begin
+  _lock.Acquire;
+  try
+    task.manager:= self;
+    _list.Add( task );
+    if Assigned(task.owner) then
+      task.owner.FreeNotification( self );
+    task.thread:= TBGThread.Create( task );
+  finally
+    _lock.Release;
+  end;
+
+  run();
+end;
+
+initialization
+  BGManager:= TBGManager.Create;
+
+finalization;
+  FreeAndNil( BGManager );
+
+end.
+

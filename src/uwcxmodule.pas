@@ -123,6 +123,7 @@ Type
     ExtensionFinalize:   TExtensionFinalizeProc;
 
   private
+    procedure doLoadModule(const objParam: TObject);
     function LoadModule(const sName:String):Boolean; {Load WCX plugin}
     procedure UnloadModule;                          {UnLoad WCX plugin}
 
@@ -196,6 +197,7 @@ uses
   SysConst, LazUTF8, FileUtil,
 
   //DC
+  uThreadCoordinator,
   uDCUtils, uComponentsSignature, uGlobsPaths, uLng, uOSUtils, DCOSUtils, uOSForms,
   DCDateTimeUtils, DCConvertEncoding, fDialogBox, uDebug, uShowMsg, uLog, uGlobs;
 
@@ -400,17 +402,41 @@ begin
     PkSetCryptCallback(PkCryptProcA, CryptoNr, Flags);
 end;
 
+type
+  TLoadModuleParam = class
+    sName: String;
+    ret: Boolean;
+  end;
+
 function TWcxModule.LoadModule(const sName:String):Boolean;
 var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  param.sName:= sName;
+  TMTCoordinator.ui(@self.doLoadModule, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWcxModule.doLoadModule(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
   PackDefaultParamStruct : TPackDefaultParamStruct;
 begin
-  if FModuleHandle <> 0 then Exit(True);
-  FModuleName := ExtractFileName(sName);
-  FModulePath := mbExpandFileName(sName);
+  if FModuleHandle <> 0 then begin
+    param.ret:= True;
+    Exit;
+  end;
+  FModuleName := ExtractFileName(param.sName);
+  FModulePath := mbExpandFileName(param.sName);
   FModuleHandle := mbLoadLibrary(FModulePath);
-  if FModuleHandle = 0 then Exit(False);
+  if FModuleHandle = 0 then begin
+    param.ret:= False;
+    Exit;
+  end;
 
-  DCDebug('WCX module loaded ' + sName + ' at ' + hexStr(Pointer(FModuleHandle)));
+  DCDebug('WCX module loaded ' + param.sName + ' at ' + hexStr(Pointer(FModuleHandle)));
 
   // Mandatory functions
   OpenArchive:= TOpenArchive(GetProcAddress(FModuleHandle,'OpenArchive'));
@@ -423,23 +449,44 @@ begin
   ReadHeaderExW:= TReadHeaderExW(GetProcAddress(FModuleHandle,'ReadHeaderExW'));
   ProcessFileW:= TProcessFileW(GetProcAddress(FModuleHandle,'ProcessFileW'));
 
-  Result:= (OpenArchive <> nil) and (ReadHeader <> nil) and (ProcessFile <> nil);
-  if (Result = False) then
+  param.ret:= (OpenArchive <> nil) and (ReadHeader <> nil) and (ProcessFile <> nil);
+  if (param.ret = False) then
   begin
     OpenArchive:= nil;
     ReadHeader:= nil;
+    ReadHeaderEx:= nil;
     ProcessFile:= nil;
-    Result:= (OpenArchiveW <> nil) and (ReadHeaderExW <> nil) and (ProcessFileW <> nil);
+    param.ret:= (OpenArchiveW <> nil) and (ReadHeaderExW <> nil) and (ProcessFileW <> nil);
   end;
 
-  if (Result = False) or (CloseArchive = nil) then
+  if (param.ret = False) or (CloseArchive = nil) then
   begin
     OpenArchiveW:= nil;
     ReadHeaderExW:= nil;
     ProcessFileW:= nil;
     CloseArchive:= nil;
-    Exit(False);
+    param.ret:= False;
+    Exit;
   end;
+
+  // Extension API
+  ExtensionInitialize:= TExtensionInitializeProc(GetProcAddress(FModuleHandle,'ExtensionInitialize'));
+
+  if Assigned(ExtensionInitialize) and not DoExtensionInitialize(ExtensionInitialize) then
+  begin
+    OpenArchive:= nil;
+    ProcessFile:= nil;
+    OpenArchiveW:= nil;
+    ReadHeader:= nil;
+    ReadHeaderEx:= nil;
+    ReadHeaderExW:= nil;
+    ProcessFile:= nil;
+    ProcessFileW:= nil;
+    CloseArchive:= nil;
+    param.ret:= False;
+    Exit;
+  end;
+  ExtensionFinalize:= TExtensionFinalizeProc(GetProcAddress(FModuleHandle,'ExtensionFinalize'));
 
   // Optional functions
   PackFiles:= TPackFiles(GetProcAddress(FModuleHandle,'PackFiles'));
@@ -463,9 +510,6 @@ begin
   StartMemPackW:= TStartMemPackW(GetProcAddress(FModuleHandle,'StartMemPackW'));
   CanYouHandleThisFileW:= TCanYouHandleThisFileW(GetProcAddress(FModuleHandle,'CanYouHandleThisFileW'));
   PkSetCryptCallbackW:= TPkSetCryptCallbackW(GetProcAddress(FModuleHandle,'PkSetCryptCallbackW'));
-  // Extension API
-  ExtensionInitialize:= TExtensionInitializeProc(GetProcAddress(FModuleHandle,'ExtensionInitialize'));
-  ExtensionFinalize:= TExtensionFinalizeProc(GetProcAddress(FModuleHandle,'ExtensionFinalize'));
 
   if Assigned(PackSetDefaultParams) then
     begin
@@ -484,12 +528,6 @@ begin
   else
     FBackgroundFlags:= GetBackgroundFlags();
 
-  // Extension API
-  if Assigned(ExtensionInitialize) and not DoExtensionInitialize(ExtensionInitialize) then
-  begin
-    UnloadModule;
-    Exit(False);
-  end;
 end;
 
 procedure TWcxModule.UnloadModule;

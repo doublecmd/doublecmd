@@ -111,7 +111,7 @@ type
     function ClientToServer(const Value: AnsiString): AnsiString; overload;
     function ClientToServer(const Value: UnicodeString): AnsiString; overload;
   public
-    function FsFindFirstW(const Path: String; var FindData: TWin32FindDataW): Pointer; virtual;
+    function FsFindFirstW(const Path: String; var FindData: TWin32FindDataW; out IsEmpty: Boolean): Pointer; virtual;
     function FsFindNextW(Handle: Pointer; var FindData: TWin32FindDataW): BOOL; virtual;
     function FsFindClose(Handle: Pointer): Integer; virtual;
     function FsSetTime(const FileName: String; LastAccessTime, LastWriteTime: PWfxFileTime): BOOL; virtual;
@@ -608,9 +608,10 @@ begin
   Result:= UTF8ToUTF16(ConvertToUtf8(Value));
 end;
 
-function TFTPSendEx.FsFindFirstW(const Path: String; var FindData: TWin32FindDataW): Pointer;
+function TFTPSendEx.FsFindFirstW(const Path: String; var FindData: TWin32FindDataW; out IsEmpty: Boolean): Pointer;
 begin
   Result:= nil;
+  IsEmpty:= False;
   // Get directory listing
   if List(Path, False) then
   begin
@@ -620,6 +621,10 @@ begin
       Result:= TFTPListEx.Create;
       TFTPListEx(Result).Assign(FtpList);
       FsFindNextW(Result, FindData);
+    end
+    else begin
+      // There may be files in the lines that were not recognized
+      IsEmpty:= (FtpList.UnparsedLines.Count = 0);
     end;
   end;
 end;

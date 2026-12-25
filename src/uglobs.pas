@@ -240,7 +240,8 @@ const
   // 15 -  Move custom columns colors to colors.json
   // 16 -  Move DirectoryHotList to localconfig.xml
   // 17 -  add focDeleteReadOnly/focDeleteHiddenSystem to gFileOperationsConfirmations, and they need to be enabled by default
-  ConfigVersion = 17;
+  // 18 -  fixed terminal parameters
+  ConfigVersion = 18;
 
   twmSingle = 0;
   twmPerPanel = 1;
@@ -644,6 +645,7 @@ var
 
   {Extract dialog options}
   gExtractOverwrite: Boolean;
+  gExtractQuarantine: Boolean;
 
   {Error file}
   gErrorFile: String;
@@ -2148,6 +2150,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
+  gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
 
   { Tabs page }
   gDirTabOptions := [tb_always_visible,
@@ -2737,6 +2740,7 @@ procedure LoadXmlConfig;
     end;
   end;
 var
+  ATemp: UInt32;
   DecimalSeparator: String;
   Root, Node, SubNode: TXmlNode;
   LoadedConfigVersion, iIndexContextMode: Integer;
@@ -2819,6 +2823,14 @@ begin
       gRunInTermCloseParams := GetValue(Node, 'RunInTerminalCloseParams', RunInTermCloseParams);
       gRunInTermStayOpenCmd := GetValue(Node, 'RunInTerminalStayOpenCmd', RunInTermStayOpenCmd);
       gRunInTermStayOpenParams := GetValue(Node, 'RunInTerminalStayOpenParams', RunInTermStayOpenParams);
+
+      if LoadedConfigVersion < 18 then
+      begin
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '''{command}''', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '''{command}''', '{command}', [rfIgnoreCase]);
+      end;
 
       gOnlyOneAppInstance := GetValue(Node, 'OnlyOneAppInstance', gOnlyOneAppInstance);
       gLynxLike := GetValue(Node, 'LynxLike', gLynxLike);
@@ -3111,6 +3123,10 @@ begin
       gFileOperationsConfirmations := TFileOperationsConfirmations(GetValue(Node, 'Confirmations', Integer(gFileOperationsConfirmations)));
       if (LoadedConfigVersion < 17) then
       begin
+        // Enumeration order has been changed
+        ATemp:= UInt32(gFileOperationsConfirmations);
+        ATemp:= (ATemp and $0F) or ((ATemp and $30) << 2);
+        gFileOperationsConfirmations:= TFileOperationsConfirmations(ATemp);
         Include(gFileOperationsConfirmations, focDeleteReadOnly);
         Include(gFileOperationsConfirmations, focDeleteHiddenSystem);
       end;
@@ -3152,6 +3168,7 @@ begin
       if Assigned(SubNode) then
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
+        gExtractQuarantine := GetValue(SubNode, 'Quarantine', gExtractQuarantine);
       end;
 
       // Multi-Rename
@@ -3838,6 +3855,7 @@ begin
     if Assigned(SubNode) then
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
+      SetValue(SubNode, 'Quarantine', gExtractQuarantine);
     end;
 
     // Multi-Rename

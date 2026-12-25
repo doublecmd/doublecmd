@@ -46,7 +46,7 @@ uses
   uFileView, uFileSource, uFileSourceManager, uFileViewNotebook, uFile, LCLVersion, KASToolPanel,
   uOperationsManager, uFileSourceOperation, uDrivesList, DCClassesUtf8, uDragDropEx,
   DCXmlConfig, uDrive, uDriveWatcher, uDCVersion, uMainCommands, uFormCommands,
-  uOperationsPanel, KASToolItems, uKASToolItemsExtended, uCmdLineParams, uOSForms
+  uThreadCoordinator, uOperationsPanel, KASToolItems, uKASToolItemsExtended, uCmdLineParams, uOSForms
   {$IF DEFINED(LCLQT)}
   , Qt4, QtWidgets
   {$ELSEIF DEFINED(LCLQT5)}
@@ -694,7 +694,6 @@ type
     procedure CloseActiveTabAsync(Data: PtrInt);
     procedure CloseActiveTab;
 
-    procedure FileViewFreeAsync(Data: PtrInt);
     function FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView; Reason: TChangePathReason; const NewPath: String): Boolean;
     function FileViewBeforeChangePath(FileView: TFileView; NewFileSource: IFileSource; Reason: TChangePathReason; const NewPath : String): Boolean;
     procedure FileViewAfterChangePath(FileView: TFileView);
@@ -720,12 +719,13 @@ type
     procedure WindowStateUpdate(Data: PtrInt);
 {$ENDIF}
   private
-    FFileSourceInMainThread: IFileSource;
-    FFileViewInMainThread: TFileView;
-    FDoFileSourceDefaultViewResultInMainThread: Boolean;
-    function doFileSourceDefaultViewInMainThread(FileSource: IFileSource; var FileView: TFileView): Boolean;
-    procedure callDoFileSourceDefaultViewFromMainThread;
-    function doFileSourceDefaultView(FileSource: IFileSource; var FileView: TFileView): Boolean;
+    function doFileSourceDefaultViewInMainThread(
+      const method: TThreadObjectParamMethod;
+      const FileSource: IFileSource;
+      var FileView: TFileView): Boolean;
+    procedure doFileSourceDefaultView(const objParam: TObject);
+    procedure doFileSourceBackupView(const objParam: TObject);
+    procedure setPanelDriveFinished(const objParam: TObject);
   private
     { Private declarations }
     FMainSplitterPos: Double;
@@ -4722,41 +4722,58 @@ begin
   Application.QueueAsyncCall(@CloseActiveTabAsync, 0);
 end;
 
-procedure TfrmMain.FileViewFreeAsync(Data: PtrInt);
+type
+  TMTDefaultViewParam = class
+    fs: IFileSource;
+    fileview: TFileView;
+    Page: TFileViewPage;
+    RestoreFocus: Boolean;
+    ret: Boolean;
+  end;
+
+function TfrmMain.doFileSourceDefaultViewInMainThread(
+  const method: TThreadObjectParamMethod;
+  const FileSource: IFileSource;
+  var FileView: TFileView): Boolean;
 var
-  FileView: TFileView absolute Data;
+  param: TMTDefaultViewParam;
 begin
-  FileView.Free;
+  param:= TMTDefaultViewParam.Create;
+  param.fs:= FileSource;
+  param.fileview:= FileView;
+  param.Page:= TFileViewPage(FileView.NotebookPage);
+  param.RestoreFocus:= (ActiveFrame = FileView);
+  TMTCoordinator.ui(method, param);
+  FileView:= param.fileview;
+  Result:= param.ret;
+  param.Free;
 end;
 
-function TfrmMain.doFileSourceDefaultView(FileSource: IFileSource; var FileView: TFileView): Boolean;
+procedure TfrmMain.doFileSourceDefaultView(const objParam: TObject);
 var
+  param: TMTDefaultViewParam Absolute objParam;
   AName: String;
   Index: Integer;
   AWidth: Integer;
   Percent: Double;
-  Page: TFileViewPage;
   AClientWidth: Integer;
-  RestoreFocus: Boolean;
   ColSe: TPanelColumnsClass;
   DefaultView: TFileSourceFields;
 begin
-  Result:= True;
-  Page:= TFileViewPage(FileView.NotebookPage);
-  RestoreFocus:= (ActiveFrame = FileView);
+  param.ret:= True;
 
-  AName:= '<' + FileSource.FileSystem + '>';
-  ColSe:= ColSet.GetColumnSet(AName, FileSource.FileSystem);
+  AName:= '<' + param.fs.FileSystem + '>';
+  ColSe:= ColSet.GetColumnSet(AName, param.fs.FileSystem);
   if (ColSe = nil) then
   begin
-    if FileSource.GetDefaultView(DefaultView) then
+    if param.fs.GetDefaultView(DefaultView) then
     begin
       AWidth:= 0;
       for Index:= 0 to High(DefaultView) do
       begin
         AWidth += DefaultView[Index].Width;
       end;
-      AClientWidth:= FileView.ClientWidth;
+      AClientWidth:= param.FileView.ClientWidth;
       // Scale columns width
       if AWidth < AClientWidth then
       begin
@@ -4772,7 +4789,7 @@ begin
         with DefaultView[Index] do
           ColSe.Add(Header, Content, Width, Align);
       end;
-      ColSe.FileSystem:= FileSource.FileSystem;
+      ColSe.FileSystem:= param.fs.FileSystem;
       ColSe.Name:= AName;
       ColSet.Add(ColSe);
     end;
@@ -4780,31 +4797,60 @@ begin
   if Assigned(ColSe) then
   begin
     // Save current file view type
-    Page.BackupViewClass := TFileViewClass(FileView.ClassType);
+    param.Page.BackupViewClass := TFileViewClass(param.FileView.ClassType);
 
-    if (FileView is TColumnsFileView) then
+    if (param.FileView is TColumnsFileView) then
     begin
       // Save current columns set name
-      Page.BackupColumnSet:= TColumnsFileView(FileView).ActiveColm;
-      TColumnsFileView(Page.FileView).SetColumnSet(ColSe.Name);
+      param.Page.BackupColumnSet:= TColumnsFileView(param.FileView).ActiveColm;
+      TColumnsFileView(param.Page.FileView).SetColumnSet(ColSe.Name);
     end
     else begin
-      Result:= False;
-      Page.RemoveComponent(FileView);
-      Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(FileView));
-      FileView:= TColumnsFileView.Create(Page, FileView, ColSe.Name);
-      if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
-      if RestoreFocus then Page.FileView.SetFocus;
+      param.ret:= False;
+      param.Page.RemoveComponent(param.FileView);
+      param.FileView.safeFree;
+      param.FileView:= TColumnsFileView.Create(param.Page, param.FileView, ColSe.Name);
+      if Assigned(param.Page.OnChangeFileView) then
+        param.Page.OnChangeFileView(param.FileView);
+      if param.RestoreFocus then
+        param.Page.FileView.SetFocus;
     end;
-    Page.BackupViewMode:= FileSource.FileSystem;
+    param.Page.BackupViewMode:= param.fs.FileSystem;
   end;
+end;
+
+procedure TfrmMain.doFileSourceBackupView(const objParam: TObject);
+var
+  param: TMTDefaultViewParam Absolute objParam;
+begin
+  param.ret:= True;
+
+  param.Page.BackupViewMode:= EmptyStr;
+  // Restore previous file view type
+  if (param.FileView is param.Page.BackupViewClass) then
+  begin
+    if (param.FileView is TColumnsFileView) then
+      TColumnsFileView(param.FileView).SetColumnSet(param.Page.BackupColumnSet);
+  end
+  else begin
+    param.ret:= False;
+    param.Page.RemoveComponent(param.FileView);
+    param.FileView.safeFree;
+    if param.Page.BackupViewClass <> TColumnsFileView then
+      param.FileView:= param.Page.BackupViewClass.Create(param.Page, param.FileView)
+    else
+      param.FileView:= TColumnsFileView.Create(param.Page, param.FileView, param.Page.BackupColumnSet);
+    if Assigned(param.Page.OnChangeFileView) then
+      param.Page.OnChangeFileView(param.FileView);
+  end;
+  if param.RestoreFocus then
+    param.Page.FileView.SetFocus;
 end;
 
 function TfrmMain.FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView;
   Reason: TChangePathReason; const NewPath: String): Boolean;
 var
   Page: TFileViewPage;
-  RestoreFocus: Boolean;
 begin
   Result:= True;
 
@@ -4817,33 +4863,10 @@ begin
 
   Page.Tag:= MaxInt;
   try
-    RestoreFocus:= (ActiveFrame = FileView);
     if (fspDefaultView in FileSource.Properties) then
-    begin
-      Result:= doFileSourceDefaultViewInMainThread(FileSource, FileView);
-    end
+      Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceDefaultView, FileSource, FileView)
     else if (Length(Page.BackupViewMode) > 0) then
-    begin
-      Page.BackupViewMode:= EmptyStr;
-      // Restore previous file view type
-      if (FileView is Page.BackupViewClass) then
-      begin
-        if (FileView is TColumnsFileView) then
-          TColumnsFileView(FileView).SetColumnSet(Page.BackupColumnSet)
-      end
-      else begin
-        Result:= False;
-        Page.RemoveComponent(FileView);
-        Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(FileView));
-        if Page.BackupViewClass <> TColumnsFileView then
-          FileView:= Page.BackupViewClass.Create(Page, FileView)
-        else begin
-          FileView:= TColumnsFileView.Create(Page, FileView, Page.BackupColumnSet);
-        end;
-        if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
-      end;
-      if RestoreFocus then Page.FileView.SetFocus;
-    end;
+      Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceBackupView, FileSource, FileView);
     if not Result then
     begin
       case Reason of
@@ -4910,7 +4933,7 @@ begin
               NewPage := ANotebook.NewPageInMainThread(Page.FileView);
               NewPage.FileView.AddFileSource(NewFileSource, NewPath);
             end;
-            TThread.Synchronize(nil, @NewPage.MakeActive);
+            TMTCoordinator.ui(@NewPage.MakeActive);
           end;
         end;
     end;
@@ -7147,7 +7170,7 @@ begin
           // Choose FileSource by path
           ChooseFileSource(ActiveFrame, sDir, True);
           if sFilename <> '' then
-            ActiveFrame.SetActiveFile(sFilename);
+            ActiveFrame.SetActiveFilename(sFilename);
 
           if SameText(ExcludeBackPathDelimiter(ActiveFrame.CurrentPath), sDir) then
             begin
@@ -7350,7 +7373,7 @@ procedure TfrmMain.LoadTabsCommandLine(Params: TCommandLineParams);
           if mbFileExists(aPath) then
           begin
             if ChooseFileSource(AFileView, ExtractFileDir(aPath)) then
-              AFileView.SetActiveFile(ExtractFileName(aPath));
+              AFileView.SetActiveFilename(ExtractFileName(aPath));
           end
           else
             ChooseFileSource(AFileView, aPath);
@@ -8180,21 +8203,25 @@ begin
                    (OperationsManager.OperationsCount > 0);
 end;
 
-function TfrmMain.doFileSourceDefaultViewInMainThread(FileSource: IFileSource; var FileView: TFileView): Boolean;
-begin
-  FFileSourceInMainThread:= FileSource;
-  FFileViewInMainThread:= FileView;
-  TThread.Synchronize(nil, @self.callDoFileSourceDefaultViewFromMainThread);
-  FileView:= FFileViewInMainThread;
-  Result:= FDoFileSourceDefaultViewResultInMainThread;
+type
+  TSetPanelDriveParam = class(TAsyncFileSystemEntryExistsParam)
+    drivePath: String;
+    activatePanel: Boolean;
+    panelSide: TFilePanelSelect;
+  end;
 
-  FFileSourceInMainThread:= nil;
-  FFileViewInMainThread:= nil;
-end;
-
-procedure TfrmMain.callDoFileSourceDefaultViewFromMainThread;
+procedure TfrmMain.setPanelDriveFinished(const objParam: TObject);
+var
+  param: TSetPanelDriveParam absolute objParam;
 begin
-  FDoFileSourceDefaultViewResultInMainThread:= self.doFileSourceDefaultView(FFileSourceInMainThread, FFileViewInMainThread);
+  if param.exists then begin
+    SetFileSystemPath(TFileView(param.owner), param.path);
+  end else begin
+    SetFileSystemPath(TFileView(param.owner), param.drivePath);
+  end;
+
+  if param.activatePanel then
+    SetActiveFrame(param.panelSide);
 end;
 
 procedure TfrmMain.SetPanelDrive(aPanel: TFilePanelSelect; Drive: PDrive; ActivateIfNeeded: Boolean);
@@ -8204,6 +8231,23 @@ var
   DriveIndex: Integer;
   FoundPath: Boolean = False;
   aFileView, OtherFileView: TFileView;
+
+  procedure asyncCheckExistenceThenAction;
+  var
+    param: TSetPanelDriveParam;
+  begin
+    param:= TSetPanelDriveParam.Create;
+    param.owner:= aFileView;
+    param.fs:= aFileView.FileSource;
+    param.path:= ExcludeBackPathDelimiter(glsDirHistory[Index]);
+    param.options:= [TFileSourceExistsOption.needDir];
+    param.callback:= @self.setPanelDriveFinished;
+    param.drivePath:= Drive^.Path;
+    param.activatePanel:= ActivateIfNeeded and (tb_activate_panel_on_click in gDirTabOptions);
+    param.panelSide:= aPanel;
+    TAsyncFileSourceProcessor.exists(param);
+  end;
+
 begin
   if (Drive^.DriveType in [dtSpecial, dtVirtual]) or IsAvailable(Drive, True) then
   begin
@@ -8272,12 +8316,8 @@ begin
         begin
           if mbCompareFileNames(Drive^.Path, DrivesList[DriveIndex]^.Path) then
           begin
-            if mbDirectoryExists(ExcludeBackPathDelimiter(glsDirHistory[Index])) then
-            begin
-              SetFileSystemPath(aFileView, glsDirHistory[Index]);
-              FoundPath:= True;
-              Break;
-            end;
+            asyncCheckExistenceThenAction;
+            Exit;
           end;
         end;
       end;
@@ -8422,6 +8462,9 @@ begin
 
   for Index:= 0 to Screen.CustomFormCount - 1 do
   begin
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+    UpdateThemeColors(Screen.CustomForms[Index]);
+{$ENDIF}
     Screen.CustomForms[Index].Perform(CM_THEMECHANGED, 0, 0);
   end;
 end;

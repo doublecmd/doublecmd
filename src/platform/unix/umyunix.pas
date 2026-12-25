@@ -602,7 +602,7 @@ begin
       if Length(StartPath) > 0 then fpChdir(StartPath);
 
       { The child does the actual exec, and then exits }
-      if FpExecLP(Command, Args) = -1 then
+      if FpExecLPE(Command, Args, EnvP) = -1 then
         DebugLn('Execute error %d: %s', [fpgeterrno, SysErrorMessage(fpgeterrno)]);
 
       { If the FpExecLP fails, we return an exitvalue of 127, to let it be known }

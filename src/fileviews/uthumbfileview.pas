@@ -93,7 +93,7 @@ type
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
     procedure AfterChangePath; override;
-    procedure EnsureDisplayProperties; override;
+    procedure DoEnsureDisplayProperties; override;
     function GetFileViewGridClass: TFileViewGridClass; override;
     function GetVisibleFilesIndexes: TRange; override;
     procedure ShowRenameFileEdit(var aFile: TFile; const withExt: Boolean); override;
@@ -691,7 +691,7 @@ begin
   inherited AfterChangePath;
 end;
 
-procedure TThumbFileView.EnsureDisplayProperties;
+procedure TThumbFileView.DoEnsureDisplayProperties;
 var
   VisibleFiles: TRange;
   i: Integer;
@@ -760,7 +760,7 @@ begin
       end;
     end;
   end;
-  inherited EnsureDisplayProperties;
+  inherited DoEnsureDisplayProperties;
 end;
 
 function TThumbFileView.GetFileViewGridClass: TFileViewGridClass;

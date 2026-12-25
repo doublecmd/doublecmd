@@ -3,7 +3,7 @@
     -------------------------------------------------------------------------
     This unit contains platform depended functions.
 
-    Copyright (C) 2006-2023 Alexander Koblov (alexx2000@mail.ru)
+    Copyright (C) 2006-2026 Alexander Koblov (alexx2000@mail.ru)
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -62,7 +62,7 @@ const
   // it's more suitable than %D, especially in Stash, iCloud, SearchResult etc.
   RunTermParams = '%d0';
   RunInTermStayOpenCmd = '%COMMANDER_PATH%/scripts/terminal.sh'; // default run in terminal command AND Stay open after command
-  RunInTermStayOpenParams = '''{command}''';
+  RunInTermStayOpenParams = '{command}';
   RunInTermCloseCmd = ''; // default run in terminal command AND Close after command
   RunInTermCloseParams = '';
   MonoSpaceFont = 'Monaco';
@@ -78,9 +78,9 @@ const
   RunTermCmd: String = 'xterm';  // default terminal
   RunTermParams: String = '';
   RunInTermStayOpenCmd: String = 'xterm'; // default run in terminal command AND Stay open after command
-  RunInTermStayOpenParams: String = '-e sh -c ''"{command}"; echo -n Press ENTER to exit... ; read a''';
+  RunInTermStayOpenParams: String = '-e sh -c ''{command}; echo -n Press ENTER to exit... ; read a''';
   RunInTermCloseCmd: String = 'xterm'; // default run in terminal command AND Close after command
-  RunInTermCloseParams: String = '-e sh -c ''{command}''';
+  RunInTermCloseParams: String = '-e sh -c {command}';
   MonoSpaceFont: String = 'Monospace';
   {$ENDIF}
   fmtCommandPath = '[%s]$:';
@@ -154,10 +154,6 @@ function GetShell : String;
    Formats parameters which will execute Command via shell.
 }
 procedure FormatShell(Process: TProcess; const Command: String);
-{en
-   Formats a string which will execute Command in a terminal.
-}
-procedure FormatTerminal(var sCmd: String; var sParams: String; bKeepTerminalOpen: tTerminalEndindMode);
 {en
    Convert file name to system encoding, if name can not be represented in
    current locale then use short file name under Windows.
@@ -237,6 +233,9 @@ regarding the Memory Resources Management related to Threads in Lazarus GUI Appl
 function NotifyPlatformMarkResources: PtrUInt; inline;
 procedure NotifyPlatformCleanupResources(const context: PtrUInt); inline;
 
+function ReadQuarantine(const FileName: String): String;
+function WriteQuarantine(const FileName: String; Value: String; Attr: TFileAttrs): Boolean;
+
 implementation
 
 uses
@@ -282,16 +281,32 @@ end;
 function ExecCmdFork(sCmd, sParams, sStartPath:String; bShowCommandLinePriorToExecute, bTerm : Boolean; bKeepTerminalOpen: tTerminalEndindMode) : Boolean;
 {$IFDEF UNIX}
 var
+  Index: Integer;
+  sCommand : String;
   Args : TDynamicStringArray;
   bFlagKeepGoing: boolean = True;
 begin
-  result:=False;
-
-  if bTerm then
-    FormatTerminal(sCmd, sParams, bKeepTerminalOpen);
+  Result:= False;
 
   if bShowCommandLinePriorToExecute then
     bFlagKeepGoing:= ConfirmCommandLine(sCmd, sParams, sStartPath);
+
+  if bTerm then
+  begin
+    sCommand := ConcatenateStrWithSpace(sCmd, sParams);
+
+    if bKeepTerminalOpen = termStayOpen then
+    begin
+      sCmd := gRunInTermStayOpenCmd;
+      sParams := gRunInTermStayOpenParams;
+    end
+    else begin
+      sCmd := gRunInTermCloseCmd;
+      sParams := gRunInTermCloseParams;
+    end;
+
+    sCmd := ReplaceEnvVars(sCmd);
+  end;
 
   if bFlagKeepGoing then
   begin
@@ -301,6 +316,18 @@ begin
 
     sCmd := UTF8ToSys(sCmd);
     SplitCommandArgs(UTF8ToSys(sParams), Args);
+
+    if bTerm then
+    begin
+      for Index:= 0 to High(Args) do
+      begin
+        if Pos(CnstUserCommand, Args[Index]) > 0 then
+        begin
+          Args[Index] := StringReplace(Args[Index], CnstUserCommand, sCommand, []);
+          Break;
+        end;
+      end;
+    end;
 
     Result := ExecuteCommand(sCmd, Args, sStartPath);
 
@@ -323,31 +350,31 @@ var
   bFlagKeepGoing: boolean = True;
   ExecutionResult:HINST;
 begin
-  sStartPath:=RemoveQuotation(sStartPath);
+  sStartPath:= RemoveQuotation(sStartPath);
 
-  if sStartPath='' then
-    sStartPath:=mbGetCurrentDir;
+  if sStartPath = '' then
+    sStartPath:= mbGetCurrentDir;
 
   if not bTerm then
-    sCmd:= NormalizePathDelimiters(sCmd)
-
-  else // if bTerm then
-    begin
-      sCmd := ConcatenateStrWithSpace(sCmd,sParams);
-      if bKeepTerminalOpen = termStayOpen then
-        begin
-          sParams:=StringReplace(gRunInTermStayOpenParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
-          sCmd := gRunInTermStayOpenCmd;
-        end
-        else
-        begin
-          sParams:=StringReplace(gRunInTermCloseParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
-          sCmd := gRunInTermCloseCmd;
-        end;
-    end;
+    sCmd:= NormalizePathDelimiters(sCmd);
 
   if bShowCommandLinePriorToExecute then
     bFlagKeepGoing:= ConfirmCommandLine(sCmd, sParams, sStartPath);
+
+  if bTerm then
+  begin
+    sCmd := ConcatenateStrWithSpace(sCmd, sParams);
+
+    if bKeepTerminalOpen = termStayOpen then
+    begin
+      sParams:= StringReplace(gRunInTermStayOpenParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
+      sCmd := gRunInTermStayOpenCmd;
+    end
+    else begin
+      sParams:= StringReplace(gRunInTermCloseParams, '{command}', QuoteFilenameIfNecessary(sCmd) , [rfIgnoreCase]);
+      sCmd := gRunInTermCloseCmd;
+    end;
+  end;
 
   if bFlagKeepGoing then
   begin
@@ -667,56 +694,6 @@ begin
   Process.Parameters.Add(Command);
 end;
 
-procedure FormatTerminal(var sCmd: String; var sParams: String; bKeepTerminalOpen: tTerminalEndindMode);
-var
-  sConfigParam:string;
-begin
-{$IF DEFINED(UNIX)}
-  sParams := ConcatenateStrWithSpace(sCmd, sParams);
-
-  if bKeepTerminalOpen = termStayOpen then
-  begin
-    sCmd := gRunInTermStayOpenCmd;
-    sConfigParam := gRunInTermStayOpenParams;
-  end
-  else
-  begin
-    sCmd := gRunInTermCloseCmd;
-    sConfigParam := gRunInTermCloseParams;
-  end;
-
-  sCmd := ReplaceEnvVars(sCmd);
-
-  if Pos(CnstUserCommand, sConfigParam) <> 0 then
-    sParams := StringReplace(sConfigParam, CnstUserCommand, sParams , [rfIgnoreCase])
-  else
-    sParams := ConcatenateStrWithSpace(sConfigParam, sParams);
-
-{$ELSEIF DEFINED(MSWINDOWS)}
-//  if bKeepTerminalOpen then
-//    Result := Format('%s %s', [gRunInTermStayOpenCmd, QuoteDouble(Command)])
-//  else
-//    Result := Format('%s %s', [gRunInTermCloseCmd, QuoteDouble(Command)]);
-  sParams := ConcatenateStrWithSpace(sCmd, sParams);
-
-  if bKeepTerminalOpen = termStayOpen then
-  begin
-    sCmd := gRunInTermStayOpenCmd;
-    sConfigParam := gRunInTermStayOpenParams;
-  end
-  else
-  begin
-    sCmd := gRunInTermCloseCmd;
-    sConfigParam := gRunInTermCloseParams;
-  end;
-
-  if pos(CnstUserCommand,sConfigParam)<>0 then
-    sParams := StringReplace(sConfigParam, CnstUserCommand, sParams , [rfIgnoreCase])
-  else
-    sParams:=ConcatenateStrWithSpace(sConfigParam, sParams);
-{$ENDIF}
-end;
-
 function GetTempFolder: String;
 begin
   Result:= GetTempDir + '_dc';
@@ -987,6 +964,98 @@ end;
 {$ELSE}
 begin
   Result:= Utf8ToSys(FileName);
+end;
+{$ENDIF}
+
+function ReadQuarantine(const FileName: String): String;
+{$IF DEFINED(MSWINDOWS)}
+var
+  Size: Int64;
+  Handle: THandle;
+begin
+  Result:= EmptyStr;
+  Handle:= mbFileOpen(FileName + ':Zone.Identifier', fmOpenRead or fmShareDenyNone);
+  if (Handle <> feInvalidHandle) then
+  begin
+    Size:= FileGetSize(Handle);
+    if (Size > 0) then
+    begin
+      SetLength(Result, Size);
+      if (FileRead(Handle, Result[1], Size) <> Size) then
+      begin
+        Result:= EmptyStr
+      end;
+    end;
+    FileClose(Handle);
+  end;
+end;
+{$ELSEIF DEFINED(DARWIN)}
+const
+  AttrName = 'com.apple.quarantine';
+var
+  Size: ssize_t = MaxSmallint;
+begin
+  SetLength(Result, Size);
+  Size:= getxattr(PAnsiChar(FileName), PAnsiChar(AttrName), Pointer(Result), Size, 0, 0);
+  if (Size > 0) then
+    SetLength(Result, Size)
+  else begin
+    SetLength(Result, 0);
+  end;
+end;
+{$ELSE}
+begin
+  Result:= EmptyStr;
+end;
+{$ENDIF}
+
+function WriteQuarantine(const FileName: String; Value: String; Attr: TFileAttrs): Boolean;
+{$IF DEFINED(MSWINDOWS)}
+const
+  ft: TFileTime = ( dwLowDateTime: $FFFFFFFF; dwHighDateTime: $FFFFFFFF; );
+var
+  Handle: THandle;
+  Name: UnicodeString;
+begin
+  Name:= UTF16LongName(FileName);
+
+  if FileIsReadOnly(Attr) then
+  begin
+    SetFileAttributesW(PWideChar(Name), FILE_ATTRIBUTE_NORMAL);
+  end;
+  Handle:= CreateFileW(PWideChar(Name + ':Zone.Identifier'),
+                       GENERIC_WRITE or FILE_WRITE_ATTRIBUTES,
+                       FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE,
+                       nil,
+                       OPEN_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL,
+                       0);
+
+  Result:= Handle <> INVALID_HANDLE_VALUE;
+  if Result then
+  begin
+    if (GetLastError <> ERROR_ALREADY_EXISTS) then
+    begin
+      Windows.SetFileTime(Handle, nil, @ft, @ft);
+      Result:= FileWrite(Handle, Value[1], Length(Value)) = Length(Value);
+    end;
+    CloseHandle(Handle);
+  end;
+  if FileIsReadOnly(Attr) then
+  begin
+    SetFileAttributesW(PWideChar(Name), Attr);
+  end;
+end;
+{$ELSEIF DEFINED(DARWIN)}
+const
+  AttrName = 'com.apple.quarantine';
+begin
+  Result:= setxattr(PAnsiChar(FileName), PAnsiChar(AttrName),
+                    PAnsiChar(Value), Length(Value), 0, XATTR_NOFOLLOW or XATTR_CREATE) = 0;
+end;
+{$ELSE}
+begin
+  Result:= True;
 end;
 {$ENDIF}
 

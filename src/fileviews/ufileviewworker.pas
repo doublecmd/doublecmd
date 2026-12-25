@@ -5,7 +5,7 @@ unit uFileViewWorker;
 interface
 
 uses
-  Classes, SysUtils, contnrs, syncobjs, DCStringHashListUtf8,
+  Classes, SysUtils, fgl, contnrs, syncobjs, DCStringHashListUtf8,
   uDisplayFile, uFile, uFileSource, uFileSorting, uFileProperty,
   DCBasicTypes,
   uFileSourceOperation,
@@ -52,6 +52,22 @@ type
     property OnStarting: TStartingWorkMethod read FOnStarting write FOnStarting;
     property Working: Boolean read IsWorking;
     property WorkType: TFileViewWorkType read FWorkType;
+  end;
+
+  { TFileViewWorkers }
+
+  TFileViewWorkers = class
+  private
+    FList: specialize TFPGObjectList<TFileViewWorker>;
+  private
+    function tryRemove(const index: Integer): Boolean;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    procedure Add(const newWorker: TFileViewWorker);
+    procedure RemoveOrStopAll;
+    function GetCurrentWorkType: TFileViewWorkType;
   end;
 
   TFVWorkerFileList = class
@@ -242,6 +258,31 @@ type
     property CompletedCalculations: Integer read FCompletedCalculations;
   end;
 
+  TUpdatePathAvailabilityParam = class
+    fs: IFileSource;
+    path: String;
+    available: Boolean;
+  end;
+
+  TUpdatePathAvailabilityMethod = procedure (const objParam: TObject) of object;
+
+  { TCheckPathAvailabilityWorker }
+
+  TCheckPathAvailabilityWorker = class(TFileViewWorker)
+  private
+    FFileSource: IFileSource;
+    FCallback: TUpdatePathAvailabilityMethod;
+    FPath: String;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(const AFileSource: IFileSource;
+                       const AThread: TThread;
+                       const ACallback: TUpdatePathAvailabilityMethod;
+                       const APath: String); reintroduce;
+  end;
+
+
 {$IFDEF timeFileView}
 var
   filelistTime,
@@ -254,8 +295,8 @@ implementation
 uses
   {$IFDEF timeFileView} uDebug, {$ENDIF}
   LCLProc, Graphics, DCFileAttributes,
-  uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions,
-  uGlobs, uPixMapManager, uFileSourceProperty,
+  uFileSourceOperationTypes, uOSUtils, DCStrUtils, uDCUtils, uExceptions, uDebug,
+  uGlobs, uPixMapManager, uFileSourceProperty, uFileSourceUtil,
   uFileSourceCalcStatisticsOperation,
   uFileSourceOperationOptions;
 
@@ -380,6 +421,92 @@ end;
 procedure TFileViewWorker.StartParam(Params: Pointer);
 begin
   Start;
+end;
+
+{ TFileViewWorkers }
+
+constructor TFileViewWorkers.Create;
+begin
+  FList:= specialize TFPGObjectList<TFileViewWorker>.Create(False);
+end;
+
+destructor TFileViewWorkers.Destroy;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do begin
+    if worker.Working then
+      DCDebug('Error: Worker still working.')
+    else if not worker.CanBeDestroyed then
+      DCDebug('Error: Worker cannot be destroyed.');
+    worker.Free;
+  end;
+  FreeAndNil(FList);
+end;
+
+function TFileViewWorkers.tryRemove(const index: Integer): Boolean;
+var
+  worker: TFileViewWorker;
+begin
+  worker:= FList[index];
+  if worker.CanBeDestroyed then
+  begin
+    worker.Free;
+    FList.Delete(index);
+    Result:= True;
+  end
+  else
+  begin
+    if worker.Working then
+      worker.Abort;
+    Result:= False;
+  end;
+end;
+
+procedure TFileViewWorkers.Add(const newWorker: TFileViewWorker);
+var
+  i: Integer = 0;
+  worker: TFileViewWorker;
+begin
+{
+  the current synchronization mechanism is insufficient to support this optimization;
+  it is therefore disabled for the time being.
+
+  while i < FList.Count do
+  begin
+    worker:= FList[i];
+    if worker.ClassName = newWorker.ClassName then
+      if tryRemove(i) then
+        continue;
+    Inc(i);
+  end;
+}
+  FList.Add(newWorker);
+end;
+
+procedure TFileViewWorkers.RemoveOrStopAll;
+var
+  i: Integer = 0;
+begin
+  // Abort any working workers and destroy those that have finished.
+  while i < FList.Count do
+  begin
+    if tryRemove(i) then
+      continue;
+    Inc(i);
+  end;
+end;
+
+function TFileViewWorkers.GetCurrentWorkType: TFileViewWorkType;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do
+  begin
+    if worker.Working then
+      Exit(worker.WorkType);
+  end;
+  Result := fvwtNone;
 end;
 
 { TFileListBuilder }
@@ -944,8 +1071,11 @@ begin
       FWorkingFile := FFileList.Files[FIndex];
       FWorkingUserData := FFileList.Data[FIndex];
 
-      if FFileSource.CanRetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded) then
+      if FFileSource.CanRetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded) then begin
         FFileSource.RetrieveProperties(FWorkingFile.FSFile, FFilePropertiesNeeded, FVariantProperties);
+        if Aborted then
+          Break;
+      end;
 
       if FWorkingFile.TextColor = clNone then
         FWorkingFile.TextColor:= gColorExt.GetColorBy(FWorkingFile.FSFile);
@@ -980,6 +1110,9 @@ end;
 
 procedure TFilePropertiesRetriever.DoUpdateFile;
 begin
+  if Aborted then
+    Exit;
+
   if Assigned(FUpdateFileMethod) then
     FUpdateFileMethod(FWorkingFile, FWorkingUserData);
 end;
@@ -1135,6 +1268,32 @@ begin
       Inc(Index);
     end;
   end;
+end;
+
+{ TCheckPathAvailabilityWorker }
+
+procedure TCheckPathAvailabilityWorker.Execute;
+var
+  param: TUpdatePathAvailabilityParam;
+begin
+  param:= TUpdatePathAvailabilityParam.Create;
+  param.fs:= FFileSource;
+  param.path:= FPath;
+  param.available:= FileOrDirExists(FFileSource, FPath);
+  FCallback(param);
+  param.Free;
+end;
+
+constructor TCheckPathAvailabilityWorker.Create(
+  const AFileSource: IFileSource;
+  const AThread: TThread;
+  const ACallback: TUpdatePathAvailabilityMethod;
+  const APath: String);
+begin
+  inherited Create(AThread);
+  FFileSource:= AFileSource;
+  FCallback:= ACallback;
+  FPath:= APath;
 end;
 
 end.

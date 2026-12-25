@@ -16,6 +16,7 @@
 #define FS_EXEC_ERROR 1
 #define FS_EXEC_YOURSELF -1
 #define FS_EXEC_SYMLINK -2
+#define FS_EXEC_UI -1000
 
 #define FS_COPYFLAGS_OVERWRITE 1
 #define FS_COPYFLAGS_RESUME 2
@@ -96,11 +97,25 @@
 #define BG_DOWNLOAD 1                  // Plugin supports downloads in background
 #define BG_UPLOAD 2                    // Plugin supports uploads in background
 #define BG_ASK_USER 4                  // Plugin requires separate connection for background transfers -> ask user first
+#define BG_LIST    0x10000000;         // Plugin supports listing in background (DC-specific)
+#define BG_EXECUTE 0x20000000;         // Plugin supports executing in backgounrd (DC-specific)
 
 // flags for FsFindFirst/FsFindNext
 #define FILE_ATTRIBUTE_DIRECTORY 16
 #define FILE_ATTRIBUTE_REPARSE_POINT 0x00000400
 #define FILE_ATTRIBUTE_UNIX_MODE 0x80000000
+
+// error code for FsFindFirst: the directory exists, but it is empty
+// return INVALID_HANDLE_VALUE and set this code right before the exit:
+// Windows - SetLastError, Unix - errno
+#if defined(__WIN32__) || defined(_WIN32) || defined(_WIN64)
+  #ifndef ERROR_NO_MORE_FILES
+  #define ERROR_NO_MORE_FILES 18L
+  #endif
+#else
+  #include <errno.h>
+  #define ERROR_NO_MORE_FILES EISDIR
+#endif
 
 // custom icons
 #define FS_ICON_FORMAT_HICON  0 // Load icon from HICON (Windows only)

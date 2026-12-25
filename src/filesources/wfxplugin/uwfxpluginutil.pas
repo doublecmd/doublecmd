@@ -56,6 +56,7 @@ type
     FStatistics: PFileSourceCopyOperationStatistics;
     FCopyAttributesOptions: TCopyAttributesOptions;
     FFileExistsOption: TFileSourceOperationOptionFileExists;
+    FSkippedCount: Integer; // files left in the source because the user skipped them
 
     FCurrentFile: TFile;
     FCurrentTargetFile: TFile;
@@ -203,12 +204,20 @@ procedure TWfxTreeBuilder.AddFilesInDirectory(srcPath: String;
 var
   FindData: TWfxFindData;
   Handle: THandle;
+  ErrorCode: Integer;
   aFile: TFile;
 begin
   with FWfxModule do
   begin
-    Handle := WfxFindFirst(srcPath, FindData);
-    if Handle = wfxInvalidHandle then Exit;
+    Handle := WfxFindFirst(srcPath, FindData, ErrorCode);
+    if Handle = wfxInvalidHandle then
+    begin
+      // The directory is empty only if the plugin says so, otherwise it could not be
+      // read. A plugin that does not set the error code answers the same way in both cases.
+      if ErrorCode <> ERROR_NO_MORE_FILES then
+        (CurrentNode.Data as TFileTreeNodeData).SubnodesHaveExclusions := True;
+      Exit;
+    end;
 
     repeat
       if (FindData.FileName = '.') or (FindData.FileName = '..') then Continue;
@@ -317,9 +326,8 @@ begin
       end
     else
       begin
-        ShowError(Format(rsMsgLogError + FLogCaption,
-                         [aFile.FullPath + ' -> ' + TargetName +
-                          ' - ' + GetErrorMsg(ProcessedOk)]));
+        ShowError(Format(rsMsgLogError + FLogCaption, [WrapTextSimple(aFile.FullPath) +
+                          ' -> ' + WrapTextSimple(TargetName) + ' - ' + GetErrorMsg(ProcessedOk)]));
         LogMessage(Format(rsMsgLogError+FLogCaption, [aFile.FullPath + ' -> ' + TargetName]),
                    [log_vfs_op], lmtError);
       end;
@@ -330,7 +338,10 @@ end;
 
 function TWfxPluginOperationHelper.ProcessDirectory(aNode: TFileTreeNode;
   AbsoluteTargetFileName: String): Integer;
+var
+  OldSkippedCount: Integer;
 begin
+  OldSkippedCount := FSkippedCount;
   // Create target directory
   if (FMode <> wpohmCopyOut) then
     Result:= FWfxPluginFileSource.WfxModule.WfxMkDir('', AbsoluteTargetFileName)
@@ -348,11 +359,19 @@ begin
   else
   begin
     // Error - all files inside not copied/moved.
-    ShowError(rsMsgLogError + Format(rsMsgErrForceDir, [AbsoluteTargetFileName]));
+    ShowError(rsMsgLogError + Format(rsMsgErrForceDir, [WrapTextSimple(AbsoluteTargetFileName)]));
     CountStatistics(aNode);
   end;
-  if (Result = FS_FILE_OK) and (FMode = wpohmMove) then
-    FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
+  // A directory that still holds a skipped file must stay
+  if (Result = FS_FILE_OK) and (FMode = wpohmMove) and (FSkippedCount = OldSkippedCount) then
+  begin
+    // So must a directory that may hold files which were not listed
+    if (aNode.Data as TFileTreeNodeData).SubnodesHaveExclusions then
+      LogMessage(Format(rsMsgLogError + rsMsgLogRmDir, [aNode.TheFile.FullPath]),
+                 [log_vfs_op], lmtError)
+    else
+      FWfxPluginFileSource.WfxModule.WfxRemoveDir(aNode.TheFile.FullPath);
+  end;
 end;
 
 function TWfxPluginOperationHelper.ProcessLink(aNode: TFileTreeNode;
@@ -369,6 +388,9 @@ begin
       Result := ProcessDirectory(aSubNode, AbsoluteTargetFileName)
     else
       Result := ProcessFile(aSubNode, AbsoluteTargetFileName);
+  end
+  else begin
+    Result:= FS_FILE_NOTSUPPORTED;
   end;
 end;
 
@@ -412,7 +434,10 @@ begin
         begin
           case FileExists(aFile, AbsoluteTargetFileName, Result = FS_FILE_EXISTSRESUMEALLOWED) of
             fsoofeSkip:
-              Exit(FS_FILE_OK);
+              begin
+                Inc(FSkippedCount);
+                Exit(FS_FILE_OK);
+              end;
             fsoofeOverwrite:
                 iFlags:= iFlags + FS_COPYFLAGS_OVERWRITE;
             fsoofeResume:

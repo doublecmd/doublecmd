@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Double Commander 1.1.0 alpha\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-11-15 11:15+0300\n"
-"PO-Revision-Date: 2026-06-26 13:02+0300\n"
+"PO-Revision-Date: 2026-12-12 22:35+0200\n"
 "Last-Translator: Anastasios Kazakis <anastasios.kazakis@gmail.com>\n"
 "Language-Team: Anastasios Kazakis <anastasios.kazakis@tutanota.com>\n"
 "Language: el_GR\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Native-Language: ελληνικά\n"
-"X-Generator: Poedit 3.9\n"
+"X-Generator: Poedit 3.10\n"
 "X-Language: el_GR\n"
 "X-Source-Language: el\n"
 "X-Poedit-SourceCharset: ISO-8859-7\n"
@@ -73,7 +73,7 @@ msgstr "Έλεγχος ελεύθερου χώρου"
 
 #: tfilesystemcopymoveoperationoptionsui.cbcopyattributes.caption
 msgid "Cop&y attributes"
-msgstr "Αντιγραφή ιδιοτήτων"
+msgstr "Αντιγραφή χαρακτηριστικών"
 
 #: tfilesystemcopymoveoperationoptionsui.cbcopyownership.caption
 msgid "Copy o&wnership"
@@ -87,6 +87,10 @@ msgstr "Αντιγραφή αδειών"
 msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Αντιγραφή ημερομηνίας/ώρας"
+
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -120,7 +124,7 @@ msgstr "Επαλήθευση"
 
 #: tfilesystemcopymoveoperationoptionsui.cmbsetpropertyerror.hint
 msgid "What to do when cannot set file time, attributes, etc."
-msgstr "Τι να κάνετε όταν δεν μπορείτε να ορίσετε στα αρχεία χρόνο, ιδιότητες, κ.α."
+msgstr "Τι να κάνετε όταν δεν μπορείτε να ορίσετε στα αρχεία χρόνο, χαρακτηριστικά, κ.α."
 
 #: tfilesystemcopymoveoperationoptionsui.gbfiletemplate.caption
 msgid "Use file template"
@@ -217,7 +221,7 @@ msgstr "Επαναφορά"
 
 #: tfrmattributesedit.caption
 msgid "Choose attributes"
-msgstr "Επιλογή ιδιοτήτων"
+msgstr "Επιλογή χαρακτηριστικών"
 
 #: tfrmattributesedit.cbarchive.caption
 msgctxt "TFRMATTRIBUTESEDIT.CBARCHIVE.CAPTION"
@@ -281,11 +285,11 @@ msgstr "Προσωρινά Αρχεία"
 
 #: tfrmattributesedit.gbntfsattributes.caption
 msgid "NTFS attributes"
-msgstr "NTFS ιδιότητες"
+msgstr "NTFS χαρακτηριστικά"
 
 #: tfrmattributesedit.gbwingeneral.caption
 msgid "General attributes"
-msgstr "Γενικές ιδιότητες"
+msgstr "Γενικά χαρακτηριστικά"
 
 #: tfrmattributesedit.lblattrbitsstr.caption
 msgctxt "TFRMATTRIBUTESEDIT.LBLATTRBITSSTR.CAPTION"
@@ -1497,7 +1501,7 @@ msgstr "Τιμή"
 #: tfrmfileproperties.tsattributes.caption
 msgctxt "TFRMFILEPROPERTIES.TSATTRIBUTES.CAPTION"
 msgid "Attributes"
-msgstr "Ιδιότητες"
+msgstr "Χαρακτηριστικά"
 
 #: tfrmfileproperties.tsplugins.caption
 msgctxt "tfrmfileproperties.tsplugins.caption"
@@ -1832,7 +1836,7 @@ msgstr "Εύρεση Δεδομένων"
 #: tfrmfinddlg.lblattributes.caption
 msgctxt "TFRMFINDDLG.LBLATTRIBUTES.CAPTION"
 msgid "Attri&butes"
-msgstr "Ιδιότητες"
+msgstr "Χαρακτηριστικά"
 
 #: tfrmfinddlg.lblencoding.caption
 msgctxt "TFRMFINDDLG.LBLENCODING.CAPTION"
@@ -2133,11 +2137,11 @@ msgstr "Υπολογισμός του Κατειλημμένου Χώρου"
 
 #: tfrmmain.actcallplatformfunctions.caption
 msgid "Call platform functions"
-msgstr ""
+msgstr "Κλήση λειτουργιών πλατφόρμας"
 
 #: tfrmmain.actcallplatformfunctions.hint
 msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
-msgstr ""
+msgstr "Κλήση λειτουργιών πλατφόρμας (η λειτουργία προς κλήση προσδιορίζεται με την παράμετρο 'func')"
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2518,7 +2522,7 @@ msgstr "Ανάποδη σειρά στο αριστερό πάνελ"
 
 #: tfrmmain.actleftsortbyattr.caption
 msgid "Sort left panel by &Attributes"
-msgstr "Ταξινόμηση αριστερού πάνελ κατά Ιδιότητες"
+msgstr "Ταξινόμηση αριστερού πάνελ κατά Χαρακτηριστικά"
 
 #: tfrmmain.actleftsortbydate.caption
 msgid "Sort left panel by &Date"
@@ -2793,7 +2797,7 @@ msgstr "Επαναφορά σειράς στο δεξιό πάνελ"
 
 #: tfrmmain.actrightsortbyattr.caption
 msgid "Sort right panel by &Attributes"
-msgstr "Ταξινόμηση δεξιού πάνελ κατά Ιδιότητες"
+msgstr "Ταξινόμηση δεξιού πάνελ κατά Χαρακτηριστικά"
 
 #: tfrmmain.actrightsortbydate.caption
 msgid "Sort right panel by &Date"
@@ -2862,7 +2866,7 @@ msgstr "Όλες οι καρτέλες Κλειδωμένες με ελεύθε�
 #: tfrmmain.actsetfileproperties.caption
 msgctxt "TFRMMAIN.ACTSETFILEPROPERTIES.CAPTION"
 msgid "Change &Attributes..."
-msgstr "Αλλαγή Ιδιοτήτων..."
+msgstr "Αλλαγή Χαρακτηριστικών..."
 
 #: tfrmmain.actsetsortmode.caption
 msgid "Set Sort Mode"
@@ -2922,7 +2926,7 @@ msgstr "Εμφάνιση λίστας όλων των ανοικτών καρτ�
 
 #: tfrmmain.actsortbyattr.caption
 msgid "Sort by &Attributes"
-msgstr "Κατάταξη κατά Ιδιότητες"
+msgstr "Κατάταξη κατά Χαρακτηριστικά"
 
 #: tfrmmain.actsortbydate.caption
 msgid "Sort by &Date"
@@ -3447,7 +3451,7 @@ msgstr "Αγνόηση χρήσης τονισμού και διφθόγγων"
 
 #: tfrmmaskinputdlg.lblattributes.caption
 msgid "Attri&butes:"
-msgstr "Ιδιότητες:"
+msgstr "Χαρακτηριστικά:"
 
 #: tfrmmaskinputdlg.lblprompt.caption
 msgid "Input Mask:"
@@ -4147,7 +4151,7 @@ msgstr "Εμφάνιση σαν κανονικά αρχεία"
 
 #: tfrmoptionsarchivers.ckbarchiverunixfileattributes.caption
 msgid "Uni&x file attributes"
-msgstr "Ιδιότητες αρχείου Unix"
+msgstr "Χαρακτηριστικά αρχείου Unix"
 
 #: tfrmoptionsarchivers.ckbarchiverunixpath.caption
 msgid "&Unix path delimiter \"/\""
@@ -4155,7 +4159,7 @@ msgstr "Unix οριοθέτης διαδρομής \"/\""
 
 #: tfrmoptionsarchivers.ckbarchiverwindowsfileattributes.caption
 msgid "Windows &file attributes"
-msgstr "Ιδιότητες αρχείου Windows"
+msgstr "Χαρακτηριστικά αρχείου Windows"
 
 #: tfrmoptionsarchivers.ckbarchiverwindowspath.caption
 msgid "Windows path deli&miter \"\\\""
@@ -4285,7 +4289,7 @@ msgstr "Γενικά"
 #: tfrmoptionsautorefresh.cbwatchattributeschange.caption
 msgctxt "TFRMOPTIONSAUTOREFRESH.CBWATCHATTRIBUTESCHANGE.CAPTION"
 msgid "When &size, date or attributes change"
-msgstr "Όταν μέγεθος, ημερομηνία ή ιδιότητες αλλάζουν"
+msgstr "Όταν μέγεθος, ημερομηνία ή χαρακτηριστικά αλλάζουν"
 
 #: tfrmoptionsautorefresh.cbwatchexcludedirs.caption
 msgctxt "TFRMOPTIONSAUTOREFRESH.CBWATCHEXCLUDEDIRS.CAPTION"
@@ -4412,7 +4416,7 @@ msgstr "Διαγραμμένα:"
 
 #: tfrmoptionscolors.lbldirselection.caption
 msgid "Directory Selection:"
-msgstr ""
+msgstr "Επιλογή Καταλόγου:"
 
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
@@ -5564,7 +5568,7 @@ msgstr "Επαναφορά"
 
 #: tfrmoptionseditorcolors.bvlattributesection.caption
 msgid "Element Attributes"
-msgstr "Ιδιότητες Στοιχείων"
+msgstr "Χαρακτηριστικά Στοιχείων"
 
 #: tfrmoptionseditorcolors.foregroundlabel.caption
 msgctxt "tfrmoptionseditorcolors.foregroundlabel.caption"
@@ -6211,11 +6215,11 @@ msgstr "Λειτουργία διαγραφής"
 
 #: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
 msgid "Delete hidden/system files"
-msgstr ""
+msgstr "Διαγραφή κρυφών αρχείων/αρχείων συστήματος"
 
 #: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
 msgid "Delete read-only files"
-msgstr ""
+msgstr "Διαγραφή αρχείων μόνο προς ανάγνωση"
 
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgid "Dele&te to recycle bin (Shift key reverses this setting)"
@@ -6438,7 +6442,7 @@ msgstr "Ταξινόμηση"
 
 #: tfrmoptionsfilesviews.lbl1k.caption
 msgid "1K ="
-msgstr ""
+msgstr "1K ="
 
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
@@ -6506,11 +6510,11 @@ msgstr "Μετακίνηση ενημερωμένων αρχείων:"
 
 #: tfrmoptionsfilesviews.rb1000.caption
 msgid "1000"
-msgstr ""
+msgstr "1000"
 
 #: tfrmoptionsfilesviews.rb1024.caption
 msgid "1024"
-msgstr ""
+msgstr "1024"
 
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
@@ -6575,7 +6579,7 @@ msgstr "Φίλτρο σε στυλ Windows όταν σημειώνονται α�
 #: tfrmoptionsfilesviewscomplement.chkmarkmaskshowattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.chkmarkmaskshowattribute.caption"
 msgid "Use an independent attribute filter in mask input dialog each time"
-msgstr "Χρήση ενός ανεξάρτητου φίλτρου ιδιοτήτων, στο διάλογο εισαγωγής μάσκας, κάθε φορά"
+msgstr "Χρήση ενός ανεξάρτητου φίλτρου χαρακτηριστικού, στο διάλογο εισαγωγής μάσκας, κάθε φορά"
 
 #: tfrmoptionsfilesviewscomplement.gbmarking.caption
 msgctxt "tfrmoptionsfilesviewscomplement.gbmarking.caption"
@@ -6585,7 +6589,7 @@ msgstr "Σήμανση/ Κατάργηση σήμανσης εγγραφών"
 #: tfrmoptionsfilesviewscomplement.lbattributemask.caption
 msgctxt "tfrmoptionsfilesviewscomplement.lbattributemask.caption"
 msgid "Default attribute mask value to use:"
-msgstr "Προκαθορισμένη τιμή ιδιότητας μάσκας προς χρήση:"
+msgstr "Προκαθορισμένη τιμή χαρακτηριστικού μάσκας προς χρήση:"
 
 #: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
 msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
@@ -6613,7 +6617,7 @@ msgstr "Χρώματα Τύπων Αρχείων (ταξινόμηση κατά 
 
 #: tfrmoptionsfiletypescolors.lblcategoryattr.caption
 msgid "Category a&ttributes:"
-msgstr "Ιδιότητες Κατηγοριών:"
+msgstr "Χαρακτηριστικά κατηγοριών:"
 
 #: tfrmoptionsfiletypescolors.lblcategorycolor.caption
 msgid "Category co&lor:"
@@ -7449,7 +7453,7 @@ msgstr "Ονομασία αρχείου"
 #: tfrmoptionspluginswdx.lblplugindescription.caption
 msgctxt "tfrmoptionspluginswdx.lblplugindescription.caption"
 msgid "Content plu&gins allow one to display extended file details like mp3 tags or image attributes in file lists, or use them in search and multi-rename tool"
-msgstr "Τα πρόσθετα περιεχομένου επιτρέπουν την εμφάνιση επιπλέον λεπτομερειών του αρχείου όπως mp3 tags ή ιδιότητες εικόνας στις λίστες αρχείων, ή χρήση τους στην αναζήτηση και στο εργαλείο μετονομασίας πολλών"
+msgstr "Τα πρόσθετα περιεχομένου επιτρέπουν την εμφάνιση επιπλέον λεπτομερειών του αρχείου όπως mp3 tags ή χαρακτηριστικών εικόνας στις λίστες αρχείων, ή χρήση τους στην αναζήτηση και στο εργαλείο μετονομασίας πολλών"
 
 #: tfrmoptionspluginswdx.stgplugins.columns[0].title.caption
 msgctxt "tfrmoptionspluginswdx.stgplugins.columns[0].title.caption"
@@ -7615,7 +7619,7 @@ msgstr "Εμφάνιση πάντοτε γράμματος οδηγού στον
 
 #: tfrmoptionstabs.cbtabsunavailablemarker.caption
 msgid "Mark unavailable path in tab title with &a question mark ?"
-msgstr ""
+msgstr "Σημείωση μη διαθέσιμης διαδρομής στον τίτλο καρτέλας με &ένα ερωτηματικό ;"
 
 #: tfrmoptionstabs.gbtabs.caption
 msgctxt "TFRMOPTIONSTABS.GBTABS.CAPTION"
@@ -8568,7 +8572,7 @@ msgstr "Ιδιότητες συμπιεσμένου αρχείου"
 
 #: tfrmpackinfodlg.lblattributes.caption
 msgid "Attributes:"
-msgstr "Ιδιότητες:"
+msgstr "Χαρακτηριστικά:"
 
 #: tfrmpackinfodlg.lblcompressionratio.caption
 msgid "Compression ratio:"
@@ -8795,22 +8799,22 @@ msgstr "2."
 #: tfrmselectfileproperties.chkattributes.caption
 msgctxt "tfrmselectfileproperties.chkattributes.caption"
 msgid "File &attributes"
-msgstr ""
+msgstr "Χαρακτηριστικά αρχείου"
 
 #: tfrmselectfileproperties.chkpermissions.caption
 msgctxt "tfrmselectfileproperties.chkpermissions.caption"
 msgid "&Permissions /  Ownership"
-msgstr ""
+msgstr "Άδειες /  Ιδιοκτησία"
 
 #: tfrmselectfileproperties.chktime.caption
 msgctxt "tfrmselectfileproperties.chktime.caption"
 msgid "&Timestamp (date+time)"
-msgstr ""
+msgstr "Χρονοσήμανση (ημερομηνία και ώρα)"
 
 #: tfrmselectfileproperties.chkxattributes.caption
 msgctxt "tfrmselectfileproperties.chkxattributes.caption"
 msgid "&Extended attributes"
-msgstr ""
+msgstr "Εκτεταμένα χαρακτηριστικά"
 
 #: tfrmselectpathrange.buttonpanel.cancelbutton.caption
 msgctxt "tfrmselectpathrange.buttonpanel.cancelbutton.caption"
@@ -8914,22 +8918,22 @@ msgstr "Ακύρωση"
 #: tfrmsetfileproperties.btnloadadv.caption
 msgctxt "tfrmsetfileproperties.btnloadadv.caption"
 msgid "Advanced(&0)..."
-msgstr ""
+msgstr "Για προχωρημένους(&0)..."
 
 #: tfrmsetfileproperties.btnloadfromclipboard.caption
 msgctxt "tfrmsetfileproperties.btnloadfromclipboard.caption"
 msgid "First file in clipboard(&3)"
-msgstr ""
+msgstr "Το πρώτο αρχείο στο πρόχειρο(&3)"
 
 #: tfrmsetfileproperties.btnloadfromsource.caption
 msgctxt "tfrmsetfileproperties.btnloadfromsource.caption"
 msgid "File under cursor in active panel (source)(&1)"
-msgstr ""
+msgstr "Το αρχείο κάτω από τον κέρσορα στο ενεργό πάνελ (πηγή)(&1)"
 
 #: tfrmsetfileproperties.btnloadfromtarget.caption
 msgctxt "tfrmsetfileproperties.btnloadfromtarget.caption"
 msgid "File in target(&2)"
-msgstr ""
+msgstr "Αρχείο στον στόχο(&2)"
 
 #: tfrmsetfileproperties.btnok.caption
 msgctxt "TFRMSETFILEPROPERTIES.BTNOK.CAPTION"
@@ -8939,7 +8943,7 @@ msgstr "&OK"
 #: tfrmsetfileproperties.caption
 msgctxt "TFRMSETFILEPROPERTIES.CAPTION"
 msgid "Change attributes"
-msgstr "Αλλαγή Ιδιοτήτων"
+msgstr "Αλλαγή χαρακτηριστικών"
 
 #: tfrmsetfileproperties.cbsgid.caption
 msgctxt "TFRMSETFILEPROPERTIES.CBSGID.CAPTION"
@@ -8998,7 +9002,7 @@ msgstr "Σύστημα"
 #: tfrmsetfileproperties.gbloadattributes.caption
 msgctxt "tfrmsetfileproperties.gbloadattributes.caption"
 msgid "Load attributes from"
-msgstr ""
+msgstr "Φόρτωση χαρακτηριστικών από"
 
 #: tfrmsetfileproperties.gbtimesamp.caption
 msgid "Timestamp properties"
@@ -9091,12 +9095,12 @@ msgstr " "
 
 #: tfrmsetfilepropertiesadvload.gbloadattributes.caption
 msgid "Load these attributes"
-msgstr ""
+msgstr "Φόρτωση αυτών των χαρακτηριστικών"
 
 #: tfrmsetfilepropertiesadvload.rgloadfrom.caption
 msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
 msgid "Load attributes from"
-msgstr ""
+msgstr "Φόρτωση χαρακτηριστικών από"
 
 #: tfrmsortanything.btnsort.caption
 msgid "&Sort"
@@ -9251,11 +9255,11 @@ msgstr "Όνομα Δεσμού"
 
 #: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
 msgid "Copy file properties -> (left to right)..."
-msgstr ""
+msgstr "Αντιγραφή ιδιοτήτων αρχείου -> (από αριστερά στα δεξιά )..."
 
 #: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
 msgid "Copy file properties <- (right to left)..."
-msgstr ""
+msgstr "Αντιγραφή ιδιοτήτων αρχείου -> (από δεξιά στα αριστερά)..."
 
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
@@ -9340,7 +9344,7 @@ msgstr "ανα περιεχόμενο"
 
 #: tfrmsyncdirsdlg.chkemptydir.caption
 msgid "empty directories"
-msgstr ""
+msgstr "κενοί κατάλογοι"
 
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
@@ -9439,7 +9443,7 @@ msgstr "μονά"
 
 #: tfrmsyncdirsdlg.sbunknown.caption
 msgid "?"
-msgstr ""
+msgstr ";"
 
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
@@ -9456,20 +9460,20 @@ msgstr "Επιβεβαίωση αντικαταστημένων"
 
 #: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
 msgid "Left: Delete all empty directories"
-msgstr ""
+msgstr "Αριστερά: Διαγραφή όλων των άδειων καταλόγων"
 
 #: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
 msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
 msgid "Right: Delete all empty directories"
-msgstr ""
+msgstr "Δεξιά: Διαγραφή όλων των κενών καταλόγων"
 
 #: tfrmsyncdirsperformdlg.chkverify.caption
 msgid "Verify"
-msgstr ""
+msgstr "Επαλήθευση"
 
 #: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
 msgid "Copy these file properties:"
-msgstr ""
+msgstr "Αντιγραφή αυτών των ιδιοτήτων αρχείου:"
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
@@ -10258,7 +10262,7 @@ msgstr "για τη διαγραφή αυτού του αντικειμένου:
 
 #: uadministrator.rselevationrequiredgetattributes
 msgid "to get attributes of this object:"
-msgstr "για λήψη ιδιοτήτων αυτού του αντικειμένου:"
+msgstr "για λήψη χαρακτηριστικών αυτού του αντικειμένου:"
 
 #: uadministrator.rselevationrequiredhardlink
 msgid "to create this hard link:"
@@ -10274,7 +10278,7 @@ msgstr "για τη μετονομασία αυτού του αντικειμέ�
 
 #: uadministrator.rselevationrequiredsetattributes
 msgid "to set attributes of this object:"
-msgstr "για το καθορισμό ιδιοτήτων αυτού του αντικειμένου:"
+msgstr "για το καθορισμό χαρακτηριστικών αυτού του αντικειμένου:"
 
 #: uadministrator.rselevationrequiredsymlink
 msgid "to create this symbolic link:"
@@ -10948,7 +10952,7 @@ msgstr "Αρχεία Διαμόρφωσης .xml"
 #: ulng.rsfindconfirmafteraddtostash
 #, object-pascal-format
 msgid "%d files/directories have been added. Close the search window and open %s now?"
-msgstr ""
+msgstr "%d αρχεία/κατάλογοι έχουν προστεθεί. Κλείσιμο του παραθύρου αναζήτησης και άνοιγμα του %s τώρα;"
 
 #: ulng.rsfinddefinetemplate
 msgid "Define template"
@@ -11075,7 +11079,7 @@ msgstr "Πρόσβαση ημερομηνίας/ώρας"
 #: ulng.rsfuncattr
 msgctxt "ulng.rsfuncattr"
 msgid "Attributes"
-msgstr "Ιδιότητες"
+msgstr "Χαρακτηριστικά"
 
 #: ulng.rsfunccomment
 msgctxt "ulng.rsfunccomment"
@@ -12002,7 +12006,7 @@ msgstr "Αδύνατη η αποθήκευση αρχείου"
 #: ulng.rsmsgerrsetattribute
 #, object-pascal-format
 msgid "Can not set attributes for \"%s\""
-msgstr "Αδυναμία καθορισμού ιδιοτήτων για \"%s\""
+msgstr "Αδυναμία καθορισμού χαρακτηριστικών για \"%s\""
 
 #: ulng.rsmsgerrsetdatetime
 #, object-pascal-format
@@ -12022,7 +12026,7 @@ msgstr "Αδυναμία ορισμού αδειών για \"%s\""
 #: ulng.rsmsgerrsetxattribute
 #, object-pascal-format
 msgid "Can not set extended attributes for \"%s\""
-msgstr "Αδυναμία καθορισμού εκτεταμένων ιδιοτήτων για %s"
+msgstr "Αδυναμία καθορισμού εκτεταμένων χαρακτηριστικών για %s"
 
 #: ulng.rsmsgerrsmallbuf
 msgid "Buffer too small"

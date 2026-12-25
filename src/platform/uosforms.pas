@@ -26,7 +26,7 @@ unit uOSForms;
 interface
 
 uses
-  LCLType, LMessages, Forms, Classes, SysUtils, Controls,
+  LCLType, LMessages, Forms, Classes, SysUtils, Controls, LCLVersion,
   uGlobs, uShellContextMenu, uDrive, uFile, uFileSource;
 
 type
@@ -127,12 +127,19 @@ function GetWindowHandle(AHandle: HWND): HWND; overload;
 procedure CopyNetNamesToClip;
 procedure MapNetworkDrive;
 function DarkStyle: Boolean;
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+{en
+   Update the text color of the menu bar and of the tabs after a theme change.
+   Workaround: the LCL sets both only once, so they don't follow a palette change.
+}
+procedure UpdateThemeColors(Form: TCustomForm);
+{$ENDIF}
 
 implementation
 
 uses
   ExtDlgs, LCLProc, Menus, Dialogs, Graphics, InterfaceBase, WSForms, LCLIntf,
-  LCLVersion, fMain, uConnectionManager, uShowMsg, uLng, uDCUtils, uDebug
+  fMain, uConnectionManager, uShowMsg, uLng, uDCUtils, uDebug
   {$IF DEFINED(MSWINDOWS)}
   , LCLStrConsts, ComObj, ActiveX, DCOSUtils, uOSUtils, uFileSystemFileSource
   , uTotalCommander, FileUtil, Windows, ShlObj, uShlObjAdditional
@@ -166,10 +173,10 @@ uses
     , qt4, qtwidgets
     {$ENDIF}
     {$IF DEFINED(LCLQT5)}
-    , qt5, qtwidgets, qtint
+    , qt5, qtwidgets, qtint, ComCtrls
     {$ENDIF}
     {$IF DEFINED(LCLQT6)}
-    , qt6, qtwidgets, qtint
+    , qt6, qtwidgets, qtint, ComCtrls
     {$ENDIF}
     {$IF DEFINED(LCLGTK2)}
     , Gtk2,  Glib2, Themes
@@ -1077,6 +1084,54 @@ end;
 {$ELSE}
 begin
   Result:= not ColorIsLight(ColorToRGB(clWindow));
+end;
+{$ENDIF}
+
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+procedure UpdateThemeColors(Form: TCustomForm);
+var
+  AColor: TQColor;
+
+  procedure UpdateTabs(Control: TWinControl);
+  var
+    Index: Integer;
+  begin
+    if (Control is TPageControl) and Control.HandleAllocated then
+    begin
+      with TPageControl(Control) do
+      for Index:= 0 to PageCount - 1 do
+      begin
+        // With an invalid color the tab uses the
+        // foreground role of the tab bar
+        if Pages[Index].Font.Color = clDefault then
+          TQtTabWidget(Handle).TabBar.SetTabFontColor(Pages[Index].PageIndex, AColor);
+      end;
+    end;
+    for Index:= 0 to Control.ControlCount - 1 do
+    begin
+      if Control.Controls[Index] is TWinControl then
+        UpdateTabs(TWinControl(Control.Controls[Index]));
+    end;
+  end;
+
+var
+  AMenuBar: TQtMenuBar;
+begin
+  if not Form.HandleAllocated then Exit;
+
+  AMenuBar:= TQtMainWindow(Form.Handle).MenuBar;
+  if Assigned(AMenuBar) then
+  begin
+    AMenuBar.Palette.ReloadPaletteBegin;
+    try
+      AMenuBar.setDefaultColor(dctFont);
+    finally
+      AMenuBar.Palette.ReloadPaletteEnd;
+    end;
+  end;
+
+  FillChar(AColor, SizeOf(AColor), 0);
+  UpdateTabs(Form);
 end;
 {$ENDIF}
 

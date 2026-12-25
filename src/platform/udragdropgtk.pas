@@ -109,7 +109,11 @@ type
 implementation
 
 uses
-  uClipboard;     // URI handling
+  uClipboard            // URI handling
+{$IF DEFINED(XDG)}
+  , uFileTransferPortal
+{$ENDIF}
+  ;
 
 {$IF DEFINED(LCLGTK3)}
 function gdk_drag_context_get_actions(context: PGdkDragContext): TGdkDragAction; cdecl; external LazGdk3_library;
@@ -119,15 +123,29 @@ procedure gtk_drag_dest_set(widget: PGtkWidget; flags: TGtkDestDefaults; targets
 function gtk_drag_begin_with_coordinates(widget: PGtkWidget; targets: PGtkTargetList; actions: TGdkDragAction; button: gint; event: PGdkEvent; x: gint; y: gint): PGdkDragContext; cdecl; external LazGtk3_library;
 {$ENDIF}
 
+{$IF DEFINED(XDG)}
+const
+  portalMime = portalFileTransferMime;
+{$ENDIF}
+
 type
   // Order of these should be the same as in Targets array.
-  TTargetId = (tidTextUriList, tidTextPlain);
+  TTargetId = (
+{$IF DEFINED(XDG)}
+            tidPortalMime,
+{$ENDIF}
+            tidTextUriList, tidTextPlain);
 
 var
-  Targets: array [0..1] of TGtkTargetEntry
+  Targets: array [0..Ord(High(TTargetId))] of TGtkTargetEntry
       // 'info' field is a unique target id
-      // Uri-list should be first so it can be catched before other targets, if available.
-    = ((target: uriListMime  ; flags: 0; info:LongWord(tidTextUriList)),
+    = (
+{$IF DEFINED(XDG)}
+       // Should be offered before other targets
+       (target: portalMime   ; flags: 0; info:LongWord(tidPortalMime)),
+{$ENDIF}
+       // Uri-list should be before plain/text target
+       (target: uriListMime  ; flags: 0; info:LongWord(tidTextUriList)),
        (target: textPlainMime; flags: 0; info:LongWord(tidTextPlain)));
 
   // True, if the user is already dragging inside the target control.
@@ -413,6 +431,11 @@ begin
 
   case TTargetId(info) of
 
+{$IF DEFINED(XDG)}
+    tidPortalMime:
+      dataString := FileTransferRegister(DragDropSource.GetFileNamesList);
+{$ENDIF}
+
     tidTextUriList:
       dataString := FormatUriList(DragDropSource.GetFileNamesList);
 
@@ -538,6 +561,22 @@ begin
 
     // 'info' denotes which target was matched by gtk_drag_get_data
     case TTargetId(info) of
+
+{$IF DEFINED(XDG)}
+      tidPortalMime:
+        begin
+          FileNamesList := TStringList.Create;
+          try
+            if FileTransferRetrieve(Trim(uriList), FileNamesList) then
+            begin
+              Result := DragDropTarget.GetDropEvent()(FileNamesList, DropEffect, CursorPosition);
+              Exit;
+            end;
+          finally
+            FreeAndNil(FileNamesList);
+          end;
+        end;
+{$ENDIF}
 
       tidTextUriList:
         uriList := Trim(uriList);

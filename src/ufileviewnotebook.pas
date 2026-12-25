@@ -129,10 +129,7 @@ type
 
   TFileViewNotebook = class(TPageControl)
   protected
-    FFileViewInMainThread: TFileView;
-    FNewPageResultInMainThread: TFileViewPage;
-    procedure doNewPageInMainThread;
-
+    procedure doNewPageInMainThread(const param: TObject);
   private
     FNotebookSide: TFilePanelSelect;
     FStartDrag: Boolean;
@@ -164,6 +161,7 @@ type
 
 {$IF DEFINED(LCLWIN32)}
     procedure PaintWindow(DC: HDC); override;
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
 {$ENDIF}
 
   public
@@ -215,6 +213,7 @@ uses
   LCLIntf,
   LazUTF8,
   uGlobs,
+  uThreadCoordinator,
   uColumnsFileView,
   uFileSource
   {$IF DEFINED(LCLGTK2)}
@@ -410,7 +409,8 @@ begin
   if ComponentCount > 0 then
   begin
     aComponent := Components[0];
-    aComponent.Free;
+    self.RemoveComponent(aComponent);
+    TFileView(aComponent).safeFree;
   end;
 
   if Assigned(aFileView) then
@@ -561,18 +561,28 @@ begin
     Result := nil;
 end;
 
-procedure TFileViewNotebook.doNewPageInMainThread;
+type
+  TMTNewPageParam = class
+    CloneFromView: TFileView;
+    ret: TFileViewPage;
+  end;
+
+procedure TFileViewNotebook.doNewPageInMainThread(const param: TObject);
+var
+  npParam: TMTNewPageParam absolute param;
 begin
-  FNewPageResultInMainThread:= self.NewPage(FFileViewInMainThread);
+  npParam.ret:= self.NewPage(npParam.CloneFromView);
 end;
 
 function TFileViewNotebook.NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
+var
+  npParam: TMTNewPageParam;
 begin
-  FFileViewInMainThread:= CloneFromView;
-  TThread.Synchronize(nil, @doNewPageInMainThread);
-  Result:= FNewPageResultInMainThread;
-  FFileViewInMainThread:= nil;
-  FNewPageResultInMainThread:= nil;
+  npParam:= TMTNewPageParam.Create;
+  npParam.CloneFromView:= CloneFromView;
+  TMTCoordinator.ui(@doNewPageInMainThread, npParam);
+  Result:= npParam.ret;
+  npParam.Free;
 end;
 
 procedure TFileViewNotebook.RemovePage(Index: Integer);
@@ -645,6 +655,24 @@ begin
     InflateRect(ARect, ScaleX(8, 96), 0);
     DrawThemeBackground(TWin32ThemeServices(ThemeServices).Theme[teToolBar], DC, TP_BUTTON, TS_CHECKED, ARect, nil);
   end;
+end;
+
+function TFileViewNotebook.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+begin
+  if (WheelDelta < 0) then
+  begin
+    if PageIndex = PageCount - 1 then
+      PageIndex:= 0
+    else
+      PageIndex:= PageIndex + 1;
+  end
+  else begin
+    if PageIndex = 0 then
+      PageIndex:= PageCount - 1
+    else
+      PageIndex:= PageIndex - 1;
+  end;
+  Result:= inherited DoMouseWheel(Shift, WheelDelta, MousePos);
 end;
 {$ENDIF}
 

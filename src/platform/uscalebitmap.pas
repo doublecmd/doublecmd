@@ -23,7 +23,7 @@ function ScaleImage32Available(Src: TRasterImage): Boolean;
 begin
   with TRawAccess(Src).GetRawImageDescriptionPtr^ do
   begin
-    Result:= (Depth = 32) and (Depth = BitsPerPixel);
+    Result:= (Depth = 32) and (Depth = BitsPerPixel) and (AlphaPrec > 0);
   end;
 end;
 

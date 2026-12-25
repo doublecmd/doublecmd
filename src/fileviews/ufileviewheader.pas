@@ -133,10 +133,7 @@ begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-
-    FActiveFileAtLoadProcessFinished:= dirNameToSelect;
-    FFileView.OnLoadProcessFinishedCallback:= @self.callSetActiveFileAtLoadProcessFinished;
-    FFileView.SetCurrentPathInNewThread(selectedDir);
+    FFileView.SetCurrentPathInNewThread(selectedDir, dirNameToSelect);
   end
   else
     tmViewHistoryMenu.Enabled:=TRUE; //Let's start timer. If it's a double-click, we'll abort timer otherwise we'll show history as before but 250ms later.
@@ -219,7 +216,7 @@ begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-    FFileView.SetActiveFile(dirNameToSelect);
+    FFileView.SetActiveFilename(dirNameToSelect);
   end;
 end;
 

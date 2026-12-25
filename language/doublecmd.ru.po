@@ -80,6 +80,10 @@ msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Копировать дат&у/время"
 
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr "Копировать во все выделенные папки/ссылки"
+
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
 msgstr "Исп&равлять ссылки"
@@ -9388,7 +9392,7 @@ msgstr "&игнорировать дату"
 
 #: tfrmsyncdirsdlg.chkonlyselected.caption
 msgid "only selected"
-msgstr "&Выделенные"
+msgstr "&выделенные"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
 msgid "subdirs"

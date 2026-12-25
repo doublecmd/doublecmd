@@ -3,7 +3,7 @@ unit WfxPlugin;    { Plugin definitions version 2.0 }
 interface
 
 uses
-  SysUtils {$IFDEF MSWINDOWS}, Windows{$ENDIF};
+  SysUtils {$IFDEF MSWINDOWS}, Windows{$ELSE}, BaseUnix{$ENDIF};
 
 { ids for FsGetFile }
 
@@ -30,6 +30,8 @@ const FS_FILE_OK=0;
       FS_EXEC_YOURSELF=-1;
 
       FS_EXEC_SYMLINK=-2;
+
+      FS_EXEC_UI=-1000;
 
       FS_COPYFLAGS_OVERWRITE=1;
 
@@ -179,12 +181,21 @@ const FS_BITMAP_NONE=0;
 
       BG_ASK_USER=4;  { Plugin requires separate connection for background transfers -> ask user first }
 
+      BG_LIST=$10000000; { Plugin supports listing in background (DC-specific) }
+
+      BG_EXECUTE=$20000000; { Plugin supports executing in backgounrd (DC-specific) }
+
 type
   { Unsigned integer with pointer size }
   THandle = {$IFDEF CPU64}QWord{$ELSE}LongWord{$ENDIF};
 
 const
   wfxInvalidHandle: THandle = THandle(-1);
+
+{ Error code for FsFindFirst: the directory exists, but it is empty.
+  Return wfxInvalidHandle and set this code right before the exit:
+  Windows - SetLastError, Unix - errno of the C library (fpsetCerrno from the InitC unit) }
+  ERROR_NO_MORE_FILES = {$IFDEF MSWINDOWS}Windows.ERROR_NO_MORE_FILES{$ELSE}ESysEISDIR{$ENDIF};
 
 { Some Windows specific stuff }
 

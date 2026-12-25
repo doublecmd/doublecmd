@@ -725,6 +725,11 @@ begin
 end;
 {$ELSE}
 begin
+  if (Length(Str) > 1) then
+  begin
+    if (Str[1] = '"') and (Str[Length(Str)] = '"') then
+      Exit(Str);
+  end;
   if Pos(#32, Str) <> 0 then
     Result := QuoteDouble(Str)
   else

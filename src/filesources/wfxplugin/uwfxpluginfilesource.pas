@@ -54,8 +54,6 @@ type
 
   TWfxPluginFileSource = class(TFileSource, IWfxPluginFileSource)
   private
-    procedure doLoadModuleInMainThread;
-  private
     FModuleFileName,
     FPluginRootName: String;
     FWFXModule: TWFXModule;
@@ -481,15 +479,7 @@ begin
   FCallbackDataClass:= nil;
   FModuleFileName:= aModuleFileName;
   FPluginRootName:= aPluginRootName;
-
-  // it’s quite strange — `LoadModule()` must be called from the Main Thread,
-  // otherwise subsequent calls to `FsExtractCustomIconW` will cause a crash.
-  // however, `dlopen`/`GetProcAddress()` that `LoadModule()` is based on
-  // does not need to be called in the Main Thread.
-  // moreover, when not loading on the Main Thread, it appears to be the only one
-  // in WFX that fails to work correctly.
-  // the cause has not been identified yet, we have to run on the Main Thread.
-  TThread.Synchronize(nil, @self.doLoadModuleInMainThread);
+  FWfxModule:= gWFXPlugins.LoadModule(FModuleFileName);
 
   if not Assigned(FWfxModule) then
     raise EFileSourceException.Create('Cannot load WFX module ' + FModuleFileName);
@@ -550,13 +540,13 @@ function TWfxPluginFileSource.FileSystemEntryExists(
   // faster
   // return True: the directory exists and it's not empty directories
   // return False: no entry / empty directory / regular file
-  function notEmptyDirExists: Boolean;
+  function notEmptyDirExists(out errorCode: Integer): Boolean;
   var
     findData: TWfxFindData;
     handle: THandle;
   begin
     Result:= False;
-    handle:= WfxModule.WfxFindFirst(Path, findData);
+    handle:= WfxModule.WfxFindFirst(Path, findData, errorCode);
     if handle = wfxInvalidHandle then
       Exit;
     WfxModule.FsFindClose(handle);
@@ -589,8 +579,17 @@ function TWfxPluginFileSource.FileSystemEntryExists(
     end;
   end;
 
+  // connections in the plugin root are not marked as directories,
+  // so an empty connection can be recognized by the error code only
+  function isEmptyConnection(const errorCode: Integer): Boolean;
+  begin
+    Result:= (errorCode = ERROR_NO_MORE_FILES) and
+             (DCStrUtils.GetParentDir(Path) = PathDelim);
+  end;
+
 var
   exists: Boolean;
+  errorCode: Integer = 0;
   f: TFile = nil;
 begin
   Result:= TFileSourceExistsResult.notExist;
@@ -608,14 +607,14 @@ begin
   // note: notEmptyDirExists() should run much faster than getFile()
   exists:= False;
   if TFileSourceExistsOption.needDir in Options then
-    exists:= notEmptyDirExists();
+    exists:= notEmptyDirExists(errorCode);
 
   if NOT exists then
     f:= getFile;
 
   if NOT exists and Assigned(f) then begin
     if TFileSourceExistsOption.needDir in Options then
-      exists:= f.IsDirectory;
+      exists:= f.IsDirectory or isEmptyConnection(errorCode);
   end;
 
   if NOT exists and Assigned(f) then begin
@@ -780,11 +779,6 @@ end;
 function TWfxPluginFileSource.GetCurrentAddress: String;
 begin
   Result:= 'wfx://' + FPluginRootName;
-end;
-
-procedure TWfxPluginFileSource.doLoadModuleInMainThread;
-begin
-  FWFXModule := gWFXPlugins.LoadModule(FModuleFileName);
 end;
 
 function TWfxPluginFileSource.GetPluginNumber: LongInt;

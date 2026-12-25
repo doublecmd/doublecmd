@@ -158,6 +158,8 @@ type
 
   private
     Exts: TExts;
+    FModified: Boolean;
+    FSelectedIndex: Integer;
     FUpdatingControls: boolean;
     liveActionList: TActionList;
     actSelectFileType: TAction;
@@ -170,7 +172,7 @@ type
        Frees icon cached in lbFileTypes.Items.Objects[Index].
     }
     procedure FreeIcon(iIndex: integer);
-    procedure SetIconFileName(const sFileName: string);
+    procedure SetIconFileName;
     procedure SetMinimumSize;
 
   protected
@@ -209,6 +211,7 @@ const
 procedure TfrmOptionsFileAssoc.Init;
 begin
   inherited Init;
+  FSelectedIndex:= -1;
   Exts := TExts.Create;
   FUpdatingControls := False;
   btnIconSelectFilename.Hint := sbtnIcon.Hint;
@@ -325,6 +328,10 @@ function TfrmOptionsFileAssoc.Save: TOptionsEditorSaveFlags;
 var
   iExt: integer;
 begin
+  if FModified then
+  begin
+    SetIconFileName;
+  end;
   Exts.SaveXMLFile;
   gExts.Clear;
   gExts.Load;
@@ -665,7 +672,10 @@ var
   ExtCommand: TExtAction;
   bmpTemp: TBitmap = nil;
 begin
-  if (lbFileTypes.ItemIndex >= 0) and (lbFileTypes.ItemIndex < Exts.Count) then
+  if FModified then SetIconFileName;
+  FSelectedIndex:= lbFileTypes.ItemIndex;
+
+  if (FSelectedIndex >= 0) and (FSelectedIndex < Exts.Count) then
   begin
     lbActions.Items.Clear;
     Application.ProcessMessages;
@@ -673,7 +683,7 @@ begin
     Application.ProcessMessages;
     sbtnIcon.Glyph.Clear;
 
-    ExtCommand := Exts.Items[lbFileTypes.ItemIndex];
+    ExtCommand := Exts.Items[FSelectedIndex];
     lbExts.Items.Assign(ExtCommand.Extensions);
     if lbExts.Count > 0 then lbExts.ItemIndex := 0;
     for I := 0 to pred(ExtCommand.ActionList.Count) do
@@ -759,8 +769,11 @@ procedure TfrmOptionsFileAssoc.edIconFileNameKeyDown(Sender: TObject;
 begin
   if Key = VK_RETURN then
   begin
+    if not FUpdatingControls then
+    begin
+      SetIconFileName;
+    end;
     Key := 0;
-    edIconFileNameChange(edIconFileName);
   end;
 end;
 
@@ -931,7 +944,7 @@ begin
   if ShowOpenIconDialog(Self, sFileName) then
   begin
     edIconFileName.Text := GetFileAssocFilenameToSave(fameIcon, sFileName);
-    edIconFileNameChange(edIconFileName);
+    SetIconFileName;
   end;
 end;
 
@@ -1040,7 +1053,13 @@ end;
 procedure TfrmOptionsFileAssoc.edIconFileNameChange(Sender: TObject);
 begin
   if not FUpdatingControls then
-    SetIconFileName(edIconFileName.Text);
+  begin
+    if Length(edIconFileName.Text) = 0 then
+      SetIconFileName
+    else begin
+      FModified:= True;
+    end;
+  end;
 end;
 
 procedure TfrmOptionsFileAssoc.fneCommandAcceptFileName(Sender: TObject; var Value: String);
@@ -1285,12 +1304,16 @@ begin
 end;
 
 { TfrmOptionsFileAssoc.SetIconFileName }
-procedure TfrmOptionsFileAssoc.SetIconFileName(const sFileName: string);
+procedure TfrmOptionsFileAssoc.SetIconFileName;
 var
+  Index: Integer;
   bmpTemp: TBitmap;
-  Index: integer;
+  sFileName: String;
 begin
+  FModified:= False;
   sbtnIcon.Glyph.Clear;
+
+  sFileName:= edIconFileName.Text;
 
   if sFileName <> EmptyStr then
   begin
@@ -1310,7 +1333,7 @@ begin
     end;
   end;
 
-  Index := lbFileTypes.ItemIndex;
+  Index := FSelectedIndex;
 
   if (Index >= 0) and (Index < Exts.Count) then
   begin

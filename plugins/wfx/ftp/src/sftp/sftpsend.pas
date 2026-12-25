@@ -57,7 +57,7 @@ type
     function StoreFile(const FileName: string; Restore: Boolean): Boolean; override;
     function RetrieveFile(const FileName: string; FileSize: Int64; Restore: Boolean): Boolean; override;
   public
-    function FsFindFirstW(const Path: String; var FindData: TWin32FindDataW): Pointer; override;
+    function FsFindFirstW(const Path: String; var FindData: TWin32FindDataW; out IsEmpty: Boolean): Pointer; override;
     function FsFindNextW(Handle: Pointer; var FindData: TWin32FindDataW): BOOL; override;
     function FsFindClose(Handle: Pointer): Integer; override;
     function FsSetTime(const FileName: String; LastAccessTime, LastWriteTime: PFileTime): BOOL; override;
@@ -383,10 +383,11 @@ begin
   end;
 end;
 
-function TSftpSend.FsFindFirstW(const Path: String; var FindData: TWin32FindDataW): Pointer;
+function TSftpSend.FsFindFirstW(const Path: String; var FindData: TWin32FindDataW; out IsEmpty: Boolean): Pointer;
 var
   FindRec: PFindRec;
 begin
+  IsEmpty := False;
   Result := libssh2_sftp_opendir(FSFTPSession, PAnsiChar(Path));
   if (Result = nil) then
     PrintLastError
