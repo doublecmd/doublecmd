@@ -46,6 +46,7 @@ type
       function DropWhiteSpaces(Stream: TStream): AnsiChar;
       function ReadChar(Stream: TStream): AnsiChar;
       function ReadInteger(Stream: TStream): Integer;
+      function ReadBit(Stream: TStream): Byte;
       procedure ReadScanlineBuffer(Stream: TStream;p:Pbyte;Len:Integer);
     protected
       FMaxVal     : Cardinal;
@@ -132,6 +133,18 @@ begin
     s[Length(s)+1]:=ReadChar(Stream);
   until (s[0]=#7) or (s[Length(s)+1] in WhiteSpaces);
   Result:=StrToInt(s);
+end;
+
+function TDCReaderPNM.ReadBit(Stream : TStream) :Byte;
+
+begin
+{The pixels of a plain PBM file may follow each other without whitespace}
+  case DropWhiteSpaces(Stream) of
+    '0': Result:=0;
+    '1': Result:=1;
+    else
+      Raise Exception.Create('Invalid pixel value in PBM image.');
+  end;
 end;
 
 procedure TDCReaderPNM.ReadScanlineBuffer(Stream: TStream;p:Pbyte;Len:Integer);
@@ -253,7 +266,7 @@ begin
             bitsLeft := FWidth-(I shl 3)-1;
             if bitsLeft > 7 then bitsLeft := 7;
             for j:=0 to bitsLeft do
-              PB^:=PB^ or (ReadInteger(Stream) shl (7-j));
+              PB^:=PB^ or (ReadBit(Stream) shl (7-j));
             Inc(PB);
           end;
         end;
@@ -277,10 +290,22 @@ begin
           Inc(P)
           end;
         end;
-    4,5,6 : if FBufPos>=FBufLen then // still bytes in buffer?
+    4,5,6 : begin
+            if FBufPos>=FBufLen then // still bytes in buffer?
               Stream.ReadBuffer(FScanLine^,FScanLineSize)
             else
               ReadScanLineBuffer(Stream,FScanLine,FScanLineSize);
+            // Raw two-byte samples start with the most significant byte
+            if FMaxVal>255 then
+              begin
+              P:=PWord(FScanLine);
+              For I:=0 to (FScanLineSize div SizeOf(Word))-1 do
+                begin
+                P^:=BEtoN(P^);
+                Inc(P);
+                end;
+              end;
+            end;
     end;
 end;
 
@@ -303,7 +328,7 @@ Var
   function ScaleWord(W: Word):Word;
   begin
     if FMaxVal = 65535 then
-      Result := BEtoN(W)
+      Result := W
     else { Mimic the above with multiplications }
       Result := Int64(W*(FMaxVal+1) + W) * 65535 div Scale;
   end;
