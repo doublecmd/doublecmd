@@ -913,6 +913,8 @@ type
     procedure UpdateTreeViewPath;
     procedure UpdateTreeView;
     procedure UpdateDiskCount;
+    procedure UpdateDiskCountData;
+    procedure UpdateDiskCountUI;
     procedure UpdateSelectedDrives;
     procedure UpdateGUIFunctionKeys;
     procedure UpdateMainTitleBar;
@@ -1295,6 +1297,7 @@ begin
   OperationsManager.AddEventsListener([omevOperationAdded, omevOperationRemoved],
                                       @OperationManagerNotify);
 
+  UpdateDiskCountData;
   UpdateWindowView;
   gFavoriteTabsList.AssociatedMainMenuItem := mnuFavoriteTabs;
   gFavoriteTabsList.RefreshAssociatedMainMenu;
@@ -2216,7 +2219,7 @@ procedure TfrmMain.FormWindowStateChange(Sender: TObject);
 begin
   if FUpdateDiskCount and (WindowState <> wsMinimized) then
   begin
-    UpdateDiskCount;
+    UpdateDiskCountUI;
     FUpdateDiskCount:= False;
   end;
 
@@ -5284,6 +5287,12 @@ begin
 end;
 
 procedure TfrmMain.UpdateDiskCount;
+begin
+  UpdateDiskCountData;
+  UpdateDiskCountUI;
+end;
+
+procedure TfrmMain.UpdateDiskCountData;
 var
   I: Integer;
   Drive: PDrive;
@@ -5333,7 +5342,10 @@ begin
   Drive^.DriveLabel:= StripHotkey(actOpenVirtualFileSystemList.Caption);
   Drive^.FileSystem:= 'VFS';
   DrivesList.Add(Drive);
+end;
 
+procedure TfrmMain.UpdateDiskCountUI;
+begin
   // create drives drop down menu
   FDrivesListPopup.UpdateDrivesList(DrivesList);
 
@@ -6700,7 +6712,7 @@ begin
     end;
 
     // Create disk panels after assigning parent.
-    UpdateDiskCount; // Update list of showed drives
+    UpdateDiskCountUI; // Update list of showed drives
     (*/ Disk Panels *)
 
     FDrivesListPopup.UpdateView;
@@ -8352,13 +8364,15 @@ end;
 
 procedure TfrmMain.OnDriveWatcherEvent(EventType: TDriveWatcherEvent; const ADrive: PDrive);
 begin
-  // Update disk panel does not work correctly when main
+  UpdateDiskCountData;
+
+  // Update disk1 panel does not work correctly when main
   // window is minimized. So set FUpdateDiskCount flag instead
   // and update disk count later in WindowStateChange event
   if WindowState = wsMinimized then
     FUpdateDiskCount:= True
   else begin
-    UpdateDiskCount;
+    UpdateDiskCountUI;
   end;
 
   if (FrameLeft = nil) or (FrameRight = nil) then Exit;

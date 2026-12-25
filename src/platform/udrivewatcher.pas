@@ -223,10 +223,7 @@ end;
 { TDarwinDriveWatcher }
 
 procedure TDarwinDriveWatcher.handleAdded(const fullpath: String);
-var
-  drive: TDrive;
 begin
-  drive.Path:= fullpath;
   _drivePath:= fullpath;
   _timer.Interval:= 1*1000;
   _timer.Enabled:= True;
