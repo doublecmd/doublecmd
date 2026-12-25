@@ -725,6 +725,7 @@ type
       var FileView: TFileView): Boolean;
     procedure doFileSourceDefaultView(const objParam: TObject);
     procedure doFileSourceBackupView(const objParam: TObject);
+    procedure setPanelDriveFinished(const objParam: TObject);
   private
     { Private declarations }
     FMainSplitterPos: Double;
@@ -8202,6 +8203,27 @@ begin
                    (OperationsManager.OperationsCount > 0);
 end;
 
+type
+  TSetPanelDriveParam = class(TAsyncFileSystemEntryExistsParam)
+    drivePath: String;
+    activatePanel: Boolean;
+    panelSide: TFilePanelSelect;
+  end;
+
+procedure TfrmMain.setPanelDriveFinished(const objParam: TObject);
+var
+  param: TSetPanelDriveParam absolute objParam;
+begin
+  if param.exists then begin
+    SetFileSystemPath(TFileView(param.owner), param.path);
+  end else begin
+    SetFileSystemPath(TFileView(param.owner), param.drivePath);
+  end;
+
+  if param.activatePanel then
+    SetActiveFrame(param.panelSide);
+end;
+
 procedure TfrmMain.SetPanelDrive(aPanel: TFilePanelSelect; Drive: PDrive; ActivateIfNeeded: Boolean);
 var
   Index: Integer;
@@ -8209,6 +8231,23 @@ var
   DriveIndex: Integer;
   FoundPath: Boolean = False;
   aFileView, OtherFileView: TFileView;
+
+  procedure asyncCheckExistenceThenAction;
+  var
+    param: TSetPanelDriveParam;
+  begin
+    param:= TSetPanelDriveParam.Create;
+    param.owner:= aFileView;
+    param.fs:= aFileView.FileSource;
+    param.path:= ExcludeBackPathDelimiter(glsDirHistory[Index]);
+    param.options:= [TFileSourceExistsOption.needDir];
+    param.callback:= @self.setPanelDriveFinished;
+    param.drivePath:= Drive^.Path;
+    param.activatePanel:= ActivateIfNeeded and (tb_activate_panel_on_click in gDirTabOptions);
+    param.panelSide:= aPanel;
+    TAsyncFileSourceProcessor.exists(param);
+  end;
+
 begin
   if (Drive^.DriveType in [dtSpecial, dtVirtual]) or IsAvailable(Drive, True) then
   begin
@@ -8277,12 +8316,8 @@ begin
         begin
           if mbCompareFileNames(Drive^.Path, DrivesList[DriveIndex]^.Path) then
           begin
-            if mbDirectoryExists(ExcludeBackPathDelimiter(glsDirHistory[Index])) then
-            begin
-              SetFileSystemPath(aFileView, glsDirHistory[Index]);
-              FoundPath:= True;
-              Break;
-            end;
+            asyncCheckExistenceThenAction;
+            Exit;
           end;
         end;
       end;
