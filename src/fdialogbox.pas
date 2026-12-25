@@ -122,7 +122,7 @@ implementation
 uses
   LCLStrConsts, LazFileUtils, DCOSUtils, DCStrUtils, uShowMsg,
   uDebug, uTranslator, uGlobs, uFileProcs, LCLIntf, uPixMapManager,
-  uGlobsPaths;
+  uGlobsPaths, SynEditHighlighter, dmHigh;
 
 const
   JSON_SUFFIX = '_session.json';
@@ -1266,13 +1266,39 @@ end;
 function TDialogBox.SetProperty(AComponent: TComponent; const AName: String;
   AValue: Pointer; AType: Integer): Boolean;
 var
+  sValue: String;
+  Highl: TdmHighl;
   Method: TMethod;
   AObject: TObject;
   PropInfo: PPropInfo;
   Address: CodePointer;
+  Highlighter: TSynCustomHighlighter;
 begin
   Result:= False;
   AObject:= AComponent;
+
+  if (AObject is TSynEdit) and (SameText(AName, 'Syntax') or SameText(AName, 'Highlighter')) then
+  begin
+    if Assigned(dmHighl) and (AType = TK_STRING) then
+    begin
+      Highl:= TdmHighl(TSynEdit(AObject).FindComponent('SynHighl'));
+      if Highl = nil then
+      begin
+        Highl:= dmHighl.Clone;
+        Highl.Name:= 'SynHighl';
+        Highl.Owner.RemoveComponent(Highl);
+        TSynEdit(AObject).InsertComponent(Highl);
+      end;
+        sValue:= StrPas(PAnsiChar(sValue));
+        Highlighter:= TSynCustomHighlighter(Highl.SynHighlighterHashList.Data[sValue]);
+        if Highlighter = nil then
+          Highlighter:= Highl.GetHighlighter(TSynEdit(AObject), sValue);
+        Highl.SetHighlighter(TSynEdit(AObject), Highlighter);
+        Exit(True);
+      end;
+      Exit;
+    end;
+
   PropInfo:= FindPropInfo(AObject, AName);
   if Assigned(PropInfo) then
   begin
