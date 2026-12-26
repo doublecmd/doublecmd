@@ -1,20 +1,26 @@
-diff --git a/os.hpp b/os.hpp
-index f7e841b..78c5751 100644
---- a/os.hpp
-+++ b/os.hpp
-@@ -37,6 +37,7 @@
- #define _UNICODE // Set _T() macro to convert from narrow to wide strings.
- #endif
- 
-+#undef _WIN32_WINNT
- #define WINVER _WIN32_WINNT_WINXP
- #define _WIN32_WINNT _WIN32_WINNT_WINXP
- 
+diff --git a/crypt.cpp b/crypt.cpp
+index 7f52e6a..25527cf 100644
+--- a/crypt.cpp
++++ b/crypt.cpp
+@@ -102,7 +102,12 @@ void GetRnd(byte *RndBuf,size_t BufSize)
+ {
+   bool Success=false;
+ #if defined(_WIN_ALL)
+-  Success = BCryptGenRandom(NULL, RndBuf, (ULONG)BufSize, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
++  HCRYPTPROV hProvider = 0;
++  if (CryptAcquireContext(&hProvider, 0, 0, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT | CRYPT_SILENT))
++  {
++    Success=CryptGenRandom(hProvider, (DWORD)BufSize, RndBuf) != FALSE;
++    CryptReleaseContext(hProvider, 0);
++  }
+ #elif defined(_UNIX)
+   FILE *rndf = fopen("/dev/urandom", "rb");
+   if (rndf != nullptr)
 diff --git a/system.cpp b/system.cpp
-index b8f96cb..08c6139 100644
+index 88cb53f..e729c00 100644
 --- a/system.cpp
 +++ b/system.cpp
-@@ -126,7 +126,7 @@ bool SetPrivilege(LPCTSTR PrivName)
+@@ -160,7 +160,7 @@ bool SetPrivilege(LPCTSTR PrivName)
  #endif
  
  
