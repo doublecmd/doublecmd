@@ -181,10 +181,11 @@ type
     LanguageID: packed array [0..15] of AnsiChar;
     LogWrite: TLogWriteProc;
     WidgetSet: packed array [0..27] of AnsiChar;
+    // Reserved for future API extension
+    Reserved: packed array [0..Pred(4048 * SizeOf(Pointer))] of Byte;
+    // Output fields written by plugin
     OutFlags: UInt32;
     OutErrorMsg: packed array [0..255] of AnsiChar;
-    // Reserved for future API extension
-    Reserved: packed array [0..Pred(4085 * SizeOf(Pointer)) - 288] of Byte;
   end;
 
 type

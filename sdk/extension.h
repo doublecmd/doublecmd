@@ -199,9 +199,11 @@ typedef struct {
   char LanguageID[16];
   tLogWriteProc LogWrite;
   char WidgetSet[28];
+  // Reserved for future API extension
+  unsigned char Reserved[4048 * sizeof(void *)];
+  // Output fields written by plugin
   uint32_t OutFlags;
   char OutErrorMsg[256];
-  unsigned char Reserved[4085 * sizeof(void *) - 288];
 } tExtensionStartupInfo;
 #pragma pack(pop)
 
