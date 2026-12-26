@@ -3237,7 +3237,7 @@ begin
     ActiveFrame.Reload(True);
     if ActiveFrame.FileSource.IsClass(TFileSystemFileSource) then
     begin
-      UpdateDiskCount;
+      ReloaddDrives;
       UpdateSelectedDrives;
     end;
   end;

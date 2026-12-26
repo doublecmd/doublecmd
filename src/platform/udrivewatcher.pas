@@ -52,7 +52,7 @@ type
     class procedure Finalize;
     class procedure AddObserver(Func: TDriveWatcherEventNotify);
     class procedure RemoveObserver(Func: TDriveWatcherEventNotify);
-    class function GetDrivesList: TDrivesList;
+    class function GetDrivesList(const isNOWAIT: Boolean): TDrivesList;
     class function GetUniquePaths: TStringList;
   end;
 
@@ -261,7 +261,7 @@ procedure TDarwinDriveWatcher.tryAddDrive( Sender: TObject );
     i: Integer;
   begin
     Result:= False;
-    count := getfsstat(@fsList, SizeOf(fsList), MNT_WAIT);
+    count := getfsstat(@fsList, SizeOf(fsList), MNT_NOWAIT);
     fsPtr := @fsList;
     for i:=0 to count-1 do begin
       if _drivePath = fsPtr^.mountpoint then
@@ -649,7 +649,7 @@ begin
 end;
 {$ENDIF}
 
-class function TDriveWatcher.GetDrivesList: TDrivesList;
+class function TDriveWatcher.GetDrivesList(const isNOWAIT: Boolean): TDrivesList;
 {$IF DEFINED(MSWINDOWS)}
 var
   Key: HKEY = 0;
@@ -1234,6 +1234,9 @@ begin
   end;
 end;
 {$ELSEIF DEFINED(BSD)}
+const
+  fsstatFlags: array[Boolean] of Integer = (MNT_WAIT, MNT_NOWAIT);
+
   function GetDriveTypeFromDeviceOrFSType(const DeviceId, FSType: String): TDriveType;
   begin
     // using filesystem type
@@ -1357,7 +1360,7 @@ begin
   end; { while }
   endfsent();
 
-  count := getfsstat(@fsList, SizeOf(fsList), MNT_WAIT);
+  count := getfsstat(@fsList, SizeOf(fsList), fsstatFlags[isNOWAIT]);
 {$IF DEFINED(DARWIN)}
   darwinVolumns:= TDarwinIOVolumns.Create( @fsList, count );
 {$ENDIF}
@@ -1532,7 +1535,7 @@ var
   ADrive: PDrive;
   Drives: TDrivesList;
 begin
-  Drives:= GetDrivesList;
+  Drives:= GetDrivesList(True);  // NOWAIT
   Result:= TStringList.Create;
   for I:= 0 to Drives.Count - 1 do
   begin

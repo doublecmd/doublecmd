@@ -853,6 +853,19 @@ type
     procedure WMSize(var message: TLMSize); message LM_Size;
 
   public
+    // async / reload all / and update ui
+    procedure ReloaddDrives;
+  private
+    // update ui only
+    procedure UpdateDrivesUIOnly;
+    // IO blocking
+    function createDrivesList(const isNOWAIT: Boolean): TDrivesList;
+    // call createDrivesList() in BackGround Thread
+    procedure callCreateDrivesListInBGT(const objParam: TObject);
+    // set DrivesList(thread safe) and call UpdateDrivesUIOnly() in Main Thread
+    procedure syncDrivesAndUIInMT(const objParam: TObject);
+
+  public
     constructor Create(TheOwner: TComponent); override;
     procedure AfterConstruction; override;
     Function ActiveFrame: TFileView;  // get Active frame
@@ -912,9 +925,6 @@ type
     procedure UpdateShellTreeView;
     procedure UpdateTreeViewPath;
     procedure UpdateTreeView;
-    procedure UpdateDiskCount;
-    procedure UpdateDiskCountData;
-    procedure UpdateDiskCountUI;
     procedure UpdateSelectedDrives;
     procedure UpdateGUIFunctionKeys;
     procedure UpdateMainTitleBar;
@@ -1297,7 +1307,10 @@ begin
   OperationsManager.AddEventsListener([omevOperationAdded, omevOperationRemoved],
                                       @OperationManagerNotify);
 
-  UpdateDiskCountData;
+   // Display UI ASAP / NOWAIT / Non-real-time data
+  DrivesList:= self.createDrivesList(True);
+  // Reload Again / WAIT / background thread / real-time data
+  ReloaddDrives;
   UpdateWindowView;
   gFavoriteTabsList.AssociatedMainMenuItem := mnuFavoriteTabs;
   gFavoriteTabsList.RefreshAssociatedMainMenu;
@@ -2219,7 +2232,7 @@ procedure TfrmMain.FormWindowStateChange(Sender: TObject);
 begin
   if FUpdateDiskCount and (WindowState <> wsMinimized) then
   begin
-    UpdateDiskCountUI;
+    UpdateDrivesUIOnly;
     FUpdateDiskCount:= False;
   end;
 
@@ -5286,37 +5299,62 @@ begin
   Result := CompareText(drive1^.DisplayName, drive2^.DisplayName);
 end;
 
-procedure TfrmMain.UpdateDiskCount;
+type
+  TUpdateDiskCountParam = class
+    list: TDrivesList;
+  end;
+
+procedure TfrmMain.ReloaddDrives;
+var
+  param: TUpdateDiskCountParam;
+  task: TBGTask;
 begin
-  UpdateDiskCountData;
-  UpdateDiskCountUI;
+  param:= TUpdateDiskCountParam.Create;
+  task:= TBGTask.Create(self, @self.callCreateDrivesListInBGT, param);
+  task.onFinishedUIWithData:= @self.syncDrivesAndUIInMT;
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
 end;
 
-procedure TfrmMain.UpdateDiskCountData;
+procedure TfrmMain.callCreateDrivesListInBGT(const objParam: TObject);
+var
+  param: TUpdateDiskCountParam absolute objParam;
+begin
+  param.list:= self.createDrivesList(False);  // WAIT
+end;
+
+procedure TfrmMain.syncDrivesAndUIInMT(const objParam: TObject);
+var
+  param: TUpdateDiskCountParam absolute objParam;
+begin
+  DrivesList:= param.list;    // take ownership
+  UpdateDrivesUIOnly;
+end;
+
+function TfrmMain.createDrivesList(const isNOWAIT: Boolean): TDrivesList;
 var
   I: Integer;
   Drive: PDrive;
 begin
-  DrivesList.Free;
-  DrivesList := TDriveWatcher.GetDrivesList;
-  DrivesList.Sort(@CompareDrives);
+  Result := TDriveWatcher.GetDrivesList(isNOWAIT);
+  Result.Sort(@CompareDrives);
 
   { Delete drives that in drives black list }
-  for I:= DrivesList.Count - 1 downto 0 do
+  for I:= Result.Count - 1 downto 0 do
   begin
-    Drive := DrivesList[I];
+    Drive := Result[I];
     if (gDriveBlackListUnmounted and not Drive^.IsMounted) or
        MatchesMaskList(Drive^.Path, gDriveBlackList) or
        MatchesMaskList(Drive^.DeviceId, gDriveBlackList) then
-      DrivesList.Remove(I);
+      Result.Remove(I);
   end;
 
 {$IF DEFINED(MSWINDOWS)}
   if (not (cimDrive in gCustomIcons)) then
   begin
-    for I:= DrivesList.Count - 1 downto 0 do
+    for I:= Result.Count - 1 downto 0 do
     begin
-      Drive := DrivesList[I];
+      Drive := Result[I];
       if Drive^.DriveType = dtNetwork then
       begin
         with TNetworkDriveLoader.Create(Drive, dskRight.GlyphSize, clBtnFace, @OnDriveIconLoaded) do
@@ -5326,11 +5364,11 @@ begin
   end;
   if (Win32MajorVersion > 5) then
   begin
-    TShellFileSource.ListDrives(DrivesList, gUpperCaseDriveLetter);
+    TShellFileSource.ListDrives(Result, gUpperCaseDriveLetter);
   end;
 {$ENDIF}
 
-  UpdateDriveList(DrivesList);
+  UpdateDriveList(Result);
 
   // Add virtual drive
   New(Drive);
@@ -5341,11 +5379,19 @@ begin
   Drive^.DisplayName:= PathDelim + PathDelim;
   Drive^.DriveLabel:= StripHotkey(actOpenVirtualFileSystemList.Caption);
   Drive^.FileSystem:= 'VFS';
-  DrivesList.Add(Drive);
+  Result.Add(Drive);
 end;
 
-procedure TfrmMain.UpdateDiskCountUI;
+procedure TfrmMain.UpdateDrivesUIOnly;
 begin
+  // Update disk1 panel does not work correctly when main
+  // window is minimized. So set FUpdateDiskCount flag instead
+  // and update disk count later in WindowStateChange event
+  if WindowState = wsMinimized then begin
+    FUpdateDiskCount:= True;
+    Exit;
+  end;
+
   // create drives drop down menu
   FDrivesListPopup.UpdateDrivesList(DrivesList);
 
@@ -6712,7 +6758,7 @@ begin
     end;
 
     // Create disk panels after assigning parent.
-    UpdateDiskCountUI; // Update list of showed drives
+    UpdateDrivesUIOnly; // Update list of showed drives
     (*/ Disk Panels *)
 
     FDrivesListPopup.UpdateView;
@@ -8364,16 +8410,7 @@ end;
 
 procedure TfrmMain.OnDriveWatcherEvent(EventType: TDriveWatcherEvent; const ADrive: PDrive);
 begin
-  UpdateDiskCountData;
-
-  // Update disk1 panel does not work correctly when main
-  // window is minimized. So set FUpdateDiskCount flag instead
-  // and update disk count later in WindowStateChange event
-  if WindowState = wsMinimized then
-    FUpdateDiskCount:= True
-  else begin
-    UpdateDiskCountUI;
-  end;
+  ReloaddDrives;
 
   if (FrameLeft = nil) or (FrameRight = nil) then Exit;
 

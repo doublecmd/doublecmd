@@ -172,7 +172,7 @@ begin
     with frmMain do
     begin
       miNetworkDisconnect.Enabled:= WfxConnectionList.Count > 0;
-      TThread.Synchronize(nil, UpdateDiskCount);
+      TThread.Synchronize(nil, ReloaddDrives);
     end;
   end;
 end;
@@ -201,7 +201,7 @@ begin
         ShowLogWindow(PtrInt(False));
       end;
     end;
-    UpdateDiskCount;
+    ReloaddDrives;
   end;
 end;
 
