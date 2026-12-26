@@ -774,6 +774,14 @@ var
   param: TChooseFileParam;
   task: TBGTask;
 begin
+  // A file is opened in the calling thread, because this can show dialogs.
+  // Entering an archive starts its own thread in AddFileSourceInNewThread.
+  if not (AFile.FSFile.IsDirectory or AFile.FSFile.IsLinkToDirectory) then
+  begin
+    self.ChooseFile(AFile, FolderMode);
+    Exit;
+  end;
+
   isNewLoading:= self.tryNewLoadProcess;
   if TMTCoordinator.isMainThread then begin
     if NOT isNewLoading then begin
