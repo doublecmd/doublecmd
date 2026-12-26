@@ -198,12 +198,12 @@ typedef struct {
   tCreateComponent CreateComponent;
   char LanguageID[16];
   tLogWriteProc LogWrite;
-  char WidgetSet[28];
+  const char* WidgetSet;
   // Reserved for future API extension
-  unsigned char Reserved[4048 * sizeof(void *)];
+  unsigned char Reserved[4082 * sizeof(void *)];
   // Output fields written by plugin
-  uint32_t OutFlags;
-  char OutErrorMsg[256];
+  uint32_t* OutFlags;
+  char* OutErrorMsg; // points to a buffer of EXT_MAX_PATH, valid in ExtensionInitialize only
 } tExtensionStartupInfo;
 #pragma pack(pop)
 

@@ -38,6 +38,7 @@ type
     FPOFile: TPOFile;
     FModulePath: String;
     FModuleHandle: TLibHandle;
+    FCapsFlags: UInt32;
   public
     destructor Destroy; override;
     procedure InitializeExtension(StartupInfo: PExtensionStartupInfo);
@@ -48,7 +49,7 @@ implementation
 
 uses
   Math, LazFileUtils, DCOSUtils, fDialogBox, uGlobs, uGlobsPaths, uLog, uDebug,
-  InterfaceBase, LCLPlatformDef;
+  uDCVersion;
 
 function Translate(Translation: Pointer; Identifier, Original: PAnsiChar; Output: PAnsiChar; OutLen: Integer): Integer; dcpcall;
 var
@@ -98,6 +99,7 @@ var
   Language: String;
   AFileName, APath: String;
 begin
+  FCapsFlags:= 0;
   FillByte(StartupInfo^, SizeOf(TExtensionStartupInfo), 0);
 
   AFileName:= FModulePath;
@@ -128,7 +130,8 @@ begin
       LanguageID:= Language;
     CreateComponent:= @fDialogBox.CreateComponent;
     LogWrite := @PluginLogWrite;
-    StrPLCopy(WidgetSet, LCLPlatformDisplayNames[InterfaceBase.WidgetSet.LCLPlatform], High(WidgetSet));
+    StartupInfo^.WidgetSet:= PAnsiChar(uDCVersion.TargetWS);
+    StartupInfo^.OutFlags:= @FCapsFlags;
 
   end;
 end;
@@ -136,18 +139,21 @@ end;
 function TDcxModule.DoExtensionInitialize(ExtensionInitialize: TExtensionInitializeProc): Boolean;
 var
   StartupInfo: TExtensionStartupInfo;
+  ErrorMsg: array [0..Pred(EXT_MAX_PATH)] of AnsiChar;
 begin
   Result := True;
   if Assigned(ExtensionInitialize) then
   begin
     InitializeExtension(@StartupInfo);
+    ErrorMsg[0]:= #0;
+    StartupInfo.OutErrorMsg:= @ErrorMsg;
     ExtensionInitialize(@StartupInfo);
-    if (StartupInfo.OutFlags and EXT_INIT_FAILED) <> 0 then
+    if (FCapsFlags and EXT_INIT_FAILED) <> 0 then
     begin
-      if StartupInfo.OutErrorMsg[0] <> #0 then
-        logWrite(Format('Failed to initialize %s: %s', [ExtractFileName(FModulePath), StrPas(StartupInfo.OutErrorMsg)]), lmtError, True, True)
+      if ErrorMsg[0] <> #0 then
+        logWrite(Format('Failed to initialize %s: %s', [ExtractFileName(FModulePath), StrPas(ErrorMsg)]), lmtError, True, True)
       else
-        DCDebug(Format('Failed to initialize %s: reported EXT_INIT_FAILED w/o OutErrorMsg', [ExtractFileName(FModulePath)]));
+        DCDebug(Format('Failed to initialize %s: EXT_INIT_FAILED reported', [ExtractFileName(FModulePath)]));
       Result := False;
     end;
   end;

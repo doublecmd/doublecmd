@@ -180,12 +180,12 @@ type
     CreateComponent: TCreateComponent;
     LanguageID: packed array [0..15] of AnsiChar;
     LogWrite: TLogWriteProc;
-    WidgetSet: packed array [0..27] of AnsiChar;
+    WidgetSet: PAnsiChar;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4048 * SizeOf(Pointer))] of Byte;
+    Reserved: packed array [0..Pred(4082 * SizeOf(Pointer))] of Byte;
     // Output fields written by plugin
-    OutFlags: UInt32;
-    OutErrorMsg: packed array [0..255] of AnsiChar;
+    OutFlags: PUInt32;
+    OutErrorMsg: PAnsiChar;
   end;
 
 type
