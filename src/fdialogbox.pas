@@ -29,7 +29,9 @@ interface
 uses
   Classes, SysUtils, LResources, Forms, Controls, Graphics, Dialogs, StdCtrls,
   Types, Buttons, ExtCtrls, EditBtn, Extension, ComCtrls, DividerBevel, SynEdit,
-  RttiUtils, TypInfo;
+  RttiUtils, TypInfo, Menus, SpinEx, GraphType, IntfGraphics, FPImage,
+  PropertyStorage, JSONPropStorage;
+
 
 type
 
@@ -39,39 +41,24 @@ type
     // Dialog events
     procedure DialogBoxShow(Sender: TObject);
     procedure DialogBoxClose(Sender: TObject; var CloseAction: TCloseAction);
-    // Button events
-    procedure ButtonClick(Sender: TObject);
-    procedure ButtonEnter(Sender: TObject);
-    procedure ButtonExit(Sender: TObject);
-    procedure ButtonKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure ButtonKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
-    // ComboBox events
+    // Universal events
+    procedure ControlClick(Sender: TObject);
+    procedure ControlDblClick(Sender: TObject);
+    procedure ControlEnter(Sender: TObject);
+    procedure ControlExit(Sender: TObject);
+    procedure ControlKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure {%H-}ControlKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    // Control-specific
     procedure ComboBoxClick(Sender: TObject);
     procedure ComboBoxDblClick(Sender: TObject);
     procedure ComboBoxChange(Sender: TObject);
-    procedure ComboBoxEnter(Sender: TObject);
-    procedure ComboBoxExit(Sender: TObject);
-    procedure ComboBoxKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure ComboBoxKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
-    // Edit events
-    procedure EditClick(Sender: TObject);
-    procedure EditDblClick(Sender: TObject);
     procedure EditChange(Sender: TObject);
-    procedure EditEnter(Sender: TObject);
-    procedure EditExit(Sender: TObject);
-    procedure EditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure EditKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
-    // ListBox events
+    procedure EditAcceptPath(Sender: TObject; var Value: String);
     procedure ListBoxClick(Sender: TObject);
     procedure ListBoxDblClick(Sender: TObject);
     procedure ListBoxSelectionChange(Sender: TObject; User: boolean);
-    procedure ListBoxEnter(Sender: TObject);
-    procedure ListBoxExit(Sender: TObject);
-    procedure ListBoxKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure ListBoxKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
-    // CheckBox events
     procedure CheckBoxChange(Sender: TObject);
-    // Timer events
+    procedure SpinEditChange(Sender: TObject);
     procedure TimerTimer(Sender: TObject);
   private
     FRect: TRect;
@@ -81,6 +68,8 @@ type
     FResult: LongBool;
     FDlgProc: TDlgProc;
     FPropValue: String;
+    FFloating: Boolean;
+    FModuleName: String;
     FInfoList: TStringList;
     FPropsStorage: TPropsStorage;
     FTranslator: TAbstractTranslator;
@@ -91,11 +80,14 @@ type
     function FindPropInfo(var AObject: TObject; const AName: String): PPropInfo;
     function SetProperty(AComponent: TComponent; const AName: String; AValue: Pointer; AType: Integer): Boolean;
     function GetProperty(AComponent: TComponent; const AName: String; AValue: Pointer; AType, ASize: Integer): Boolean;
+    function ResolveMethodAddress(const AMethodName: String): CodePointer;
+    procedure FindDlgMethod(Reader: TReader; const AMethodName: string; var Address: CodePointer; var Error: Boolean);
   protected
+    procedure Loaded; override;
     procedure ProcessResource; override;
     function InitResourceComponent(Instance: TComponent; RootAncestor: TClass): Boolean;
   public
-    constructor Create(const LRSData: String; DlgProc: TDlgProc); reintroduce;
+    constructor Create(const LRSData: String; DlgProc: TDlgProc; const AModuleName: String = ''; AFloating: Boolean = False); reintroduce;
     destructor Destroy; override;
   end; 
 
@@ -106,10 +98,11 @@ type
     FLRSData: String;
     FDlgProc: TDlgProc;
     FUserData: Pointer;
+    FFlags: UInt32;
     DialogResult: LongBool;
     procedure ShowDialogBox;
   public
-    constructor Create(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer);
+    constructor Create(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer; Flags: UInt32 = 0);
   end;
 
 function InputBox(Caption, Prompt: PAnsiChar; MaskInput: LongBool; Value: PAnsiChar; ValueMaxLen: Integer): LongBool; dcpcall;
@@ -128,10 +121,15 @@ implementation
 
 uses
   LCLStrConsts, LazFileUtils, DCOSUtils, DCStrUtils, uShowMsg,
-  uDebug, uTranslator, uGlobs, uFileProcs;
+  uDebug, uTranslator, uGlobs, uFileProcs, LCLIntf, uPixMapManager,
+  uGlobsPaths, SynEditHighlighter, dmHigh;
+
+const
+  JSON_SUFFIX = '_session.json';
 
 type
   TControlProtected = class(TControl);
+
 
 function InputBox(Caption, Prompt: PAnsiChar; MaskInput: LongBool; Value: PAnsiChar; ValueMaxLen: Integer): LongBool; dcpcall;
 var
@@ -176,13 +174,16 @@ begin
   end;
 end;
 
-function DialogBox(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer): LongBool;
+function DialogBox(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer; Flags: UInt32 = 0): LongBool;
 var
   AData: TDialogBoxData;
 begin
-  AData:= TDialogBoxData.Create(LRSData, DlgProc, UserData);
+  AData:= TDialogBoxData.Create(LRSData, DlgProc, UserData, Flags);
   try
-    TThread.Synchronize(nil, @AData.ShowDialogBox);
+    if GetCurrentThreadId = MainThreadID then
+      AData.ShowDialogBox
+    else
+      TThread.Synchronize(nil, @AData.ShowDialogBox);
     Result:= AData.DialogResult;
   finally
     AData.Free;
@@ -245,12 +246,177 @@ begin
     DataString:= LFMToLRS(DataString);
   end;
 
-  Result:= UIntPtr(DialogBox(DataString, DlgProc, UserData));
+  Result:= UIntPtr(DialogBox(DataString, DlgProc, UserData, Flags));
 end;
+
+procedure LoadRawPixelsToPicture(AData: PByte; AWidth, AHeight: Integer; AIsBGRA: Boolean; APicture: TPicture);
+var
+  X, Y: Integer;
+  Src, Dst: PByte;
+  Desc: TRawImageDescription;
+  IntfImg: TLazIntfImage;
+  RawImg: TRawImage;
+  Col: TFPColor;
+begin
+  APicture.Bitmap.BeginUpdate;
+  try
+    APicture.Bitmap.PixelFormat := pf32bit;
+    APicture.Bitmap.SetSize(AWidth, AHeight);
+    Desc := APicture.Bitmap.RawImage.Description;
+
+    if (Desc.BitsPerPixel = 32) and (Desc.ByteOrder = riboLSBFirst) and
+       (Desc.BlueShift = 0) and (Desc.GreenShift = 8) and
+       (Desc.RedShift = 16) and (Desc.AlphaShift = 24) then
+    begin
+      for Y := 0 to AHeight - 1 do
+      begin
+        Src := AData + Y * AWidth * 4;
+        Dst := APicture.Bitmap.ScanLine[Y];
+        if AIsBGRA then
+          Move(Src^, Dst^, AWidth * 4)
+        else
+          for X := 0 to AWidth - 1 do
+          begin
+            Dst[0] := Src[2];
+            Dst[1] := Src[1];
+            Dst[2] := Src[0];
+            Dst[3] := Src[3];
+            Inc(Src, 4);
+            Inc(Dst, 4);
+          end;
+      end;
+      Exit;
+    end;
+  finally
+    APicture.Bitmap.EndUpdate;
+  end;
+
+  RawImg.Init;
+  RawImg.Description.Init_BPP32_B8G8R8A8_BIO_TTB(AWidth, AHeight);
+  RawImg.CreateData(True);
+
+  IntfImg := TLazIntfImage.Create(0, 0);
+  try
+    IntfImg.SetRawImage(RawImg);
+    Src := AData;
+    for Y := 0 to AHeight - 1 do
+      for X := 0 to AWidth - 1 do
+      begin
+        if AIsBGRA then
+        begin
+          Col.Blue  := Src[0] or (Src[0] shl 8);
+          Col.Green := Src[1] or (Src[1] shl 8);
+          Col.Red   := Src[2] or (Src[2] shl 8);
+        end
+        else
+        begin
+          Col.Red   := Src[0] or (Src[0] shl 8);
+          Col.Green := Src[1] or (Src[1] shl 8);
+          Col.Blue  := Src[2] or (Src[2] shl 8);
+        end;
+        Col.Alpha := Src[3] or (Src[3] shl 8);
+        IntfImg.Colors[X, Y] := Col;
+        Inc(Src, 4);
+      end;
+
+    APicture.Bitmap.LoadFromIntfImage(IntfImg);
+  finally
+    IntfImg.Free;
+  end;
+end;
+
+function LoadDcImageToPicture(const AImage: TDcImage; APicture: TPicture): Boolean;
+var
+  W, H: Integer;
+  Stream: TMemoryStream;
+  ABitmap: Graphics.TBitmap;
+  {$IFDEF MSWINDOWS}
+  ARawImage: TRawImage;
+  {$ENDIF}
+begin
+  Result := False;
+  try
+    if (AImage.Data = nil) then
+    begin
+      APicture.Clear;
+      Exit(True);
+    end;
+
+    case AImage.Format of
+      DC_IMAGE_FORMAT_FILE:
+        begin
+          if (PAnsiChar(AImage.Data)^ = #0) then
+          begin
+            APicture.Clear;
+            Result := True;
+          end
+          else if Assigned(PixMapManager) then
+          begin
+            if AImage.Size > 0 then
+              ABitmap := PixMapManager.LoadBitmapEnhanced(StrPas(PAnsiChar(AImage.Data)), Integer(AImage.Size), True, clNone)
+            else
+              ABitmap := PixMapManager.LoadBitmapEnhanced(StrPas(PAnsiChar(AImage.Data)), 32, False, clNone);
+
+            if Assigned(ABitmap) then
+            try
+              APicture.Bitmap.Assign(ABitmap);
+              Result := True;
+            finally
+              ABitmap.Free;
+            end;
+          end;
+        end;
+
+      DC_IMAGE_FORMAT_BINARY:
+        if (AImage.Size > 0) then
+        begin
+          Stream := TMemoryStream.Create;
+          try
+            Stream.WriteBuffer(AImage.Data^, AImage.Size);
+            Stream.Position := 0;
+            APicture.LoadFromStream(Stream);
+            Result := True;
+          finally
+            Stream.Free;
+          end;
+        end;
+
+      DC_IMAGE_FORMAT_RGBA32,
+      DC_IMAGE_FORMAT_BGRA32:
+        begin
+          W := Lo(UInt32(AImage.Size));
+          H := Hi(UInt32(AImage.Size));
+          if (W > 0) and (H > 0) then
+          begin
+            LoadRawPixelsToPicture(PByte(AImage.Data), W, H,
+              AImage.Format = DC_IMAGE_FORMAT_BGRA32, APicture);
+            Result := True;
+          end;
+        end;
+
+      {$IFDEF MSWINDOWS}
+      DC_IMAGE_FORMAT_HANDLE:
+        begin
+          if RawImage_FromBitmap(ARawImage, HBITMAP(AImage.Data), 0) then
+          begin
+            APicture.Bitmap.LoadFromRawImage(ARawImage, False);
+            Result := True;
+          end;
+        end;
+      {$ENDIF}
+    end;
+  finally
+    if Assigned(AImage.Free) and (AImage.Data <> nil) then
+      AImage.Free(AImage.Data);
+  end;
+end;
+
+
 
 function SendDlgMsg(pDlg: PtrUInt; DlgItemName: PAnsiChar; Msg, wParam, lParam: PtrInt): PtrInt; dcpcall;
 var
   Key: Word;
+  Index: Integer;
   AText: String;
   Component: TComponent;
   lText: PAnsiChar absolute lParam;
@@ -278,6 +444,12 @@ begin
         if wParam <> -1 then
           TTimer(Component).Enabled:= Boolean(wParam);
       end
+      else if (Component is TMenuItem) then
+      begin
+        Result:= PtrInt(TMenuItem(Component).Enabled);
+        if wParam <> -1 then
+          TMenuItem(Component).Enabled:= Boolean(wParam);
+      end
       else begin
         Result:= PtrInt(Control.Enabled);
         if wParam <> -1 then
@@ -287,9 +459,11 @@ begin
   DM_GETCHECK:
     begin
       if Control is TCheckBox then
-        Result:= PtrInt((Control as TCheckBox).State);
-      if Control is TRadioButton then
-        Result := PtrInt((Control as TRadioButton).Checked);
+        Result:= PtrInt((Control as TCheckBox).State)
+      else if Control is TRadioButton then
+        Result := PtrInt((Control as TRadioButton).Checked)
+      else if Component is TMenuItem then
+        Result:= PtrInt((Component as TMenuItem).Checked);
     end;
   DM_GETDLGBOUNDS:
     begin
@@ -484,6 +658,28 @@ begin
           FText:= TLabel(Control).Caption
         else if Control is TFileNameEdit then
           FText:= TFileNameEdit(Control).Text
+        else if Component is TMenuItem then
+          FText:= TMenuItem(Component).Caption
+        else if Component is TJSONPropStorage then
+        begin
+          if (wParam <> 0) then
+          begin
+            AText:= StrPas(wText);
+            Index:= TJSONPropStorage(Component).StoredValues.IndexOf(AText);
+            if Index < 0 then
+            begin
+              with TStoredValue(TJSONPropStorage(Component).StoredValues.Add) do
+                Name:= AText;
+              TJSONPropStorage(Component).Restore;
+              Index:= TJSONPropStorage(Component).StoredValues.IndexOf(AText);
+            end;
+            if (Index >= 0) and (TJSONPropStorage(Component).StoredValues[Index].Value <> '') then
+            begin
+              FText:= TJSONPropStorage(Component).StoredValues[Index].Value;
+              pResult:= PAnsiChar(FText);
+            end;
+          end;
+        end
         else begin
           FText:= TControlProtected(Control).Text
         end;
@@ -508,16 +704,21 @@ begin
     end;
   DM_SETCHECK:
     begin
-      if Control is TCheckBox then
-        begin
-          Result:= PtrInt((Control as TCheckBox).State);
-          (Control as TCheckBox).State:= TCheckBoxState(wParam)
-        end;
-      if Control is TRadioButton then
-        begin
-          Result := PtrInt((Control as TRadioButton).Checked);
-          (Control as TRadioButton).Checked:= Boolean(wParam);
-        end;
+      if Component is TCheckBox then
+      begin
+        Result:= PtrInt((Component as TCheckBox).State);
+        (Component as TCheckBox).State:= TCheckBoxState(wParam);
+      end
+      else if Component is TRadioButton then
+      begin
+        Result:= PtrInt((Component as TRadioButton).Checked);
+        (Component as TRadioButton).Checked:= Boolean(wParam);
+      end
+      else if Component is TMenuItem then
+      begin
+        Result:= PtrInt((Component as TMenuItem).Checked);
+        (Component as TMenuItem).Checked:= Boolean(wParam);
+      end;
     end;
   DM_LISTSETDATA:
     begin
@@ -604,6 +805,27 @@ begin
         TLabel(Control).Caption:= AText
       else if Control is TFileNameEdit then
         TFileNameEdit(Control).Text:= AText
+      else if Component is TJSONPropStorage then
+      begin
+        if (wParam <> 0) then
+        begin
+          AText:= StrPas(PAnsiChar(wParam));
+          Index:= TJSONPropStorage(Component).StoredValues.IndexOf(AText);
+          if (lParam = 0) then
+          begin
+            if Index >= 0 then
+              TJSONPropStorage(Component).StoredValues.Delete(Index);
+          end
+          else if Index >= 0 then
+            TJSONPropStorage(Component).StoredValues[Index].Value:= StrPas(lText)
+          else
+            with TStoredValue(TJSONPropStorage(Component).StoredValues.Add) do
+            begin
+              Name:= AText;
+              Value:= StrPas(lText);
+            end;
+        end;
+      end
       else begin
         TControlProtected(Control).Text:= AText;
       end;
@@ -617,9 +839,25 @@ begin
     end;
   DM_SHOWITEM:
     begin
-      Result:= PtrInt(Control.Visible);
-      if wParam <> -1 then
-        Control.Visible:= Boolean(wParam);
+      if Component is TMenuItem then
+      begin
+        Result:= PtrInt(TMenuItem(Component).Visible);
+        if wParam <> -1 then
+          TMenuItem(Component).Visible:= Boolean(wParam);
+      end
+      else if Component is TPopupMenu then
+      begin
+        if (wParam = -1) and (lParam = -1) then
+          TPopupMenu(Component).PopUp
+        else
+          TPopupMenu(Component).PopUp(Integer(wParam), Integer(lParam));
+        Result:= 1;
+      end
+      else begin
+        Result:= PtrInt(Control.Visible);
+        if wParam <> -1 then
+          Control.Visible:= Boolean(wParam);
+      end;
     end;
   DM_SETPROGRESSVALUE:
     begin
@@ -647,6 +885,116 @@ begin
       if (Component is TTimer) then
       begin
         TTimer(Component).Interval:= wParam;
+      end;
+    end;
+  DM_SETIMAGE:
+    begin
+      if (Control is TImage) then
+      begin
+        try
+          if (lParam = 0) then
+          begin
+            TImage(Control).Picture.Clear;
+            Result:= 1;
+          end
+          else if LoadDcImageToPicture(PDcImage(lParam)^, TImage(Control).Picture) then
+            Result:= 1;
+        except
+          Result:= 0;
+        end;
+      end;
+    end;
+  DM_ENABLEREDRAW:
+    begin
+      if (Component is TCustomListBox) then
+      begin
+        if (wParam = 0) then TCustomListBox(Component).Items.BeginUpdate
+        else TCustomListBox(Component).Items.EndUpdate;
+        Result:= 1;
+      end
+      else if (Component is TCustomComboBox) then
+      begin
+        if (wParam = 0) then TCustomComboBox(Component).Items.BeginUpdate
+        else TCustomComboBox(Component).Items.EndUpdate;
+        Result:= 1;
+      end
+      else if (Component is TCustomMemo) then
+      begin
+        if (wParam = 0) then TCustomMemo(Component).Lines.BeginUpdate
+        else TCustomMemo(Component).Lines.EndUpdate;
+        Result:= 1;
+      end
+      else if (Component is TSynEdit) then
+      begin
+        if (wParam = 0) then TSynEdit(Component).Lines.BeginUpdate
+        else TSynEdit(Component).Lines.EndUpdate;
+        Result:= 1;
+      end
+      else if (Component is TWinControl) then
+      begin
+        if (wParam = 0) then TWinControl(Component).DisableAlign
+        else TWinControl(Component).EnableAlign;
+        Result:= 1;
+      end;
+    end;
+  DM_GETFOCUS:
+    begin
+      with DialogBox do
+      begin
+        if Assigned(ActiveControl) then
+        begin
+          FText:= ActiveControl.Name;
+          pResult:= PAnsiChar(FText);
+        end;
+      end;
+    end;
+  DM_GETSELECTION:
+    begin
+      if (Control is TCustomEdit) then
+      begin
+        if (wParam <> 0) then PInteger(wParam)^:= TCustomEdit(Control).SelStart;
+        if (lParam <> 0) then PInteger(lParam)^:= TCustomEdit(Control).SelLength;
+        Result:= 1;
+      end
+      else if (Control is TSynEdit) then
+      begin
+        if (wParam <> 0) then PInteger(wParam)^:= TSynEdit(Control).SelStart - 1;
+        if (lParam <> 0) then PInteger(lParam)^:= TSynEdit(Control).SelEnd - TSynEdit(Control).SelStart;
+        Result:= 1;
+      end;
+    end;
+  DM_SETSELECTION:
+    begin
+      if (Control is TCustomEdit) then
+      begin
+        TCustomEdit(Control).SelStart:= Integer(wParam);
+        TCustomEdit(Control).SelLength:= Integer(lParam);
+        Result:= 1;
+      end
+      else if (Control is TSynEdit) then
+      begin
+        TSynEdit(Control).SelStart:= Integer(wParam) + 1;
+        TSynEdit(Control).SelEnd:= Integer(wParam) + 1 + Integer(lParam);
+        Result:= 1;
+      end;
+    end;
+  DM_REPLACESEL:
+    begin
+      if (Control is TCustomEdit) then
+      begin
+        if (lParam <> 0) then
+          TCustomEdit(Control).SelText:= StrPas(lText)
+        else
+          TCustomEdit(Control).SelText:= '';
+        Result:= 1;
+      end
+      else if (Control is TSynEdit) then
+      begin
+        if (lParam <> 0) then
+          TSynEdit(Control).SelText:= StrPas(lText)
+        else
+          TSynEdit(Control).SelText:= '';
+        Result:= 1;
       end;
     end;
   end;
@@ -693,6 +1041,22 @@ begin
   else begin
     Component:= TComponent(TComponentClass(AClass).Create(DialogBox));
     Component.Name:= DlgItemName;
+    if Component is TJSONPropStorage then
+    begin
+      TJSONPropStorage(Component).JSONFileName:= IncludeTrailingPathDelimiter(gpCfgDir) + ExtractFileNameOnly(DialogBox.FModuleName) + JSON_SUFFIX
+    end
+    else if Component is TMenuItem then
+    begin
+      TMenuItem(Component).OnClick:= @DialogBox.ControlClick;
+      AParent:= DialogBox.GetComponent(Parent);
+      if Assigned(AParent) then
+      begin
+        if AParent is TMenu then
+          TMenu(AParent).Items.Add(TMenuItem(Component))
+        else if AParent is TMenuItem then
+          TMenuItem(AParent).Add(TMenuItem(Component));
+      end;
+    end;
     if Component is TControl then
     begin
       AParent:= DialogBox.GetComponent(Parent);
@@ -739,6 +1103,7 @@ function TDialogBox.InitResourceComponent(Instance: TComponent; RootAncestor: TC
       if Assigned(FTranslator) then begin
         Reader.OnReadStringProperty:= @FTranslator.TranslateStringProperty;
       end;
+      Reader.OnFindMethod:= @FindDlgMethod;
       try
         Reader.ReadRootComponent(Instance);
       finally
@@ -768,7 +1133,7 @@ begin
   end;
 end;
 
-constructor TDialogBox.Create(const LRSData: String; DlgProc: TDlgProc);
+constructor TDialogBox.Create(const LRSData: String; DlgProc: TDlgProc; const AModuleName: String = ''; AFloating: Boolean = False);
 var
   Path: String;
   Language: String;
@@ -778,10 +1143,14 @@ begin
   FDlgProc:= DlgProc;
   FSelf:= UIntPtr(Self);
 
-  FileName:= mbGetModuleName(DlgProc);
-  Path:= ExtractFilePath(FileName) + 'language' + PathDelim;
+  if AModuleName <> '' then
+    FModuleName:= AModuleName
+  else
+    FModuleName:= mbGetModuleName(DlgProc);
+
+  Path:= ExtractFilePath(FModuleName) + 'language' + PathDelim;
   Language:= ExtractFileExt(ExtractFileNameOnly(gPOFileName));
-  FileName:= Path + ExtractFileNameOnly(FileName) + Language + '.po';
+  FileName:= Path + ExtractFileNameOnly(FModuleName) + Language + '.po';
   if mbFileExists(FileName) then FTranslator:= TTranslator.Create(FileName);
 
   FInfoList:= TStringList.Create;
@@ -789,6 +1158,12 @@ begin
   FPropsStorage:= TPropsStorage.Create;
   FPropsStorage.OnReadString:= @ReadPropValue;
   FPropsStorage.OnWriteString:= @WritePropValue;
+
+  FFloating := AFloating;
+  if not Assigned(OnShow) then
+    OnShow := @DialogBoxShow;
+  if not Assigned(OnClose) then
+    OnClose := @DialogBoxClose;
 
   inherited Create(Screen.ActiveForm);
 end;
@@ -800,6 +1175,41 @@ begin
   FTranslator.Free;
   FInfoList.Free;
 end;
+
+procedure TDialogBox.Loaded;
+var
+  I: Integer;
+  AFileName: String;
+  AStorage: TJSONPropStorage;
+  AButton: TCustomButton;
+begin
+  inherited Loaded;
+  for I := 0 to ComponentCount - 1 do
+  begin
+    if Components[I] is TJSONPropStorage then
+    begin
+      AStorage := TJSONPropStorage(Components[I]);
+      if AStorage.JSONFileName = '' then
+      begin
+        AFileName := ExtractFileNameOnly(FModuleName);
+        AStorage.JSONFileName := IncludeTrailingPathDelimiter(gpCfgDir) + AFileName + JSON_SUFFIX;
+      end
+      else if ExtractFilePath(AStorage.JSONFileName) = '' then
+        AStorage.JSONFileName := IncludeTrailingPathDelimiter(gpCfgDir) + AStorage.JSONFileName;
+    end
+    else if FFloating and (Components[I] is TCustomButton) then
+    begin
+      AButton := TCustomButton(Components[I]);
+      if AButton.ModalResult <> mrNone then
+      begin
+        DCDebug('%s (%s) has ModalResult=%d with floating dialog', [AButton.Name, Name, AButton.ModalResult]);
+        if not Assigned(AButton.OnClick) then
+          AButton.OnClick := @ControlClick;
+      end;
+    end;
+  end;
+end;
+
 
 procedure TDialogBox.WritePropValue(const ASection, Item, Value: String);
 begin
@@ -856,13 +1266,39 @@ end;
 function TDialogBox.SetProperty(AComponent: TComponent; const AName: String;
   AValue: Pointer; AType: Integer): Boolean;
 var
+  sValue: String;
+  Highl: TdmHighl;
   Method: TMethod;
   AObject: TObject;
   PropInfo: PPropInfo;
   Address: CodePointer;
+  Highlighter: TSynCustomHighlighter;
 begin
   Result:= False;
   AObject:= AComponent;
+
+  if (AObject is TSynEdit) and (SameText(AName, 'Syntax') or SameText(AName, 'Highlighter')) then
+  begin
+    if Assigned(dmHighl) and (AType = TK_STRING) then
+    begin
+      Highl:= TdmHighl(TSynEdit(AObject).FindComponent('SynHighl'));
+      if Highl = nil then
+      begin
+        Highl:= dmHighl.Clone;
+        Highl.Name:= 'SynHighl';
+        Highl.Owner.RemoveComponent(Highl);
+        TSynEdit(AObject).InsertComponent(Highl);
+      end;
+        sValue:= StrPas(PAnsiChar(sValue));
+        Highlighter:= TSynCustomHighlighter(Highl.SynHighlighterHashList.Data[sValue]);
+        if Highlighter = nil then
+          Highlighter:= Highl.GetHighlighter(TSynEdit(AObject), sValue);
+        Highl.SetHighlighter(TSynEdit(AObject), Highlighter);
+        Exit(True);
+      end;
+      Exit;
+    end;
+
   PropInfo:= FindPropInfo(AObject, AName);
   if Assigned(PropInfo) then
   begin
@@ -891,7 +1327,7 @@ begin
         begin
           if (PropInfo^.PropType^.Kind = tkMethod) then
           begin
-            Address:= MethodAddress(PAnsiChar(AValue));
+            Address:= ResolveMethodAddress(PAnsiChar(AValue));
             if Assigned(Address) then
             begin
               Result:= True;
@@ -961,207 +1397,214 @@ begin
   end;
 end;
 
+function TDialogBox.ResolveMethodAddress(const AMethodName: String): CodePointer;
+begin
+  Result := MethodAddress(AMethodName);
+  if Assigned(Result) then Exit;
+
+  case AMethodName of
+    'ButtonClick', 'EditClick':
+      Result := @TDialogBox.ControlClick;
+    'EditDblClick':
+      Result := @TDialogBox.ControlDblClick;
+    'ButtonEnter', 'ComboBoxEnter', 'EditEnter', 'ListBoxEnter':
+      Result := @TDialogBox.ControlEnter;
+    'ButtonExit', 'ComboBoxExit', 'EditExit', 'ListBoxExit':
+      Result := @TDialogBox.ControlExit;
+    'ButtonKeyDown', 'ComboBoxKeyDown', 'EditKeyDown', 'ListBoxKeyDown':
+      Result := @TDialogBox.ControlKeyDown;
+    'ButtonKeyUp', 'ComboBoxKeyUp', 'EditKeyUp', 'ListBoxKeyUp':
+      Result := @TDialogBox.ControlKeyUp;
+  end;
+end;
+
+procedure TDialogBox.FindDlgMethod(Reader: TReader; const AMethodName: string;
+  var Address: CodePointer; var Error: Boolean);
+begin
+  if Address = nil then
+    Address := ResolveMethodAddress(AMethodName);
+
+  if not Assigned(Address) then
+  begin
+    DCDebug(Format('[%s] TDialogBox %s (%s): "%s" is not supported, ignored',
+      [ExtractFileName(FModuleName), Name, Caption, AMethodName]));
+  end;
+  Error := False;
+end;
+
+
 procedure TDialogBox.DialogBoxShow(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_INITDIALOG,0,0);
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_INITDIALOG, 0, 0);
 end;
 
 procedure TDialogBox.DialogBoxClose(Sender: TObject; var CloseAction: TCloseAction);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CLOSE, 0, 0);
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CLOSE, 0, 0);
+
+  if FFloating then
+    CloseAction := caFree;
 end;
 
-procedure TDialogBox.ButtonClick(Sender: TObject);
+procedure TDialogBox.ControlClick(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CLICK,0,0);
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CLICK, 0, 0);
+
+  if FFloating and (Sender is TCustomButton) and (TCustomButton(Sender).ModalResult <> mrNone) then
+    Close;
 end;
 
-procedure TDialogBox.ButtonEnter(Sender: TObject);
+procedure TDialogBox.ControlDblClick(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_GOTFOCUS,0,0);
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_DBLCLICK, 0, 0);
 end;
 
-procedure TDialogBox.ButtonExit(Sender: TObject);
+procedure TDialogBox.ControlEnter(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KILLFOCUS,0,0);
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_GOTFOCUS, 0, 0);
 end;
 
-procedure TDialogBox.ButtonKeyDown(Sender: TObject; var Key: Word;
-  Shift: TShiftState);
+procedure TDialogBox.ControlExit(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYDOWN, PtrInt(@Key), Integer(Shift));
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_KILLFOCUS, 0, 0);
 end;
 
-procedure TDialogBox.ButtonKeyUp(Sender: TObject; var Key: Word;
-  Shift: TShiftState);
+procedure TDialogBox.ControlKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYUP, PtrInt(@Key), Integer(Shift));
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_KEYDOWN, PtrInt(@Key), Integer(Shift));
+end;
+
+procedure TDialogBox.ControlKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_KEYUP, PtrInt(@Key), Integer(Shift));
 end;
 
 procedure TDialogBox.ComboBoxClick(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CLICK,PtrInt((Sender as TComboBox).ItemIndex),0);
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomComboBox then
+      FDlgProc(FSelf, PAnsiChar(TCustomComboBox(Sender).Name), DN_CLICK, PtrInt(TCustomComboBox(Sender).ItemIndex), 0)
+    else
+      ControlClick(Sender);
+  end;
 end;
 
 procedure TDialogBox.ComboBoxDblClick(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_DBLCLICK,PtrInt((Sender as TComboBox).ItemIndex),0);
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomComboBox then
+      FDlgProc(FSelf, PAnsiChar(TCustomComboBox(Sender).Name), DN_DBLCLICK, PtrInt(TCustomComboBox(Sender).ItemIndex), 0)
+    else
+      ControlDblClick(Sender);
+  end;
 end;
 
 procedure TDialogBox.ComboBoxChange(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    begin
-      fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CHANGE, PtrInt((Sender as TComboBox).ItemIndex),0);
-    end;
-end;
-
-procedure TDialogBox.ComboBoxEnter(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_GOTFOCUS,0,0);
-end;
-
-procedure TDialogBox.ComboBoxExit(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KILLFOCUS,0,0);
-end;
-
-procedure TDialogBox.ComboBoxKeyDown(Sender: TObject; var Key: Word;
-  Shift: TShiftState);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYDOWN, PtrInt(@Key), Integer(Shift));
-end;
-
-procedure TDialogBox.ComboBoxKeyUp(Sender: TObject; var Key: Word;
-  Shift: TShiftState);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYUP, PtrInt(@Key), Integer(Shift));
-end;
-
-procedure TDialogBox.EditClick(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CLICK,0,0);
-end;
-
-procedure TDialogBox.EditDblClick(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_DBLCLICK,0,0);
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomComboBox then
+      FDlgProc(FSelf, PAnsiChar(TCustomComboBox(Sender).Name), DN_CHANGE, PtrInt(TCustomComboBox(Sender).ItemIndex), 0)
+    else
+      FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CHANGE, 0, 0);
+  end;
 end;
 
 procedure TDialogBox.EditChange(Sender: TObject);
 var
   sText: String;
 begin
-  if Assigned(fDlgProc) then
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomEdit then
     begin
-      sText:= (Sender as TEdit).Text;
-      fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CHANGE, PtrInt(PAnsiChar(sText)), 0);
-    end;
+      sText := TCustomEdit(Sender).Text;
+      FDlgProc(FSelf, PAnsiChar(TCustomEdit(Sender).Name), DN_CHANGE, PtrInt(PAnsiChar(sText)), 0);
+    end
+    else
+      FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CHANGE, 0, 0);
+  end;
 end;
 
-procedure TDialogBox.EditEnter(Sender: TObject);
+procedure TDialogBox.EditAcceptPath(Sender: TObject; var Value: String);
 begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_GOTFOCUS,0,0);
-end;
-
-procedure TDialogBox.EditExit(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KILLFOCUS,0,0);
-end;
-
-procedure TDialogBox.EditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYDOWN, PtrInt(@Key), Integer(Shift));
-end;
-
-procedure TDialogBox.EditKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYUP, PtrInt(@Key), Integer(Shift));
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CLICK, PtrInt(PAnsiChar(Value)), 0);
 end;
 
 procedure TDialogBox.ListBoxClick(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    begin
-      fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CLICK, PtrInt((Sender as TListBox).ItemIndex),0);
-    end;
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomListBox then
+      FDlgProc(FSelf, PAnsiChar(TCustomListBox(Sender).Name), DN_CLICK, PtrInt(TCustomListBox(Sender).ItemIndex), 0)
+    else
+      ControlClick(Sender);
+  end;
 end;
 
 procedure TDialogBox.ListBoxDblClick(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    begin
-      fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_DBLCLICK, PtrInt((Sender as TListBox).ItemIndex),0);
-    end;
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomListBox then
+      FDlgProc(FSelf, PAnsiChar(TCustomListBox(Sender).Name), DN_DBLCLICK, PtrInt(TCustomListBox(Sender).ItemIndex), 0)
+    else
+      ControlDblClick(Sender);
+  end;
 end;
 
 procedure TDialogBox.ListBoxSelectionChange(Sender: TObject; User: boolean);
 begin
-  if Assigned(fDlgProc) then
-    begin
-      fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CHANGE, PtrInt((Sender as TListBox).ItemIndex),0);
-    end;
-end;
-
-procedure TDialogBox.ListBoxEnter(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_GOTFOCUS,0,0);
-end;
-
-procedure TDialogBox.ListBoxExit(Sender: TObject);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KILLFOCUS,0,0);
-end;
-
-procedure TDialogBox.ListBoxKeyDown(Sender: TObject; var Key: Word;
-  Shift: TShiftState);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYDOWN, PtrInt(@Key), Integer(Shift));
-end;
-
-procedure TDialogBox.ListBoxKeyUp(Sender: TObject; var Key: Word;
-  Shift: TShiftState);
-begin
-  if Assigned(fDlgProc) then
-    fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_KEYUP, PtrInt(@Key), Integer(Shift));
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCustomListBox then
+      FDlgProc(FSelf, PAnsiChar(TCustomListBox(Sender).Name), DN_CHANGE, PtrInt(TCustomListBox(Sender).ItemIndex), 0)
+    else
+      FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CHANGE, 0, 0);
+  end;
 end;
 
 procedure TDialogBox.CheckBoxChange(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-    begin
-      fDlgProc(FSelf, PAnsiChar((Sender as TControl).Name), DN_CHANGE, PtrInt((Sender as TCheckBox).Checked),0);
-    end;
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TCheckBox then
+      FDlgProc(FSelf, PAnsiChar(TCheckBox(Sender).Name), DN_CHANGE, PtrInt(TCheckBox(Sender).Checked), 0)
+    else if Sender is TMenuItem then
+      FDlgProc(FSelf, PAnsiChar(TMenuItem(Sender).Name), DN_CHANGE, PtrInt(TMenuItem(Sender).Checked), 0)
+    else
+      FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CHANGE, 0, 0);
+  end;
+end;
+
+procedure TDialogBox.SpinEditChange(Sender: TObject);
+begin
+  if Assigned(FDlgProc) then
+  begin
+    if Sender is TSpinEditEx then
+      FDlgProc(FSelf, PAnsiChar(TSpinEditEx(Sender).Name), DN_CHANGE, PtrInt(TSpinEditEx(Sender).Value), 0)
+    else if Sender is TFloatSpinEditEx then
+      FDlgProc(FSelf, PAnsiChar(TFloatSpinEditEx(Sender).Name), DN_CHANGE, PtrInt(Round(TFloatSpinEditEx(Sender).Value)), 0)
+    else
+      FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_CHANGE, 0, 0);
+  end;
 end;
 
 procedure TDialogBox.TimerTimer(Sender: TObject);
 begin
-  if Assigned(fDlgProc) then
-  begin
-    fDlgProc(FSelf, PAnsiChar((Sender as TTimer).Name), DN_TIMER, 0, 0);
-  end;
+  if Assigned(FDlgProc) then
+    FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_TIMER, 0, 0);
 end;
 
 { TDialogBoxData }
@@ -1171,24 +1614,38 @@ var
   UserData: Pointer;
   Dialog: TDialogBox;
   TagData: PtrInt absolute UserData;
+  AFloating: Boolean;
 begin
-  Dialog:= TDialogBox.Create(FLRSData, FDlgProc);
+  AFloating := (FFlags and DB_ASYNC) <> 0;
+  Dialog := TDialogBox.Create(FLRSData, FDlgProc, '', AFloating);
   try
-    UserData:= FUserData;
-    Dialog.Tag:= TagData;
-    DialogResult:= (Dialog.ShowModal = mrOK);
-  finally
+    UserData := FUserData;
+    Dialog.Tag := TagData;
+    if AFloating then
+    begin
+      if Assigned(Dialog.Owner) then
+        Dialog.Owner.RemoveComponent(Dialog);
+      Dialog.Show;
+      DialogResult := True;
+    end
+    else begin
+      DialogResult := (Dialog.ShowModal = mrOK);
+      FreeAndNil(Dialog);
+    end;
+  except
     FreeAndNil(Dialog);
+    raise;
   end;
 end;
 
 constructor TDialogBoxData.Create(const LRSData: String; DlgProc: TDlgProc;
-  UserData: Pointer);
+  UserData: Pointer; Flags: UInt32 = 0);
 begin
   inherited Create;
   FLRSData:= LRSData;
   FDlgProc:= DlgProc;
   FUserData:= UserData;
+  FFlags:= Flags;
 end;
 
 initialization
@@ -1196,7 +1653,9 @@ initialization
                    TDirectoryEdit, TComboBox, TListBox, TCheckBox,
                    TGroupBox, TLabel, TPanel, TEdit, TMemo, TImage,
                    TSynEdit, TTabSheet, TScrollBox, TRadioGroup,
-                   TPageControl, TProgressBar, TDividerBevel]);
+                   TPageControl, TProgressBar, TDividerBevel,
+                   TPopupMenu, TMainMenu, TMenuItem, TSpinEditEx,
+                   TFloatSpinEditEx, TJSONPropStorage]);
 
 end.
 

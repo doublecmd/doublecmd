@@ -1,3 +1,6 @@
+#ifndef DC_EXTENSIONS
+#define DC_EXTENSIONS
+
 #include "common.h"
 
 /* dialog messages */
@@ -43,6 +46,12 @@
 #define DM_SETPASSWORDCHAR DM_FIRST+39
 #define DM_LISTCLEAR DM_FIRST+40
 #define DM_TIMERSETINTERVAL DM_FIRST+41
+#define DM_SETIMAGE DM_FIRST+42 /* Load/clear image in TImage (lParam: PDcImage, or NULL to clear) */
+#define DM_ENABLEREDRAW DM_FIRST+43 /* Freeze/unfreeze dialog or list redraw (wParam: 0=disable, 1=enable) */
+#define DM_GETFOCUS DM_FIRST+44 /* Retrieve the name (char*) of the currently focused dialog item */
+#define DM_GETSELECTION DM_FIRST+45 /* Get text selection in TCustomEdit/TMemo (wParam: int* SelStart, lParam: int* SelLength) */
+#define DM_SETSELECTION DM_FIRST+46 /* Set text selection in TCustomEdit/TMemo (wParam: int SelStart, lParam: int SelLength) */
+#define DM_REPLACESEL DM_FIRST+47 /* Replace selected text in TCustomEdit/TMemo (lParam: const char* UTF-8) */
 
 /* events messages */
 #define DN_FIRST 0x1000
@@ -66,6 +75,50 @@
 #define TK_INT32   3
 #define TK_INT64   4
 #define TK_BOOL    5
+
+#define DC_IMAGE_FORMAT_HANDLE 0 /* Data = native handle */
+#define DC_IMAGE_FORMAT_FILE   1 /* Data = const char* filename, Size = 0 or icon size */
+#define DC_IMAGE_FORMAT_BINARY 2 /* Data = const void* PNG bytes, Size = byte count */
+#define DC_IMAGE_FORMAT_RGBA32 3 /* Data = const unsigned char* [R,G,B,A] (0xAABBGGRR LE), Size = DC_IMAGE_SIZE(w, h) */
+#define DC_IMAGE_FORMAT_BGRA32 4 /* Data = const unsigned char* [B,G,R,A] (0xAARRGGBB LE), Size = DC_IMAGE_SIZE(w, h) */
+
+#define DC_IMAGE_SIZE(w, h) (((uintptr_t)(w) & 0xFFFF) | (((uintptr_t)(h) & 0xFFFF) << 16))
+
+#define DC_MAKE_BGRA(r, g, b, a) ( \
+    ((uint32_t)(uint8_t)(b))       | \
+    ((uint32_t)(uint8_t)(g) << 8)  | \
+    ((uint32_t)(uint8_t)(r) << 16) | \
+    ((uint32_t)(uint8_t)(a) << 24) )
+
+#define DC_MAKE_RGBA(r, g, b, a) ( \
+    ((uint32_t)(uint8_t)(r))       | \
+    ((uint32_t)(uint8_t)(g) << 8)  | \
+    ((uint32_t)(uint8_t)(b) << 16) | \
+    ((uint32_t)(uint8_t)(a) << 24) )
+
+#define DC_MAKE_BGR(r, g, b) DC_MAKE_BGRA((r), (g), (b), 0xFF)
+#define DC_MAKE_RGB(r, g, b) DC_MAKE_RGBA((r), (g), (b), 0xFF)
+
+typedef void (DCPCALL *tDCImageFreeProc)(void* Data);
+
+typedef struct {
+    void*     Data;     /* HICON/HBITMAP, file/theme string, or raw pixel/image buffer */
+    uintptr_t Size;     /* Byte count (BINARY), icon size (FILE), or DC_IMAGE_SIZE(w, h) (RGBA32/BGRA32) */
+    uintptr_t Format;   /* DC_IMAGE_FORMAT_* */
+    tDCImageFreeProc Free;     /* Optional cleanup callback invoked after DC reads Data */
+} TDCImage, *PDCImage;
+
+/* Log messages */
+#define DC_LOG_MSG_INFO     0
+#define DC_LOG_MSG_SUCCESS  1
+#define DC_LOG_MSG_ERROR    2
+#define DC_LOG_MSG_WARNING  3
+
+/* Initialization output flags (reported by plugin into StartupInfo->OutFlags) */
+// #define EXT_CAPS_SOMETHING 0x00000001
+//  ...
+#define EXT_INIT_FAILED       0x80000000  /* ExtensionInitialize failed (OutErrorMsg set) */
+
 
 // MessageBox: To indicate the buttons displayed in the message box,
 // specify one of the following values.
@@ -102,6 +155,7 @@
 #define DB_LFM      0    // Data contains a form in the LFM format
 #define DB_LRS      1    // Data contains a form in the LRS format
 #define DB_FILENAME 2    // Data contains a form file name (*.lfm)
+#define DB_ASYNC    4
 
 /* other */
 #define EXT_MAX_PATH  16384 /* 16 Kb */
@@ -120,6 +174,7 @@ typedef int (DCPCALL *tTranslateStringProc)(void *Translation, const char *Ident
 typedef intptr_t (DCPCALL *tSetProperty)(uintptr_t pDlg, const char* DlgItemName, const char *PropName, void *PropValue, int PropType);
 typedef intptr_t (DCPCALL *tGetProperty)(uintptr_t pDlg, const char* DlgItemName, const char *PropName, void *PropValue, int PropType, int PropSize);
 typedef uintptr_t (DCPCALL *tCreateComponent)(uintptr_t pDlg, const char* Parent, const char* DlgItemName, const char* DlgItemClass, void* Reserved);
+typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Force, int LogFile);
 
 #pragma pack(push)
 #pragma pack(1)
@@ -142,7 +197,13 @@ typedef struct {
   tGetProperty GetProperty;
   tCreateComponent CreateComponent;
   char LanguageID[16];
-  unsigned char Reserved[4086 * sizeof(void *)];
+  tLogWriteProc LogWrite;
+  const char* WidgetSet;
+  // Reserved for future API extension
+  unsigned char Reserved[4082 * sizeof(void *)];
+  // Output fields written by plugin
+  uint32_t* OutFlags;
+  char* OutErrorMsg; // points to a buffer of EXT_MAX_PATH, valid in ExtensionInitialize only
 } tExtensionStartupInfo;
 #pragma pack(pop)
 
@@ -156,3 +217,5 @@ void DCPCALL ExtensionInitialize(tExtensionStartupInfo* StartupInfo);
 void DCPCALL ExtensionFinalize(void* Reserved);
 
 */
+
+#endif /* DC_EXTENSIONS */
