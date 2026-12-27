@@ -1421,6 +1421,26 @@ begin
     Exit;
   end;
 
+  if (AObject is TWinControl) and SameText(AName, 'ParentFormClass') then
+  begin
+    if (AType = TK_STRING) and (ASize > 0) then
+    begin
+      AControl := TWinControl(AObject).Parent;
+      while Assigned(AControl) do
+      begin
+        if (AControl is TCustomForm) then
+        begin
+          StrPLCopy(PAnsiChar(AValue), AControl.ClassName, ASize - 1);
+          Exit(True);
+        end;
+        AControl := AControl.Parent;
+      end;
+      StrPLCopy(PAnsiChar(AValue), '', ASize - 1);
+      Exit(True);
+    end;
+    Exit;
+  end;
+
   PropInfo:= FindPropInfo(AObject, AName);
   if Assigned(PropInfo) then
   begin
