@@ -1051,6 +1051,11 @@ begin
         Result:= 1;
       end;
     end;
+  else
+    begin
+      if (Msg >= DM_USER) and Assigned(DialogBox.FDlgProc) then
+        Result:= DialogBox.FDlgProc(DialogBox.FSelf, DlgItemName, Msg, wParam, lParam);
+    end;
   end;
 end;
 
@@ -1407,6 +1412,7 @@ var
   AObject: TObject;
   PropInfo: PPropInfo;
   Props: TPropInfoList;
+  AControl: TWinControl;
 begin
   Result:= False;
   AObject:= AComponent;
