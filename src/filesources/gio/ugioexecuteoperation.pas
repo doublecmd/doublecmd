@@ -35,7 +35,7 @@ begin
     AFiles:= TFiles.Create(CurrentPath);
     try
       AFiles.Add(ExecutableFile.Clone);
-      ShowFileProperties(FileSource as IFileSource, AFiles);
+      TShowFilePropertiesUtil.ShowFileProperties(FileSource as IFileSource, AFiles);
     finally
       AFiles.Free;
     end;

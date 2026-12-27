@@ -854,7 +854,7 @@ begin
    if ShowItemProperties(Files) then Exit;
   end;
 {$ENDIF}
-  ShowFileProperties(aFileSource, Files);
+  TShowFilePropertiesUtil.ShowFileProperties(aFileSource, Files);
 end;
 {$ELSE}
 var
