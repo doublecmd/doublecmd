@@ -256,12 +256,13 @@ const
   APPS = 'applications';
 var
   Folder: String;
+  DesktopID: String;
   I, J, K: Integer;
   TreeNode: TTreeNode;
   Index, Count: Integer;
   DataDirs: TStringArray;
   DesktopFile: PDesktopFileEntry;
-  Applications, Folders: TStringList;
+  Applications, Folders, DesktopIDs: TStringList;
 
   function GetCategoryIndex(const Category: String): Integer;
   var
@@ -295,11 +296,21 @@ begin
     Folder:= IncludeTrailingBackslash(DataDirs[I]) + APPS;
     if (Folders.IndexOf(Folder) < 0) then Folders.Add(Folder);
   end;
+  DesktopIDs:= TStringList.Create;
+  DesktopIDs.CaseSensitive:= True;
+  DesktopIDs.Sorted:= True;
   for I:= 0 to Folders.Count - 1 do
   begin
     Applications:= FindAllFiles(Folders[I], '*.desktop', True);
     for J:= 0 to Applications.Count - 1 do
     begin
+      DesktopID:= ExtractDirLevel(Folders[I] + PathDelim, Applications[J]);
+      DesktopID:= StringReplace(DesktopID, PathDelim, '-', [rfReplaceAll]);
+      // Folders are ordered by precedence, the first file with
+      // a given desktop file ID overrides all the following ones
+      if DesktopIDs.IndexOf(DesktopID) >= 0 then Continue;
+      DesktopIDs.Add(DesktopID);
+
       DesktopFile:= GetDesktopEntry(Applications[J]);
       if Assigned(DesktopFile) then
       begin
@@ -308,11 +319,7 @@ begin
           Dispose(DesktopFile);
           Continue;
         end;
-        with DesktopFile^ do
-        begin
-          DesktopFilePath:= ExtractDirLevel(Folders[I] + PathDelim, DesktopFilePath);
-          DesktopFilePath:= StringReplace(DesktopFilePath, PathDelim, '-', [rfReplaceAll]);
-        end;
+        DesktopFile^.DesktopFilePath:= DesktopID;
 
         // Determine application category
         Count:= Min(3, Length(DesktopFile^.Categories));
@@ -335,6 +342,7 @@ begin
     end;
     Applications.Free;
   end;
+  DesktopIDs.Free;
   Folders.Free;
   // Hide empty categories
   for Index:= 0 to tvApplications.Items.TopLvlCount - 1 do
