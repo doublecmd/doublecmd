@@ -88,6 +88,10 @@ const
   DC_LOG_MSG_ERROR   = 2;
   DC_LOG_MSG_WARNING = 3;
 
+  DC_CFR_SUCCESS   = 0;
+  DC_CFR_DISABLED  = 1;
+  DC_CFR_NOT_FOUND = 2;
+
 
   //EXT_CAPS_SOMETHING = $00000001;
   //...
@@ -153,7 +157,7 @@ type
   TCreateComponent = function(pDlg: UIntPtr; Parent, DlgItemName, DlgItemClass: PAnsiChar; Reserved: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TLogWriteProc = procedure(Text: PAnsiChar; LogMsgType: Integer; Force: LongBool; LogFile: LongBool); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TDialogBoxEmbedProc = function(Parent: UIntPtr; Data: Pointer; DataSize: UInt32; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
-
+  TExecuteCommandProc = function(Parent: UIntPtr; Command: PAnsiChar; Params: PAnsiChar): IntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 
 type
@@ -184,8 +188,9 @@ type
     LogWrite: TLogWriteProc;
     WidgetSet: PAnsiChar;
     DialogBoxEmbed: TDialogBoxEmbedProc;
+    ExecuteCommand: TExecuteCommandProc;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4081 * SizeOf(Pointer))] of Byte;
+    Reserved: packed array [0..Pred(4080 * SizeOf(Pointer))] of Byte;
     // Output fields written by plugin
     OutFlags: PUInt32;
     OutErrorMsg: PAnsiChar;

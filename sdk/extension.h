@@ -114,6 +114,11 @@ typedef struct {
 #define DC_LOG_MSG_ERROR    2
 #define DC_LOG_MSG_WARNING  3
 
+/* ExecuteCommand FuncResult */
+#define DC_CFR_SUCCESS   0
+#define DC_CFR_DISABLED  1
+#define DC_CFR_NOT_FOUND 2
+
 /* Initialization output flags (reported by plugin into StartupInfo->OutFlags) */
 // #define EXT_CAPS_SOMETHING 0x00000001
 //  ...
@@ -176,6 +181,7 @@ typedef intptr_t (DCPCALL *tGetProperty)(uintptr_t pDlg, const char* DlgItemName
 typedef uintptr_t (DCPCALL *tCreateComponent)(uintptr_t pDlg, const char* Parent, const char* DlgItemName, const char* DlgItemClass, void* Reserved);
 typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Force, int LogFile);
 typedef uintptr_t (DCPCALL *tDialogBoxEmbedProc)(uintptr_t Parent, void* Data, uint32_t DataSize, tDlgProc DlgProc, uint32_t Flags, void* UserData);
+typedef intptr_t (DCPCALL *tExecuteCommandProc)(uintptr_t Parent, const char* Command, const char* Params);
 
 
 #pragma pack(push)
@@ -202,8 +208,9 @@ typedef struct {
   tLogWriteProc LogWrite;
   const char* WidgetSet;
   tDialogBoxEmbedProc DialogBoxEmbed;
+  tExecuteCommandProc ExecuteCommand;
   // Reserved for future API extension
-  unsigned char Reserved[4081 * sizeof(void *)];
+  unsigned char Reserved[4080 * sizeof(void *)];
   // Output fields written by plugin
   uint32_t* OutFlags;
   char* OutErrorMsg; // points to a buffer of EXT_MAX_PATH, valid in ExtensionInitialize only

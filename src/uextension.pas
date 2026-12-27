@@ -49,7 +49,72 @@ implementation
 
 uses
   Math, LazFileUtils, DCOSUtils, fDialogBox, uGlobs, uGlobsPaths, uLog, uDebug,
-  uDCVersion;
+  uDCVersion, Forms, Controls, LCLType, fMain, uFormCommands;
+
+type
+  TExecuteCommandHelper = class
+  public
+    FParent: TLCLHandle;
+    FCommand: String;
+    FParams: TStringArray;
+    FResult: TCommandFuncResult;
+    procedure DoExecuteCommand;
+  end;
+
+procedure TExecuteCommandHelper.DoExecuteCommand;
+var
+  AForm: TCustomForm;
+  AControl: TWinControl;
+  FormCmds: IFormCommands;
+begin
+  FResult := cfrNotFound;
+{
+  if FParent <> 0 then
+  begin
+    AControl := FindControl(FParent);
+    if Assigned(AControl) then
+    begin
+      AForm := GetParentForm(AControl);
+      if Assigned(AForm) and AForm.GetInterface(IFormCommands, FormCmds) then
+      begin
+        FResult := FormCmds.ExecuteCommand(FCommand, FParams);
+        Exit;
+      end;
+    end;
+  end;
+}
+  if Assigned(frmMain) then
+    FResult := frmMain.Commands.Commands.ExecuteCommand(FCommand, FParams);
+end;
+
+function PluginExecuteCommand(Parent: UIntPtr; Command, Params: PAnsiChar): IntPtr; dcpcall;
+var
+  sParams: String;
+  Helper: TExecuteCommandHelper;
+begin
+  if (Command = nil) or (Command^ = #0) then
+    Exit(Ord(cfrNotFound));
+
+  Helper := TExecuteCommandHelper.Create;
+  try
+    Helper.FParent := TLCLHandle(Parent);
+    Helper.FCommand := StrPas(Command);
+    if (Params <> nil) and (Params^ <> #0) then
+    begin
+      sParams := StrPas(Params);
+      Helper.FParams := sParams.Split([#10], TStringSplitOptions.ExcludeEmpty);
+    end;
+
+    if GetCurrentThreadId = MainThreadID then
+      Helper.DoExecuteCommand
+    else
+      TThread.Synchronize(nil, @Helper.DoExecuteCommand);
+
+    Result := Ord(Helper.FResult);
+  finally
+    Helper.Free;
+  end;
+end;
 
 function Translate(Translation: Pointer; Identifier, Original: PAnsiChar; Output: PAnsiChar; OutLen: Integer): Integer; dcpcall;
 var
@@ -132,6 +197,7 @@ begin
     LogWrite := @PluginLogWrite;
     StartupInfo^.WidgetSet:= PAnsiChar(uDCVersion.TargetWS);
     DialogBoxEmbed:= @fDialogBox.DialogBoxEmbed;
+    StartupInfo^.ExecuteCommand:= @PluginExecuteCommand;
     StartupInfo^.OutFlags:= @FCapsFlags;
 
   end;
