@@ -119,6 +119,7 @@ function SetProperty(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue:
 function GetProperty(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType, PropSize: Integer): PtrInt; dcpcall;
 function CreateComponent(pDlg: UIntPtr; Parent, DlgItemName, DlgItemClass: PAnsiChar; Reserved: Pointer): UIntPtr; dcpcall;
 function DialogBoxEmbed(Parent: UIntPtr; Data: Pointer; DataSize: LongWord; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; dcpcall;
+function GetDialogFromHandle(AHandle: UIntPtr): UIntPtr; dcpcall;
 
 
 implementation
@@ -279,6 +280,18 @@ begin
   end;
 end;
 
+function GetDialogFromHandle(AHandle: UIntPtr): UIntPtr; dcpcall;
+var
+  AControl: TWinControl;
+begin
+  if AHandle = 0 then
+    Exit(0);
+  AControl := FindControl(TLCLHandle(AHandle));
+  if AControl is TDialogBox then
+    Result := UIntPtr(AControl)
+  else
+    Result := 0;
+end;
 
 procedure LoadRawPixelsToPicture(AData: PByte; AWidth, AHeight: Integer; AIsBGRA: Boolean; APicture: TPicture);
 var

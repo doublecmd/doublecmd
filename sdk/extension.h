@@ -120,9 +120,9 @@ typedef struct {
 #define DC_CFR_NOT_FOUND 2
 
 /* Initialization output flags (reported by plugin into StartupInfo->OutFlags) */
-// #define EXT_CAPS_SOMETHING 0x00000001
+#define EXT_CAPS_WLX_LCLHANDLE (1u << 0)  /* Pass LCL TWinControl handle in ParentWin */
 //  ...
-#define EXT_INIT_FAILED       0x80000000  /* ExtensionInitialize failed (OutErrorMsg set) */
+#define EXT_INIT_FAILED       (1u << 31)  /* ExtensionInitialize failed (OutErrorMsg set) */
 
 
 // MessageBox: To indicate the buttons displayed in the message box,
@@ -182,6 +182,7 @@ typedef uintptr_t (DCPCALL *tCreateComponent)(uintptr_t pDlg, const char* Parent
 typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Force, int LogFile);
 typedef uintptr_t (DCPCALL *tDialogBoxEmbedProc)(uintptr_t Parent, void* Data, uint32_t DataSize, tDlgProc DlgProc, uint32_t Flags, void* UserData);
 typedef intptr_t (DCPCALL *tExecuteCommandProc)(uintptr_t Parent, const char* Command, const char* Params);
+typedef uintptr_t (DCPCALL *tGetDialogFromHandleProc)(uintptr_t Handle);
 
 
 #pragma pack(push)
@@ -206,11 +207,14 @@ typedef struct {
   tCreateComponent CreateComponent;
   char LanguageID[16];
   tLogWriteProc LogWrite;
-  const char* WidgetSet;
   tDialogBoxEmbedProc DialogBoxEmbed;
   tExecuteCommandProc ExecuteCommand;
+  tGetDialogFromHandleProc GetDialogFromHandle;
   // Reserved for future API extension
-  unsigned char Reserved[4080 * sizeof(void *)];
+  unsigned char Reserved[4077 * sizeof(void *)];
+  const char* WidgetSet;
+  const char* Version;
+  const char* Commit;
   // Output fields written by plugin
   uint32_t* OutFlags;
   char* OutErrorMsg; // points to a buffer of EXT_MAX_PATH, valid in ExtensionInitialize only

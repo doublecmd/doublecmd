@@ -31,7 +31,8 @@ interface
 
 uses
   Classes, SysUtils, dynlibs, uDetectStr, uWlxPrototypes, WlxPlugin,
-  DCClassesUtf8, uDCUtils, LCLProc, LCLType, DCXmlConfig
+  DCClassesUtf8, uDCUtils, LCLProc, LCLType, DCXmlConfig,
+  Extension, uExtension
   {$IFDEF MSWINDOWS}
   , Windows, LCLIntf, Controls
   {$ENDIF}
@@ -66,7 +67,7 @@ type
 
   { TWlxModule }
 
-  TWlxModule = class
+  TWlxModule = class(TDcxModule)
   protected
     // a) Mandatory (must be implemented)
     ListLoad: TListLoad;
@@ -87,8 +88,11 @@ type
     ListSearchTextW: TListSearchTextW;
     ListPrintW: TListPrintW;
     ListGetPreviewBitmapW: TListGetPreviewBitmapW;
+    // Extension API
+    ExtensionInitialize: TExtensionInitializeProc;
+    ExtensionFinalize:   TExtensionFinalizeProc;
   private
-    FModuleHandle: TLibHandle;  // Handle to .DLL or .so
+    //FModuleHandle: TLibHandle;  // Handle to .DLL or .so
     FParser: TParserControl;
     FParentWindow: HWND;
     FPluginWindow: HWND;
@@ -186,7 +190,7 @@ implementation
 
 uses
   //Lazarus, Free-Pascal, etc.
-  FileUtil,
+  FileUtil, Controls,
 
   //DC
   uComponentsSignature, uThreadCoordinator, uDebug, DCOSUtils, DCConvertEncoding, uOSUtils,
@@ -238,6 +242,11 @@ end;
 
 procedure TWlxModule.WlxPrepareContainer(var {%H-}ParentWin: HWND);
 begin
+  if (FCapsFlags and EXT_CAPS_WLX_LCLHANDLE) <> 0 then
+  begin
+    FParentWindow := ParentWin;
+    Exit;
+  end;
 {$IF DEFINED(MSWINDOWS) and DEFINED(LCLQT5)}
   ParentWin := HWND(QWidget_winId(TQtWidget(ParentWin).GetContainerWidget));
   if QuickView then
@@ -334,6 +343,19 @@ begin
   FModuleHandle := mbLoadLibrary(mbExpandFileName(Self.FileName));
   param.ret := (FModuleHandle <> NilHandle);
   if FModuleHandle = NilHandle then Exit;
+
+  // Extension API
+  ExtensionInitialize := TExtensionInitializeProc(GetProcAddress(FModuleHandle, 'ExtensionInitialize'));
+  if Assigned(ExtensionInitialize) and not DoExtensionInitialize(ExtensionInitialize) then
+  begin
+    FreeLibrary(FModuleHandle);
+    FModuleHandle := 0;
+    ExtensionInitialize := nil;
+    param.ret := False;
+    Exit;
+  end;
+  ExtensionFinalize := TExtensionFinalizeProc(GetProcAddress(FModuleHandle, 'ExtensionFinalize'));
+
   { Mandatory }
   ListLoad := TListLoad(GetProcAddress(FModuleHandle, 'ListLoad'));
   { Optional }
@@ -360,6 +382,12 @@ end;
 
 procedure TWlxModule.UnloadModule;
 begin
+  if Assigned(ExtensionFinalize) then
+  begin
+    ExtensionFinalize(nil);
+    ExtensionFinalize := nil;
+  end;
+  ExtensionInitialize := nil;
 {$IF NOT (DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6) or DEFINED(LCLGTK2) or DEFINED(LCLGTK3))}
   if FModuleHandle <> 0 then
   begin
@@ -530,7 +558,17 @@ begin
 end;
 
 procedure TWlxModule.SetFocus;
+var
+  AControl: TWinControl;
 begin
+  if (FCapsFlags and EXT_CAPS_WLX_LCLHANDLE) <> 0 then
+  begin
+    AControl := FindControl(FPluginWindow);
+    if Assigned(AControl) and AControl.CanFocus then
+      AControl.SetFocus;
+    Exit;
+  end;
+
   {$IF DEFINED(MSWINDOWS)}
   Windows.SetFocus(FPluginWindow);
   {$ELSEIF DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)}
@@ -541,7 +579,16 @@ begin
 end;
 
 procedure TWlxModule.ResizeWindow(aRect: TRect);
+var
+  AControl: TWinControl;
 begin
+  if (FCapsFlags and EXT_CAPS_WLX_LCLHANDLE) <> 0 then
+  begin
+    AControl := FindControl(FPluginWindow);
+    if Assigned(AControl) then
+      AControl.SetBounds(aRect.Left, aRect.Top, aRect.Width, aRect.Height);
+    Exit;
+  end;
   //ToDo: Implement for other widgetsets
   with aRect do
   begin

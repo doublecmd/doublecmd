@@ -68,7 +68,7 @@ var
   FormCmds: IFormCommands;
 begin
   FResult := cfrNotFound;
-{
+
   if FParent <> 0 then
   begin
     AControl := FindControl(FParent);
@@ -82,7 +82,7 @@ begin
       end;
     end;
   end;
-}
+
   if Assigned(frmMain) then
     FResult := frmMain.Commands.Commands.ExecuteCommand(FCommand, FParams);
 end;
@@ -194,11 +194,15 @@ begin
     if Language.Length < sizeof(LanguageID) then
       LanguageID:= Language;
     CreateComponent:= @fDialogBox.CreateComponent;
-    LogWrite := @PluginLogWrite;
-    StartupInfo^.WidgetSet:= PAnsiChar(uDCVersion.TargetWS);
+    LogWrite:= @PluginLogWrite;
     DialogBoxEmbed:= @fDialogBox.DialogBoxEmbed;
-    StartupInfo^.ExecuteCommand:= @PluginExecuteCommand;
-    StartupInfo^.OutFlags:= @FCapsFlags;
+    GetDialogFromHandle := @fDialogBox.GetDialogFromHandle;
+    ExecuteCommand:= @PluginExecuteCommand;
+
+    Version:= PAnsiChar(uDCVersion.dcVersion);
+    Commit:= PAnsiChar(uDCVersion.dcRevision);
+    WidgetSet:= PAnsiChar(uDCVersion.TargetWS);
+    OutFlags:= @FCapsFlags;
 
   end;
 end;

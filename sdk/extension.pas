@@ -93,9 +93,9 @@ const
   DC_CFR_NOT_FOUND = 2;
 
 
-  //EXT_CAPS_SOMETHING = $00000001;
-  //...
-  EXT_INIT_FAILED      = $80000000;
+  EXT_CAPS_WLX_LCLHANDLE = 1 shl 0;
+  // ...
+  EXT_INIT_FAILED        = UInt32(1) shl 31;
 
 const
   // MessageBox: To indicate the buttons displayed in the message box,
@@ -158,6 +158,7 @@ type
   TLogWriteProc = procedure(Text: PAnsiChar; LogMsgType: Integer; Force: LongBool; LogFile: LongBool); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TDialogBoxEmbedProc = function(Parent: UIntPtr; Data: Pointer; DataSize: UInt32; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TExecuteCommandProc = function(Parent: UIntPtr; Command: PAnsiChar; Params: PAnsiChar): IntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  TGetDialogFromHandleProc = function(Handle: UIntPtr): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 
 type
@@ -186,11 +187,14 @@ type
     CreateComponent: TCreateComponent;
     LanguageID: packed array [0..15] of AnsiChar;
     LogWrite: TLogWriteProc;
-    WidgetSet: PAnsiChar;
     DialogBoxEmbed: TDialogBoxEmbedProc;
     ExecuteCommand: TExecuteCommandProc;
+    GetDialogFromHandle: TGetDialogFromHandleProc;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4080 * SizeOf(Pointer))] of Byte;
+    Reserved: packed array [0..Pred(4077 * SizeOf(Pointer))] of Byte;
+    WidgetSet: PAnsiChar;
+    Version: PAnsiChar;
+    Commit: PAnsiChar;
     // Output fields written by plugin
     OutFlags: PUInt32;
     OutErrorMsg: PAnsiChar;
