@@ -131,6 +131,7 @@ begin
     CreateComponent:= @fDialogBox.CreateComponent;
     LogWrite := @PluginLogWrite;
     StartupInfo^.WidgetSet:= PAnsiChar(uDCVersion.TargetWS);
+    DialogBoxEmbed:= @fDialogBox.DialogBoxEmbed;
     StartupInfo^.OutFlags:= @FCapsFlags;
 
   end;

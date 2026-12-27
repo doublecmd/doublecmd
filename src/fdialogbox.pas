@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, LResources, Forms, Controls, Graphics, Dialogs, StdCtrls,
   Types, Buttons, ExtCtrls, EditBtn, Extension, ComCtrls, DividerBevel, SynEdit,
   RttiUtils, TypInfo, Menus, SpinEx, GraphType, IntfGraphics, FPImage,
-  PropertyStorage, JSONPropStorage;
+  PropertyStorage, JSONPropStorage, LCLType;
 
 
 type
@@ -98,6 +98,8 @@ type
     FLRSData: String;
     FDlgProc: TDlgProc;
     FUserData: Pointer;
+    FParentHandle: TLCLHandle;
+    FDialogHandle: UIntPtr;
     FFlags: UInt32;
     DialogResult: LongBool;
     procedure ShowDialogBox;
@@ -116,6 +118,8 @@ function SendDlgMsg(pDlg: PtrUInt; DlgItemName: PAnsiChar; Msg, wParam, lParam: 
 function SetProperty(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType: Integer): PtrInt; dcpcall;
 function GetProperty(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType, PropSize: Integer): PtrInt; dcpcall;
 function CreateComponent(pDlg: UIntPtr; Parent, DlgItemName, DlgItemClass: PAnsiChar; Reserved: Pointer): UIntPtr; dcpcall;
+function DialogBoxEmbed(Parent: UIntPtr; Data: Pointer; DataSize: LongWord; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; dcpcall;
+
 
 implementation
 
@@ -248,6 +252,33 @@ begin
 
   Result:= UIntPtr(DialogBox(DataString, DlgProc, UserData, Flags));
 end;
+
+function DialogBoxEmbed(Parent: UIntPtr; Data: Pointer; DataSize: LongWord; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; dcpcall;
+var
+  DataString: String;
+  DialogBoxData: TDialogBoxData;
+begin
+  if (Parent = 0) or (Data = nil) or (DataSize = 0) then Exit(0);
+  SetString(DataString, Data, DataSize);
+
+  if (Flags and DB_FILENAME <> 0) then
+    DataString := LFMToLRS(mbReadFileToString(DataString))
+  else if (Flags and DB_LRS = 0) then
+    DataString := LFMToLRS(DataString);
+
+  DialogBoxData := TDialogBoxData.Create(DataString, DlgProc, UserData, Flags);
+  try
+    DialogBoxData.FParentHandle := TLCLHandle(Parent);
+    if GetCurrentThreadId = MainThreadID then
+      DialogBoxData.ShowDialogBox
+    else
+      TThread.Synchronize(nil, @DialogBoxData.ShowDialogBox);
+    Result := DialogBoxData.FDialogHandle;
+  finally
+    DialogBoxData.Free;
+  end;
+end;
+
 
 procedure LoadRawPixelsToPicture(AData: PByte; AWidth, AHeight: Integer; AIsBGRA: Boolean; APicture: TPicture);
 var
@@ -432,9 +463,19 @@ begin
   case Msg of
   DM_CLOSE:
     begin
-      DialogBox.Close;
-      if wParam <> -1 then
-        DialogBox.ModalResult:= wParam;
+      with DialogBox do
+      begin
+        if wParam <> -1 then
+          ModalResult:= wParam;
+        if Assigned(Parent) or (ParentWindow <> 0) then
+        begin
+          if Assigned(FDlgProc) then
+            FDlgProc(FSelf, PAnsiChar(Name), DN_CLOSE, 0, 0);
+          Release;
+        end
+        else
+          Close;
+      end;
     end;
   DM_ENABLE:
     begin
@@ -1289,15 +1330,15 @@ begin
         Highl.Owner.RemoveComponent(Highl);
         TSynEdit(AObject).InsertComponent(Highl);
       end;
-        sValue:= StrPas(PAnsiChar(sValue));
-        Highlighter:= TSynCustomHighlighter(Highl.SynHighlighterHashList.Data[sValue]);
-        if Highlighter = nil then
-          Highlighter:= Highl.GetHighlighter(TSynEdit(AObject), sValue);
-        Highl.SetHighlighter(TSynEdit(AObject), Highlighter);
-        Exit(True);
-      end;
-      Exit;
+      sValue:= StrPas(PAnsiChar(sValue));
+      Highlighter:= TSynCustomHighlighter(Highl.SynHighlighterHashList.Data[sValue]);
+      if Highlighter = nil then
+        Highlighter:= Highl.GetHighlighter(TSynEdit(AObject), sValue);
+      Highl.SetHighlighter(TSynEdit(AObject), Highlighter);
+      Exit(True);
     end;
+    Exit;
+  end;
 
   PropInfo:= FindPropInfo(AObject, AName);
   if Assigned(PropInfo) then
@@ -1356,6 +1397,17 @@ var
 begin
   Result:= False;
   AObject:= AComponent;
+
+  if (AObject is TWinControl) and SameText(AName, 'Handle') then
+  begin
+    if AType = TK_INT64 then
+    begin
+      PInt64(AValue)^:= Int64(TWinControl(AObject).Handle);
+      Exit(True);
+    end;
+    Exit;
+  end;
+
   PropInfo:= FindPropInfo(AObject, AName);
   if Assigned(PropInfo) then
   begin
@@ -1611,17 +1663,41 @@ end;
 
 procedure TDialogBoxData.ShowDialogBox;
 var
+  R: TRect;
   UserData: Pointer;
   Dialog: TDialogBox;
+  HostControl: TWinControl;
   TagData: PtrInt absolute UserData;
   AFloating: Boolean;
 begin
-  AFloating := (FFlags and DB_ASYNC) <> 0;
+  AFloating := (FParentHandle <> 0) or ((FFlags and DB_ASYNC) <> 0);
   Dialog := TDialogBox.Create(FLRSData, FDlgProc, '', AFloating);
   try
     UserData := FUserData;
     Dialog.Tag := TagData;
-    if AFloating then
+    if FParentHandle <> 0 then
+    begin
+      Dialog.BorderStyle := bsNone;
+      if Assigned(Dialog.Owner) then
+        Dialog.Owner.RemoveComponent(Dialog);
+
+      HostControl := FindControl(FParentHandle);
+      if Assigned(HostControl) then
+      begin
+        Dialog.Parent := HostControl;
+        Dialog.Align := alClient;
+      end
+      else begin
+        Dialog.ParentWindow := FParentHandle;
+        if GetClientRect(FParentHandle, R) then
+          Dialog.SetBounds(0, 0, R.Right - R.Left, R.Bottom - R.Top);
+      end;
+
+      Dialog.Show;
+      FDialogHandle := UIntPtr(Dialog);
+      DialogResult := True;
+    end
+    else if AFloating then
     begin
       if Assigned(Dialog.Owner) then
         Dialog.Owner.RemoveComponent(Dialog);
@@ -1637,6 +1713,7 @@ begin
     raise;
   end;
 end;
+
 
 constructor TDialogBoxData.Create(const LRSData: String; DlgProc: TDlgProc;
   UserData: Pointer; Flags: UInt32 = 0);

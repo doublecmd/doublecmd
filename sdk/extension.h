@@ -175,6 +175,8 @@ typedef intptr_t (DCPCALL *tSetProperty)(uintptr_t pDlg, const char* DlgItemName
 typedef intptr_t (DCPCALL *tGetProperty)(uintptr_t pDlg, const char* DlgItemName, const char *PropName, void *PropValue, int PropType, int PropSize);
 typedef uintptr_t (DCPCALL *tCreateComponent)(uintptr_t pDlg, const char* Parent, const char* DlgItemName, const char* DlgItemClass, void* Reserved);
 typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Force, int LogFile);
+typedef uintptr_t (DCPCALL *tDialogBoxEmbedProc)(uintptr_t Parent, void* Data, uint32_t DataSize, tDlgProc DlgProc, uint32_t Flags, void* UserData);
+
 
 #pragma pack(push)
 #pragma pack(1)
@@ -199,8 +201,9 @@ typedef struct {
   char LanguageID[16];
   tLogWriteProc LogWrite;
   const char* WidgetSet;
+  tDialogBoxEmbedProc DialogBoxEmbed;
   // Reserved for future API extension
-  unsigned char Reserved[4082 * sizeof(void *)];
+  unsigned char Reserved[4081 * sizeof(void *)];
   // Output fields written by plugin
   uint32_t* OutFlags;
   char* OutErrorMsg; // points to a buffer of EXT_MAX_PATH, valid in ExtensionInitialize only

@@ -152,6 +152,8 @@ type
   TGetProperty = function(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType, PropSize: Integer): PtrInt; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TCreateComponent = function(pDlg: UIntPtr; Parent, DlgItemName, DlgItemClass: PAnsiChar; Reserved: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TLogWriteProc = procedure(Text: PAnsiChar; LogMsgType: Integer; Force: LongBool; LogFile: LongBool); {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  TDialogBoxEmbedProc = function(Parent: UIntPtr; Data: Pointer; DataSize: UInt32; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+
 
 
 type
@@ -181,8 +183,9 @@ type
     LanguageID: packed array [0..15] of AnsiChar;
     LogWrite: TLogWriteProc;
     WidgetSet: PAnsiChar;
+    DialogBoxEmbed: TDialogBoxEmbedProc;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4082 * SizeOf(Pointer))] of Byte;
+    Reserved: packed array [0..Pred(4081 * SizeOf(Pointer))] of Byte;
     // Output fields written by plugin
     OutFlags: PUInt32;
     OutErrorMsg: PAnsiChar;
