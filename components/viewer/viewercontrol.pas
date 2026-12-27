@@ -4008,6 +4008,8 @@ var
     Result := False;
     for i := 0 to SearchTextLength-1 do
     begin
+      if pAdr >= FHighLimit then
+        Exit;
       curChr:=GetNextCharAsUtf8(pAdr,charLen);
       case bCaseSensitive of
        False: if UTF8UpperCase(curChr) <> UTF8UpperCase(sSearchChars[i]) then Exit;
@@ -4042,6 +4044,9 @@ begin
   if (pEndAddr < 0) or (pCurrentAddr < 0) or (pCurrentAddr > pEndAddr) then
     Exit;
 
+  if FEncoding = veCp932 then
+    pCurrentAddr := SafeCP932AlignPos(GetDataAdr, FLowLimit, FHighLimit, pCurrentAddr, not bSearchBackwards);
+
   while True do
   begin
     if (pCurrentAddr > pEndAddr) or (pCurrentAddr < 0) then
@@ -4056,13 +4061,22 @@ begin
     case bSearchBackwards of
       False:
       begin
-        GetNextCharAsUtf8(pCurrentAddr,charLen);
-        if charLen>0 then
-          pCurrentAddr:=pCurrentAddr+charLen
+        GetNextCharAsAscii(pCurrentAddr, charLen);
+        if charLen > 0 then
+          pCurrentAddr := pCurrentAddr + charLen
         else
           Inc(pCurrentAddr);
-       end;
-      True : Dec(pCurrentAddr);
+      end;
+      True:
+      begin
+        if pCurrentAddr <= FLowLimit then
+          Exit;
+        GetPrevCharAsAscii(pCurrentAddr, charLen);
+        if charLen > 0 then
+          pCurrentAddr := pCurrentAddr - charLen
+        else
+          Dec(pCurrentAddr);
+      end;
     end;
   end;
 end;
