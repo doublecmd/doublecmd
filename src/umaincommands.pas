@@ -2222,90 +2222,80 @@ begin
   end;
 end;
 
-procedure TMainCommands.cm_BriefView(const Params: array of string);
+procedure DoBriefView(WorkingFileView: TFileView; WorkingNotebook: TFileViewNotebook);
 var
   aFileView: TFileView;
 begin
+  if (WorkingFileView is TColumnsFileView) then
+  begin
+    // Save current file view type
+    WorkingNotebook.ActivePage.BackupViewClass := TFileViewClass(WorkingFileView.ClassType);
+    // Save current columns set name
+    WorkingNotebook.ActivePage.BackupColumnSet:= TColumnsFileView(WorkingFileView).ActiveColm;
+  end;
+  aFileView:= TBriefFileView.Create(WorkingNotebook.ActivePage, WorkingFileView);
+  WorkingNotebook.ActivePage.FileView:= aFileView;
+end;
+
+procedure TMainCommands.cm_BriefView(const Params: array of string);
+begin
   with frmMain do
   begin
-    aFileView:= TBriefFileView.Create(ActiveNotebook.ActivePage, ActiveFrame);
-    ActiveNotebook.ActivePage.FileView:= aFileView;
+    DoBriefView(ActiveFrame, ActiveNotebook);
     ActiveFrame.SetFocus;
   end;
 end;
 
 procedure TMainCommands.cm_LeftBriefView(const Params: array of string);
-var
-  aFileView: TFileView;
 begin
-  with frmMain do
-  begin
-    aFileView:= TBriefFileView.Create(LeftTabs.ActivePage, FrameLeft);
-    LeftTabs.ActivePage.FileView:= aFileView;
-  end;
+  with frmMain do DoBriefView(FrameLeft, LeftTabs);
 end;
 
 procedure TMainCommands.cm_RightBriefView(const Params: array of string);
+begin
+  with frmMain do DoBriefView(FrameRight, RightTabs);
+end;
+
+function DoColumnsView(const Params: array of string; WorkingFileView: TFileView; WorkingNotebook: TFileViewNotebook): Boolean;
 var
+  AParam: String;
   aFileView: TFileView;
 begin
-  with frmMain do
+  GetParamValue(Params, 'columnset', AParam);
+  if (WorkingFileView is TColumnsFileView) then
   begin
-    aFileView:= TBriefFileView.Create(RightTabs.ActivePage, FrameRight);
-    RightTabs.ActivePage.FileView:= aFileView;
+    Result:= False;
+    TColumnsFileView(WorkingFileView).SetColumnSet(AParam)
+  end
+  else begin
+    if (Length(AParam) = 0) and (WorkingNotebook.ActivePage.BackupViewClass = TColumnsFileView) then
+    begin
+      WorkingNotebook.ActivePage.BackupViewClass:= nil;
+      AParam:= WorkingNotebook.ActivePage.BackupColumnSet;
+    end;
+    aFileView:= TColumnsFileView.Create(WorkingNotebook.ActivePage, WorkingFileView, AParam);
+    WorkingNotebook.ActivePage.FileView:= aFileView;
+    Result:= True;
   end;
 end;
 
 procedure TMainCommands.cm_ColumnsView(const Params: array of string);
-var
-  AParam: String;
-  aFileView: TFileView;
 begin
   with frmMain do
   begin
-    GetParamValue(Params, 'columnset', AParam);
-    if (ActiveFrame is TColumnsFileView) then
-      TColumnsFileView(ActiveFrame).SetColumnSet(AParam)
-    else begin
-      aFileView:= TColumnsFileView.Create(ActiveNotebook.ActivePage, ActiveFrame, AParam);
-      ActiveNotebook.ActivePage.FileView:= aFileView;
+    if DoColumnsView(Params, ActiveFrame, ActiveNotebook) then
       ActiveFrame.SetFocus;
-    end;
   end;
 end;
 
 procedure TMainCommands.cm_LeftColumnsView(const Params: array of string);
-var
-  AParam: String;
-  aFileView: TFileView;
 begin
-  with frmMain do
-  begin
-    GetParamValue(Params, 'columnset', AParam);
-    if (FrameLeft is TColumnsFileView) then
-      TColumnsFileView(FrameLeft).SetColumnSet(AParam)
-    else begin
-      aFileView:= TColumnsFileView.Create(LeftTabs.ActivePage, FrameLeft, AParam);
-      LeftTabs.ActivePage.FileView:= aFileView;
-    end;
-  end;
+  with frmMain do DoColumnsView(Params, FrameLeft, LeftTabs);
 end;
 
 procedure TMainCommands.cm_RightColumnsView(const Params: array of string);
-var
-  AParam: String;
-  aFileView: TFileView;
 begin
-  with frmMain do
-  begin
-    GetParamValue(Params, 'columnset', AParam);
-    if (FrameRight is TColumnsFileView) then
-      TColumnsFileView(FrameRight).SetColumnSet(AParam)
-    else begin
-      aFileView:= TColumnsFileView.Create(RightTabs.ActivePage, FrameRight, AParam);
-      RightTabs.ActivePage.FileView:= aFileView;
-    end;
-  end;
+  with frmMain do DoColumnsView(Params, FrameRight, RightTabs);
 end;
 
 procedure ToggleOrNotToOrFromThumbnailsView(WorkingFileView: TFileView; WorkingNotebook: TFileViewNotebook);
