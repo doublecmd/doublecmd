@@ -39,6 +39,7 @@ type
     FModulePath: String;
     FModuleHandle: TLibHandle;
     FCapsFlags: UInt32;
+    FPluginVersion: UIntPtr;
   public
     destructor Destroy; override;
     procedure InitializeExtension(StartupInfo: PExtensionStartupInfo);
@@ -165,6 +166,7 @@ var
   AFileName, APath: String;
 begin
   FCapsFlags:= 0;
+  FPluginVersion:= 0;
   FillByte(StartupInfo^, SizeOf(TExtensionStartupInfo), 0);
 
   AFileName:= FModulePath;
@@ -191,19 +193,20 @@ begin
     DialogBoxParam:= @fDialogBox.DialogBoxParam;
     SetProperty:= @fDialogBox.SetProperty;
     GetProperty:= @fDialogBox.GetProperty;
+    CreateComponent:= @fDialogBox.CreateComponent;
     if Language.Length < sizeof(LanguageID) then
       LanguageID:= Language;
-    CreateComponent:= @fDialogBox.CreateComponent;
+    DCVersion:= PAnsiChar(uDCVersion.dcVersion);
+    DCCommit:= PAnsiChar(uDCVersion.dcRevision);
+    DCWidgetSet:= PAnsiChar(uDCVersion.TargetWS);
     LogWrite:= @PluginLogWrite;
     DialogBoxEmbed:= @fDialogBox.DialogBoxEmbed;
     GetDialogFromHandle := @fDialogBox.GetDialogFromHandle;
     ExecuteCommand:= @PluginExecuteCommand;
 
-    Version:= PAnsiChar(uDCVersion.dcVersion);
-    Commit:= PAnsiChar(uDCVersion.dcRevision);
-    WidgetSet:= PAnsiChar(uDCVersion.TargetWS);
+    // Output fields reported by plugin
+    OutPluginVersion:= @FPluginVersion;
     OutFlags:= @FCapsFlags;
-
   end;
 end;
 

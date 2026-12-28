@@ -1348,7 +1348,7 @@ begin
         Highl.Owner.RemoveComponent(Highl);
         TSynEdit(AObject).InsertComponent(Highl);
       end;
-      sValue:= StrPas(PAnsiChar(sValue));
+      sValue:= StrPas(PAnsiChar(AValue));
       Highlighter:= TSynCustomHighlighter(Highl.SynHighlighterHashList.Data[sValue]);
       if Highlighter = nil then
         Highlighter:= Highl.GetHighlighter(TSynEdit(AObject), sValue);

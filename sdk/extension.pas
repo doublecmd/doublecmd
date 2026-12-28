@@ -186,16 +186,17 @@ type
     GetProperty: TGetProperty;
     CreateComponent: TCreateComponent;
     LanguageID: packed array [0..15] of AnsiChar;
+    DCWidgetSet: PAnsiChar;
+    DCVersion: PAnsiChar;
+    DCCommit: PAnsiChar;
     LogWrite: TLogWriteProc;
     DialogBoxEmbed: TDialogBoxEmbedProc;
     ExecuteCommand: TExecuteCommandProc;
     GetDialogFromHandle: TGetDialogFromHandleProc;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4077 * SizeOf(Pointer))] of Byte;
-    WidgetSet: PAnsiChar;
-    Version: PAnsiChar;
-    Commit: PAnsiChar;
+    Reserved: packed array [0..Pred(4076 * SizeOf(Pointer))] of Byte;
     // Output fields written by plugin
+    OutPluginVersion: PUIntPtr;
     OutFlags: PUInt32;
     OutErrorMsg: PAnsiChar;
   end;

@@ -183,7 +183,9 @@ typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Forc
 typedef uintptr_t (DCPCALL *tDialogBoxEmbedProc)(uintptr_t Parent, void* Data, uint32_t DataSize, tDlgProc DlgProc, uint32_t Flags, void* UserData);
 typedef intptr_t (DCPCALL *tExecuteCommandProc)(uintptr_t Parent, const char* Command, const char* Params);
 typedef uintptr_t (DCPCALL *tGetDialogFromHandleProc)(uintptr_t Handle);
-
+typedef intptr_t (DCPCALL *tLuaEvalProc)(const char* Code, const void* Arg, int ArgType, void* ResValue, int ResType, int ResSize);
+typedef const char* (DCPCALL *tLuaEvalSimpleProc)(const char* Code, const char* Arg);
+ 
 
 #pragma pack(push)
 #pragma pack(1)
@@ -206,16 +208,17 @@ typedef struct {
   tGetProperty GetProperty;
   tCreateComponent CreateComponent;
   char LanguageID[16];
+  const char* DCWidgetSet;
+  const char* DCVersion;
+  const char* DCCommit;
   tLogWriteProc LogWrite;
   tDialogBoxEmbedProc DialogBoxEmbed;
   tExecuteCommandProc ExecuteCommand;
   tGetDialogFromHandleProc GetDialogFromHandle;
   // Reserved for future API extension
-  unsigned char Reserved[4077 * sizeof(void *)];
-  const char* WidgetSet;
-  const char* Version;
-  const char* Commit;
+  unsigned char Reserved[4076 * sizeof(void *)];
   // Output fields written by plugin
+  uintptr_t* OutPluginVersion;
   uint32_t* OutFlags;
   char* OutErrorMsg; // points to a buffer of EXT_MAX_PATH, valid in ExtensionInitialize only
 } tExtensionStartupInfo;
