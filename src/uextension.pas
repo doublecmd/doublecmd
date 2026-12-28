@@ -203,6 +203,7 @@ begin
     DialogBoxEmbed:= @fDialogBox.DialogBoxEmbed;
     GetDialogFromHandle := @fDialogBox.GetDialogFromHandle;
     ExecuteCommand:= @PluginExecuteCommand;
+    DestroyComponent:= @fDialogBox.DestroyComponent;
 
     // Output fields reported by plugin
     OutPluginVersion:= @FPluginVersion;

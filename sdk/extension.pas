@@ -159,6 +159,7 @@ type
   TDialogBoxEmbedProc = function(Parent: UIntPtr; Data: Pointer; DataSize: UInt32; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TExecuteCommandProc = function(Parent: UIntPtr; Command: PAnsiChar; Params: PAnsiChar): IntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
   TGetDialogFromHandleProc = function(Handle: UIntPtr): UIntPtr; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
+  TDestroyComponent = function(pDlg: UIntPtr; DlgItemName: PAnsiChar): PtrInt; {$IFDEF MSWINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
 
 
 type
@@ -193,8 +194,9 @@ type
     DialogBoxEmbed: TDialogBoxEmbedProc;
     ExecuteCommand: TExecuteCommandProc;
     GetDialogFromHandle: TGetDialogFromHandleProc;
+    DestroyComponent: TDestroyComponent;
     // Reserved for future API extension
-    Reserved: packed array [0..Pred(4076 * SizeOf(Pointer))] of Byte;
+    Reserved: packed array [0..Pred(4075 * SizeOf(Pointer))] of Byte;
     // Output fields written by plugin
     OutPluginVersion: PUIntPtr;
     OutFlags: PUInt32;

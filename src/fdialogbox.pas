@@ -118,6 +118,7 @@ function SendDlgMsg(pDlg: PtrUInt; DlgItemName: PAnsiChar; Msg, wParam, lParam: 
 function SetProperty(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType: Integer): PtrInt; dcpcall;
 function GetProperty(pDlg: UIntPtr; DlgItemName, PropName: PAnsiChar; PropValue: Pointer; PropType, PropSize: Integer): PtrInt; dcpcall;
 function CreateComponent(pDlg: UIntPtr; Parent, DlgItemName, DlgItemClass: PAnsiChar; Reserved: Pointer): UIntPtr; dcpcall;
+function DestroyComponent(pDlg: UIntPtr; DlgItemName: PAnsiChar): PtrInt; dcpcall;
 function DialogBoxEmbed(Parent: UIntPtr; Data: Pointer; DataSize: LongWord; DlgProc: TDlgProc; Flags: UInt32; UserData: Pointer): UIntPtr; dcpcall;
 function GetDialogFromHandle(AHandle: UIntPtr): UIntPtr; dcpcall;
 
@@ -454,8 +455,6 @@ begin
       AImage.Free(AImage.Data);
   end;
 end;
-
-
 
 function SendDlgMsg(pDlg: PtrUInt; DlgItemName: PAnsiChar; Msg, wParam, lParam: PtrInt): PtrInt; dcpcall;
 var
@@ -1094,10 +1093,20 @@ var
   DialogBox: TDialogBox absolute pDlg;
   Component: TComponent absolute Result;
 begin
+  Result:= 1;
+  if Assigned(DialogBox.FindComponent(DlgItemName)) then
+  begin
+    DCDebug(Format('CreateComponent: component "%s" already exists', [DlgItemName]));
+    Exit(0);
+  end;
   AClass:= GetClass(DlgItemClass);
   if (AClass = nil) then
-    Result:= 0
-  else begin
+  begin
+    DCDebug(Format('CreateComponent: GetClass(%s)  = nil', [DlgItemClass]));
+    Exit(0);
+  end
+  else
+  begin
     Component:= TComponent(TComponentClass(AClass).Create(DialogBox));
     Component.Name:= DlgItemName;
     if Component is TJSONPropStorage then
@@ -1125,6 +1134,24 @@ begin
       end;
     end;
   end;
+end;
+
+function DestroyComponent(pDlg: UIntPtr; DlgItemName: PAnsiChar): PtrInt; dcpcall;
+var
+  Component: TComponent;
+  DialogBox: TDialogBox absolute pDlg;
+begin
+  Result := 0;
+  if (DlgItemName = nil) then
+    Exit;
+
+  // find component by name
+  Component:= DialogBox.GetComponent(DlgItemName);
+  if not Assigned(Component) or (Component = DialogBox) then
+    Exit;
+
+  Component.Free;
+  Result:= 1;
 end;
 
 { TDialogBox }

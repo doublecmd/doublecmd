@@ -183,7 +183,8 @@ typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Forc
 typedef uintptr_t (DCPCALL *tDialogBoxEmbedProc)(uintptr_t Parent, void* Data, uint32_t DataSize, tDlgProc DlgProc, uint32_t Flags, void* UserData);
 typedef intptr_t (DCPCALL *tExecuteCommandProc)(uintptr_t Parent, const char* Command, const char* Params);
 typedef uintptr_t (DCPCALL *tGetDialogFromHandleProc)(uintptr_t Handle);
- 
+typedef intptr_t (DCPCALL *tDestroyComponent)(uintptr_t pDlg, const char* DlgItemName);
+
 
 #pragma pack(push)
 #pragma pack(1)
@@ -213,8 +214,9 @@ typedef struct {
   tDialogBoxEmbedProc DialogBoxEmbed;
   tExecuteCommandProc ExecuteCommand;
   tGetDialogFromHandleProc GetDialogFromHandle;
+  tDestroyComponent DestroyComponent;
   // Reserved for future API extension
-  unsigned char Reserved[4076 * sizeof(void *)];
+  unsigned char Reserved[4075 * sizeof(void *)];
   // Output fields written by plugin
   uintptr_t* OutPluginVersion;
   uint32_t* OutFlags;
