@@ -422,7 +422,6 @@ end;
 procedure TWcxModule.doLoadModule(const objParam: TObject);
 var
   param: TLoadModuleParam absolute objParam;
-  StartupInfo: TExtensionStartupInfo;
   PackDefaultParamStruct : TPackDefaultParamStruct;
 begin
   if FModuleHandle <> 0 then begin
@@ -455,6 +454,7 @@ begin
   begin
     OpenArchive:= nil;
     ReadHeader:= nil;
+    ReadHeaderEx:= nil;
     ProcessFile:= nil;
     param.ret:= (OpenArchiveW <> nil) and (ReadHeaderExW <> nil) and (ProcessFileW <> nil);
   end;
@@ -468,6 +468,25 @@ begin
     param.ret:= False;
     Exit;
   end;
+
+  // Extension API
+  ExtensionInitialize:= TExtensionInitializeProc(GetProcAddress(FModuleHandle,'ExtensionInitialize'));
+
+  if Assigned(ExtensionInitialize) and not DoExtensionInitialize(ExtensionInitialize) then
+  begin
+    OpenArchive:= nil;
+    ProcessFile:= nil;
+    OpenArchiveW:= nil;
+    ReadHeader:= nil;
+    ReadHeaderEx:= nil;
+    ReadHeaderExW:= nil;
+    ProcessFile:= nil;
+    ProcessFileW:= nil;
+    CloseArchive:= nil;
+    param.ret:= False;
+    Exit;
+  end;
+  ExtensionFinalize:= TExtensionFinalizeProc(GetProcAddress(FModuleHandle,'ExtensionFinalize'));
 
   // Optional functions
   PackFiles:= TPackFiles(GetProcAddress(FModuleHandle,'PackFiles'));
@@ -491,9 +510,6 @@ begin
   StartMemPackW:= TStartMemPackW(GetProcAddress(FModuleHandle,'StartMemPackW'));
   CanYouHandleThisFileW:= TCanYouHandleThisFileW(GetProcAddress(FModuleHandle,'CanYouHandleThisFileW'));
   PkSetCryptCallbackW:= TPkSetCryptCallbackW(GetProcAddress(FModuleHandle,'PkSetCryptCallbackW'));
-  // Extension API
-  ExtensionInitialize:= TExtensionInitializeProc(GetProcAddress(FModuleHandle,'ExtensionInitialize'));
-  ExtensionFinalize:= TExtensionFinalizeProc(GetProcAddress(FModuleHandle,'ExtensionFinalize'));
 
   if Assigned(PackSetDefaultParams) then
     begin
@@ -512,13 +528,6 @@ begin
   else
     FBackgroundFlags:= GetBackgroundFlags();
 
-  // Extension API
-  if Assigned(ExtensionInitialize) then
-  begin
-    InitializeExtension(@StartupInfo);
-
-    ExtensionInitialize(@StartupInfo);
-  end;
 end;
 
 procedure TWcxModule.UnloadModule;

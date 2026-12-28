@@ -811,6 +811,25 @@ begin
       Exit;
     end;
 
+    // Extension API
+    ExtensionInitialize:= TExtensionInitializeProc(GetProcAddress(AHandle,'ExtensionInitialize'));
+
+    if Assigned(ExtensionInitialize) and not DoExtensionInitialize(ExtensionInitialize) then
+    begin
+      FsInit:= nil;
+      FsInitW:= nil;
+      FsFindFirst:= nil;
+      FsFindFirstW:= nil;
+      FsFindNext:= nil;
+      FsFindNextW:= nil;
+      FsFindClose:= nil;
+      ExtensionInitialize:= nil;
+      FreeLibrary(AHandle);
+      param.ret := False;
+      Exit;
+    end;
+    ExtensionFinalize:= TExtensionFinalizeProc(GetProcAddress(AHandle,'ExtensionFinalize'));
+
   { Optional }
     FsSetCryptCallback:= TFsSetCryptCallback(GetProcAddress(AHandle,'FsSetCryptCallback'));
     FsGetDefRootName := TFsGetDefRootName(GetProcAddress(AHandle,'FsGetDefRootName'));
@@ -864,9 +883,6 @@ begin
     ContentGetValueW := TFsContentGetValueW(GetProcAddress(AHandle, 'FsContentGetValueW'));
     ContentStopGetValueW := TFsContentStopGetValueW(GetProcAddress(AHandle, 'FsContentStopGetValueW'));
     ContentSetValueW := TFsContentSetValueW(GetProcAddress(AHandle, 'FsContentSetValueW'));
-    { Extension API }
-    ExtensionInitialize:= TExtensionInitializeProc(GetProcAddress(AHandle,'ExtensionInitialize'));
-    ExtensionFinalize:= TExtensionFinalizeProc(GetProcAddress(AHandle,'ExtensionFinalize'));
 
     VFSInit;
 
@@ -977,14 +993,6 @@ begin
     FBackgroundFlags:= 0
   else
     FBackgroundFlags:= FsGetBackgroundFlags();
-
-  // Extension API
-  if Assigned(ExtensionInitialize) then
-  begin
-    InitializeExtension(@StartupInfo);
-
-    ExtensionInitialize(@StartupInfo);
-  end;
 
   CallContentSetDefaultParams;
   CallContentGetSupportedField;
