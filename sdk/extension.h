@@ -183,8 +183,6 @@ typedef void (DCPCALL *tLogWriteProc)(const char* Text, int LogMsgType, int Forc
 typedef uintptr_t (DCPCALL *tDialogBoxEmbedProc)(uintptr_t Parent, void* Data, uint32_t DataSize, tDlgProc DlgProc, uint32_t Flags, void* UserData);
 typedef intptr_t (DCPCALL *tExecuteCommandProc)(uintptr_t Parent, const char* Command, const char* Params);
 typedef uintptr_t (DCPCALL *tGetDialogFromHandleProc)(uintptr_t Handle);
-typedef intptr_t (DCPCALL *tLuaEvalProc)(const char* Code, const void* Arg, int ArgType, void* ResValue, int ResType, int ResSize);
-typedef const char* (DCPCALL *tLuaEvalSimpleProc)(const char* Code, const char* Arg);
  
 
 #pragma pack(push)
