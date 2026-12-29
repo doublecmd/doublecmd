@@ -1,5 +1,14 @@
 msgid ""
-msgstr "Content-Type: text/plain; charset=UTF-8"
+msgstr ""
+"PO-Revision-Date: 2026-12-29 10:10+0100\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Last-Translator: Mihaly Nyilas <dr.dabzse+dctr@gmail.com>\n"
+"Language-Team: dabzse.net | nyilas.dev <dr.dabzse+dctr@gmail.com>\n"
+"Language: hu_HU\n"
+"MIME-Version: 1.0\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Native-Language: Magyar\n"
+"X-Generator: BM::TranslatorAPP latest-dev\n"
 
 #: uoauth2auth.rsoauth2waitingpromptbutton
 msgctxt "uoauth2auth.rsoauth2waitingpromptbutton"
@@ -11,10 +20,12 @@ msgid ""
 "Please login your {driverName} account in Safari and authorize Double Commander to access.\n"
 "The authorization is completed on the {driverName} official website, Double Command will not get your password."
 msgstr ""
+"Jelentkezz be a(z) {driverName}-fiókodba a Safariban, és engedélyezd a Double Commander hozzáférését.\n"
+"Az engedélyezés a(z) {driverName} hivatalos webhelyén történik, a Double Commander nem kapja meg a jelszavadat."
 
 #: uoauth2auth.rsoauth2waitingprompttitle
 msgid "Waiting for {driverName} authorization"
-msgstr ""
+msgstr "Várakozás a(z) {driverName} engedélyezésére"
 
 #: uwfxconfig.rsaliyunossdisplayname
 msgctxt "uwfxconfig.rsaliyunossdisplayname"
@@ -56,11 +67,11 @@ msgid ""
 "\n"
 "4. The authorization is completed on the {driverName} official website, Double Commander will not get your password"
 msgstr ""
-"1. A kapcsolat aktiválásához a Double Commandernek engedélyt kell kapnia a {driverName} szolgáltatástól.\n"
+"1. A kapcsolat aktiválásához a Double Commandernek engedélyt kell kapnia a(z) {driverName} szolgáltatástól.\n"
 "\n"
-"2. Kattints a Csatlakozás gombra, hogy a Safari böngészőben megnyíljon a {driverName} hivatalos webhelye.\n"
+"2. Kattints a Csatlakozás gombra, hogy a Safari böngészőben megnyíljon a(z) {driverName} hivatalos webhelye.\n"
 "\n"
-"3. Jelentkezz be a {driverName}-fiókodba a Safariban, és engedélyezd a Double Commander hozzáférését.\n"
+"3. Jelentkezz be a(z) {driverName}-fiókodba a Safariban, és engedélyezd a Double Commander hozzáférését.\n"
 "\n"
 "4. Az engedélyezés a {driverName} hivatalos webhelyén történik. A Double Commander nem fér hozzá a jelszavadhoz."
 
@@ -96,7 +107,7 @@ msgid ""
 msgstr ""
 "1. Az AccessKeyID és a SerectAccessKey a macOS Kulcskarikájában lesz tárolva a rendszerszintű biztonság érdekében. Ezekhez a bizalmas adatokhoz csak a saját macOS-jogosultságaiddal lehet hozzáférni.\n"
 "\n"
-"2. A {driverName} szolgáltatáshoz minden mező kitöltése kötelező: Hozzáférési kulcs azonosítója / Titkos hozzáférési kulcs / Régió / Végpont / Tároló."
+"2. A(z) {driverName} szolgáltatáshoz minden mező kitöltése kötelező: Hozzáférési kulcs azonosítója / Titkos hozzáférési kulcs / Régió / Végpont / Tároló."
 
 #: uwfxconfig.rstencentcosdisplayname
 msgctxt "uwfxconfig.rstencentcosdisplayname"

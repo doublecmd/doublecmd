@@ -2,14 +2,15 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Double Commander FTP WFX plugin\n"
 "POT-Creation-Date: 2026-11-05 14:00+0200\n"
-"PO-Revision-Date: 2026-11-06 14:30+0100\n"
-"Last-Translator: Gyuri <irataim@gmail.com>\n"
-"Language-Team: Gyuri <irataim@gmail.com>\n"
+"PO-Revision-Date: 2026-12-29 10:10+0100\n"
+"Last-Translator: Mihaly Nyilas <dr.dabzse+dctr@gmail.com>\n"
+"Language-Team: dabzse.net | nyilas.dev <dr.dabzse+dctr@gmail.com>\n"
 "Language: hu_HU\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: Poedit 3.10\n"
+"X-Native-Language: Magyar\n"
+"X-Generator: BM::TranslatorAPP latest-dev\n"
 
 #: tdialogbox.btnadd.caption
 msgid "+"
@@ -17,11 +18,11 @@ msgstr "+"
 
 #: tdialogbox.btnanonymous.caption
 msgid "Anonymous"
-msgstr "Vendég"
+msgstr "Névtelen"
 
 #: tdialogbox.btncancel.caption
 msgid "Cancel"
-msgstr "Mégsem"
+msgstr "Mégse"
 
 #: tdialogbox.btnchangepassword.caption
 msgid "Change password..."
@@ -46,23 +47,23 @@ msgstr "SSH-ügynök használata hitelesítéshez"
 
 #: tdialogbox.chkcopyscp.caption
 msgid "Copy using SCP protocol (faster)"
-msgstr "SCP protokoll a másoláshoz (gyorsabb)"
+msgstr "Másolás SCP protokollal (gyorsabb)"
 
 #: tdialogbox.chkkeepalivetransfer.caption
 msgid "Send keepalive during a transfer"
-msgstr "Életjel küldése az  átvitel alatt"
+msgstr "Életjel küldése átvitel közben"
 
 #: tdialogbox.chkmasterpassword.caption
 msgid "Use main password to protect the password"
-msgstr "Mesterjelszóval védett jelszó használata"
+msgstr "Mesterjelszó használata a jelszó védelméhez"
 
 #: tdialogbox.chkpassivemode.caption
 msgid "Use passive mode for transfers (like a WWW browser)"
-msgstr "Passzív módú átvitel használata (mint egy WWW böngésző)"
+msgstr "Passzív mód használata az átvitelhez (mint egy WWW-böngésző)"
 
 #: tdialogbox.chkshowhidden.caption
 msgid "Use 'LIST -la' command to reveal hidden items"
-msgstr "A 'LIST -la' parancs mutassa a rejtett elemeket"
+msgstr "A 'LIST -la' parancs használata a rejtett elemek megjelenítéséhez"
 
 #: tdialogbox.cmbencoding.text
 msgid "Auto"
@@ -70,7 +71,7 @@ msgstr "Automatikus"
 
 #: tdialogbox.dividerbevel.caption
 msgid "Client certificate for authentication:"
-msgstr "Ügyfél hitelesítő tanúsítványa:"
+msgstr "Ügyféltanúsítvány a hitelesítéshez:"
 
 #: tdialogbox.gbftp.caption
 msgctxt "tdialogbox.gbftp.caption"
@@ -108,7 +109,7 @@ msgstr "Jelszó:"
 
 #: tdialogbox.lblprivatekey.caption
 msgid "Private key file (*.pem):"
-msgstr "Privát kulcs fájl (*.pem):"
+msgstr "Privát kulcsfájl (*.pem):"
 
 #: tdialogbox.lblprotocol.caption
 msgid "Protocol:"
@@ -116,7 +117,7 @@ msgstr "Protokoll:"
 
 #: tdialogbox.lblproxy.caption
 msgid "Use firewall (proxy server)"
-msgstr "Tűzfal használata (proxy kiszolgáló)"
+msgstr "Tűzfal használata (proxykiszolgáló)"
 
 #: tdialogbox.lblproxyhost.caption
 msgid "&Host name:"
@@ -132,7 +133,7 @@ msgstr "&Felhasználónév:"
 
 #: tdialogbox.lblpublickey.caption
 msgid "Public key file (*.pub):"
-msgstr "Publikus kulcs fájl (*.pub):"
+msgstr "Nyilvános kulcsfájl (*.pub):"
 
 #: tdialogbox.lblremotedir.caption
 msgid "Remote dir:"
