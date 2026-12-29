@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Double Commander 1.2.11\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-13 13:20+0100\n"
-"PO-Revision-Date: 2026-11-13 13:20+0100\n"
+"PO-Revision-Date: 2026-12-29 09:16+0100\n"
 "Last-Translator: Mihaly Nyilas <dr.dabzse+dctr@gmail.com>\n"
 "Language-Team: dabzse.net | nyilas.dev <dr.dabzse+dctr@gmail.com>\n"
 "Language: hu_HU\n"
@@ -11,7 +11,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: Magyar\n"
-"X-Generator: Poedit 3.10\n"
+"X-Generator: BM::TranslatorAPP latest-dev\n"
 
 #: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
 msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
@@ -84,7 +84,7 @@ msgstr "Dátum/idő másolá&sa"
 
 #: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
 msgid "Copy to all &selected folders/links"
-msgstr ""
+msgstr "Összes másolása a kijelölt mappákba/linkekre"
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -4442,7 +4442,7 @@ msgstr "Automatikus méretezés o&szlopra:"
 #: tfrmoptionsconfiguration.btnconfigapply.caption
 msgctxt "TFRMOPTIONSCONFIGURATION.BTNCONFIGAPPLY.CAPTION"
 msgid "A&pply"
-msgstr "Alkalmazá&s"
+msgstr "&Alkalmaz"
 
 #: tfrmoptionsconfiguration.btnconfigedit.caption
 msgctxt "TFRMOPTIONSCONFIGURATION.BTNCONFIGEDIT.CAPTION"
@@ -8091,7 +8091,7 @@ msgstr "Hozzáá&dás"
 #: tfrmoptionstooltips.btnapplytooltipsfiletype.caption
 msgctxt "tfrmoptionstooltips.btnapplytooltipsfiletype.caption"
 msgid "A&pply"
-msgstr "Alkalmazá&s"
+msgstr "&Alkalmaz"
 
 #: tfrmoptionstooltips.btncopytooltipsfiletype.caption
 msgctxt "tfrmoptionstooltips.btncopytooltipsfiletype.caption"
@@ -8903,10 +8903,9 @@ msgstr " "
 
 #: tfrmsetfilepropertiesadvload.gbloadattributes.caption
 msgid "Load these attributes"
-msgstr ""
+msgstr "Ezen attribútumok betöltése"
 
 #: tfrmsetfilepropertiesadvload.rgloadfrom.caption
-#, fuzzy
 msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
 msgid "Load attributes from"
 msgstr "Attribútumok betöltése innen"
@@ -12329,11 +12328,11 @@ msgstr "%s könyvtár törlése"
 #: ulng.rsmsgmasterpassword
 msgctxt "ulng.rsmsgmasterpassword"
 msgid "Main Password"
-msgstr "Fő jelszó"
+msgstr "Mesterjelszó"
 
 #: ulng.rsmsgmasterpasswordenter
 msgid "Please enter the main password:"
-msgstr "Kérem, adja meg a fő jelszót:"
+msgstr "Kérem, adja meg a mesterjelszót:"
 
 #: ulng.rsmsgnewfile
 msgid "New file"
@@ -14652,4 +14651,3 @@ msgstr "Nem történt csere."
 #, object-pascal-format
 msgid "No setup named \"%s\""
 msgstr "Nincs \"%s\" nevű beállítás"
-
