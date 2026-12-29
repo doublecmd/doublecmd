@@ -93,7 +93,7 @@ type
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
     procedure AfterChangePath; override;
-    procedure EnsureDisplayProperties; override;
+    procedure DoEnsureDisplayProperties; override;
     function GetFileViewGridClass: TFileViewGridClass; override;
     function GetVisibleFilesIndexes: TRange; override;
     procedure ShowRenameFileEdit(var aFile: TFile; const withExt: Boolean); override;
@@ -192,7 +192,7 @@ var
   FileIndex: Integer;
   ACol, ARow: Integer;
 begin
-  if FThumbView.IsLoadingFileList then
+  if FThumbView.isLoadProcessing then
   begin
     FThumbView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;
@@ -691,7 +691,7 @@ begin
   inherited AfterChangePath;
 end;
 
-procedure TThumbFileView.EnsureDisplayProperties;
+procedure TThumbFileView.DoEnsureDisplayProperties;
 var
   VisibleFiles: TRange;
   i: Integer;
@@ -701,7 +701,7 @@ var
   AFile: TDisplayFile;
 begin
   if (csDestroying in ComponentState) or
-     (GetCurrentWorkType = fvwtCreate) or
+     isCreateWorkerWorking or
      IsEmpty then
     Exit;
 
@@ -760,7 +760,7 @@ begin
       end;
     end;
   end;
-  inherited EnsureDisplayProperties;
+  inherited DoEnsureDisplayProperties;
 end;
 
 function TThumbFileView.GetFileViewGridClass: TFileViewGridClass;

@@ -91,7 +91,7 @@ end;
 
 procedure TOutputParser.OnProcessExit;
 begin
-  FOpenError:= (FExProcess.ExitStatus > FErrorLevel);
+  FOpenError:= (FExProcess.ExitCode > FErrorLevel);
   FParser.ParseLines;
 end;
 

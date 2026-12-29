@@ -82,6 +82,10 @@ msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Dátum/idő másolá&sa"
 
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
+
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
 msgstr "Linkek javítá&sa"
@@ -8902,9 +8906,10 @@ msgid "Load these attributes"
 msgstr ""
 
 #: tfrmsetfilepropertiesadvload.rgloadfrom.caption
+#, fuzzy
 msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
 msgid "Load attributes from"
-msgstr ""
+msgstr "Attribútumok betöltése innen"
 
 #: tfrmsortanything.btnsort.caption
 msgid "&Sort"

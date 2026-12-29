@@ -49,6 +49,8 @@ type
     FPluginNr: integer;
     FModuleHandle: TLibHandle;  // Handle to .DLL or .so
     function GIsLoaded: boolean;
+  private
+    procedure doLoadModule;
   public
     Name: string;
     FileName: string;
@@ -144,6 +146,11 @@ begin
   if FModuleHandle = 0 then
     exit;
 
+  TThread.Synchronize(nil, @self.doLoadModule);
+end;
+
+procedure TDsxModule.doLoadModule;
+begin
   SStopSearch := TSStopSearch(GetProcAddress(FModuleHandle, 'StopSearch'));
   SStartSearch := TSStartSearch(GetProcAddress(FModuleHandle, 'StartSearch'));
   SInit := TSInit(GetProcAddress(FModuleHandle, 'Init'));

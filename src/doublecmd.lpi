@@ -2228,6 +2228,11 @@ end;"/>
         <UnitName Value="uFlatViewListOperation"/>
       </Unit>
       <Unit>
+        <Filename Value="uthreadcoordinator.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uThreadCoordinator"/>
+      </Unit>
+      <Unit>
         <Filename Value="filesources\kmtp\ukmtpfilesource.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="uKmtpFileSource"/>

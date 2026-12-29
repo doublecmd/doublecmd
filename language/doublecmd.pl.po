@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Double Commander 1.1.0 alpha\n"
+"Project-Id-Version: Double Commander 1.3.0 alpha\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-11-15 11:15+0300\n"
-"PO-Revision-Date: 2024-09-07 22:10+0000\n"
+"PO-Revision-Date: 2026-12-13 14:22+0000\n"
 "Last-Translator: Andrzej Kamiński <endriusk@interia.pl> and Maciej Bojakowski <maciejbojakowski@gmail.com>\n"
 "Language-Team: \n"
 "Language: pl\n"
@@ -81,6 +81,10 @@ msgstr "Kopiuj &uprawnienia"
 msgctxt "tfilesystemcopymoveoperationoptionsui.cbcopytime.caption"
 msgid "Copy d&ate/time"
 msgstr "Kopiuj &datę/czas"
+
+#: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
+msgid "Copy to all &selected folders/links"
+msgstr ""
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -348,7 +352,7 @@ msgstr "Dla każdego pliku utwó&rz oddzielny plik sumy kontrolnej"
 
 #: tfrmchecksumcalc.cbseparatefolder.caption
 msgid "Create separate checksum file for each &directory"
-msgstr ""
+msgstr "Utwórz oddzielny plik sumy kontrolnej dla każdego &katalogu"
 
 #: tfrmchecksumcalc.lblfileformat.caption
 msgid "File &format"
@@ -368,7 +372,7 @@ msgstr "Windows"
 
 #: tfrmchecksumcalc.rghashalgorithm.caption
 msgid "Algorithm"
-msgstr ""
+msgstr "Algorytm"
 
 #: tfrmchecksumverify.btnclose.caption
 msgctxt "tfrmchecksumverify.btnclose.caption"
@@ -1026,7 +1030,7 @@ msgstr "Zaznacz wszystko"
 
 #: tfrmeditor.actedittimedate.caption
 msgid "Time/Date"
-msgstr ""
+msgstr "Czas/Data"
 
 #: tfrmeditor.acteditundo.caption
 msgctxt "tfrmeditor.acteditundo.caption"
@@ -1101,7 +1105,7 @@ msgstr "Zapisz jako"
 
 #: tfrmeditor.actwordwrap.caption
 msgid "&Word wrap"
-msgstr ""
+msgstr "&Zawijanie wierszy"
 
 #: tfrmeditor.actzoomin.caption
 msgctxt "tfrmeditor.actzoomin.caption"
@@ -1522,7 +1526,7 @@ msgstr "Ścieżka pliku wykonywalnego"
 #: tfrmfinddlg.actaddtostash.caption
 msgctxt "tfrmfinddlg.actaddtostash.caption"
 msgid "Add to Stash"
-msgstr ""
+msgstr "Dodaj do Schowka"
 
 #: tfrmfinddlg.actcancel.caption
 msgid "C&ancel"
@@ -1630,7 +1634,7 @@ msgstr "&Pomoc"
 
 #: tfrmfinddlg.btndrives.caption
 msgid "Drives"
-msgstr ""
+msgstr "Dyski"
 
 #: tfrmfinddlg.btnsavetemplate.caption
 msgctxt "tfrmfinddlg.btnsavetemplate.caption"
@@ -2073,7 +2077,7 @@ msgstr "Dodaj wtyczkę"
 #: tfrmmain.actaddtostash.caption
 msgctxt "tfrmmain.actaddtostash.caption"
 msgid "Add to Stash"
-msgstr ""
+msgstr "Dodaj do Schowka"
 
 #: tfrmmain.actbenchmark.caption
 msgid "&Benchmark"
@@ -2093,11 +2097,11 @@ msgstr "Oblicz zaj&mowane miejsce"
 
 #: tfrmmain.actcallplatformfunctions.caption
 msgid "Call platform functions"
-msgstr ""
+msgstr "Wywołaj funkcje platformy"
 
 #: tfrmmain.actcallplatformfunctions.hint
 msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
-msgstr ""
+msgstr "Wywołaj funkcje platformy (funkcja do wywołania jest określona przez parametr 'func')"
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2342,7 +2346,7 @@ msgstr "Edytuj pole ścieżki nad listą plików"
 
 #: tfrmmain.actemptystash.caption
 msgid "Empty Stash"
-msgstr ""
+msgstr "Pusty Schowek"
 
 #: tfrmmain.actexchange.caption
 msgid "Swap &Panels"
@@ -2686,7 +2690,7 @@ msgstr "Załaduj ponownie ostatnio wczytane ulubione zakładki"
 
 #: tfrmmain.actremovefromstash.caption
 msgid "Remove Stash Items"
-msgstr ""
+msgstr "Usuń elementy ze Schowka"
 
 #: tfrmmain.actrename.caption
 msgctxt "tfrmmain.actrename.caption"
@@ -2816,7 +2820,7 @@ msgstr "Zmień &atrybuty..."
 
 #: tfrmmain.actsetsortmode.caption
 msgid "Set Sort Mode"
-msgstr ""
+msgstr "Ustaw tryb sortowania"
 
 #: tfrmmain.actsettaboptiondirsinnewtab.caption
 msgid "Locked with Directories Opened in New &Tabs"
@@ -3229,7 +3233,7 @@ msgstr "&Sieć"
 #: tfrmmain.mnuopenstash.caption
 msgctxt "tfrmmain.mnuopenstash.caption"
 msgid "Open Stash"
-msgstr ""
+msgstr "Otwórz Schowek"
 
 #: tfrmmain.mnushow.caption
 msgctxt "tfrmmain.mnushow.caption"
@@ -3397,15 +3401,15 @@ msgstr "&Lub wybierz wstępnie zdefiniowany typ zaznaczenia:"
 
 #: tfrmmasterkey.btntest.caption
 msgid "Test"
-msgstr ""
+msgstr "Test"
 
 #: tfrmmasterkey.caption
 msgid "Create Key"
-msgstr ""
+msgstr "Utwórz klucz"
 
 #: tfrmmasterkey.gbkeytransform.caption
 msgid "Key transformation"
-msgstr ""
+msgstr "Przekształcenie klucza"
 
 #: tfrmmasterkey.gbmasterkey.caption
 #, fuzzy
@@ -3419,35 +3423,35 @@ msgstr ""
 
 #: tfrmmasterkey.lblfunction.caption
 msgid "&Key derivation function:"
-msgstr ""
+msgstr "Funkcja wyprowadzania &klucza:"
 
 #: tfrmmasterkey.lblheader.caption
 msgid "The key is transformed using a key derivation function. This adds a work factor and makes dictionary and guessing attacks harder."
-msgstr ""
+msgstr "Klucz jest przekształcany za pomocą funkcji wyprowadzania klucza. Zwiększa to nakład pracy wymagany do jego uzyskania, co utrudnia przeprowadzanie ataków słownikowych oraz prób odgadnięcia klucza."
 
 #: tfrmmasterkey.lbliterations.caption
 msgid "&Iterations:"
-msgstr ""
+msgstr "&Iteracje:"
 
 #: tfrmmasterkey.lblmemory.caption
 msgid "&Memory:"
-msgstr ""
+msgstr "Pa&mięć:"
 
 #: tfrmmasterkey.lblparallelism.caption
 msgid "&Parallelism:"
-msgstr ""
+msgstr "&Równoległość:"
 
 #: tfrmmasterkey.lblpassword.caption
 msgid "Pass&word:"
-msgstr ""
+msgstr "&Hasło:"
 
 #: tfrmmasterkey.lblrepeat.caption
 msgid "&Repeat password:"
-msgstr ""
+msgstr "&Powtórz hasło:"
 
 #: tfrmmasterkey.lbltext.caption
 msgid "Specify a new key, which will be used to encrypt the password store."
-msgstr ""
+msgstr "Określ nowy klucz, który zostanie użyty do zaszyfrowania magazynu haseł."
 
 #: tfrmmasterkey.lblunit.caption
 #, fuzzy
@@ -3634,7 +3638,7 @@ msgstr "Załaduj ostatnie ustawienie wstępne"
 
 #: tfrmmultirename.actloadnamesfromclipboard.caption
 msgid "Load Names from Clipboard"
-msgstr ""
+msgstr "Wczytaj nazwy ze Schowka"
 
 #: tfrmmultirename.actloadnamesfromfile.caption
 msgid "Load Names from File..."
@@ -3774,7 +3778,7 @@ msgstr "1x"
 
 #: tfrmmultirename.cbonlyfirst.hint
 msgid "Replace only once per file"
-msgstr "Zastąp tylko pierwsze wystąpienie w pliku"
+msgstr "Zastąp tylko raz dla danego pliku"
 
 #: tfrmmultirename.cbregexp.caption
 msgid "Regular e&xpressions"
@@ -3782,11 +3786,11 @@ msgstr "Wyrażenia &regularne"
 
 #: tfrmmultirename.cbrepext.caption
 msgid "E"
-msgstr ""
+msgstr "E"
 
 #: tfrmmultirename.cbrepext.hint
 msgid "Replace also in file extensions"
-msgstr ""
+msgstr "Zastąp także w rozszerzeniach plików"
 
 #: tfrmmultirename.cbusesubs.caption
 msgid "&Use substitution"
@@ -4068,7 +4072,7 @@ msgstr "Użyj nazwy archiwum bez rozszerzenia jako listy"
 
 #: tfrmoptionsarchivers.chkhide.caption
 msgid "Show as normal files"
-msgstr ""
+msgstr "Pokaż jako normalne pliki"
 
 #: tfrmoptionsarchivers.ckbarchiverunixfileattributes.caption
 msgid "Uni&x file attributes"
@@ -4319,7 +4323,7 @@ msgstr "Usunięte:"
 
 #: tfrmoptionscolors.lbldirselection.caption
 msgid "Directory Selection:"
-msgstr ""
+msgstr "Wybór katalogu:"
 
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
@@ -6100,11 +6104,11 @@ msgstr "Operacja &usuwania"
 
 #: tfrmoptionsfileoperations.cbdeletehiddensystemconfirmation.caption
 msgid "Delete hidden/system files"
-msgstr ""
+msgstr "Usuń pliki ukryte/systemowe"
 
 #: tfrmoptionsfileoperations.cbdeletereadonlyconfirmation.caption
 msgid "Delete read-only files"
-msgstr ""
+msgstr "Usuń pliki tylko do odczytu"
 
 #: tfrmoptionsfileoperations.cbdeletetotrash.caption
 msgid "Dele&te to recycle bin (Shift key reverses this setting)"
@@ -6320,7 +6324,7 @@ msgstr "Sortowanie"
 
 #: tfrmoptionsfilesviews.lbl1k.caption
 msgid "1K ="
-msgstr ""
+msgstr "1K ="
 
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
@@ -6388,11 +6392,11 @@ msgstr "&Przenieś zaktualizowane pliki:"
 
 #: tfrmoptionsfilesviews.rb1000.caption
 msgid "1000"
-msgstr ""
+msgstr "1000"
 
 #: tfrmoptionsfilesviews.rb1024.caption
 msgid "1024"
-msgstr ""
+msgstr "1024"
 
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
@@ -6459,7 +6463,7 @@ msgstr "Domyślna wartość maski atrybutu do użycia:"
 #: tfrmoptionsfilesviewscomplement.lblextralinespan.caption
 msgctxt "tfrmoptionsfilesviewscomplement.lblextralinespan.caption"
 msgid "Extra line span:"
-msgstr ""
+msgstr "Dodatkowy odstęp między wierszami:"
 
 #: tfrmoptionsfiletypescolors.btnaddcategory.caption
 msgctxt "TFRMOPTIONSFILETYPESCOLORS.BTNADDCATEGORY.CAPTION"
@@ -9362,7 +9366,7 @@ msgstr "Wsparcie &szyfrowania"
 
 #: tfrmtweakplugin.cbpk_caps_hide.caption
 msgid "Sho&w as normal files (hide packer icon)"
-msgstr "Pokazuj jako zwykły plik (nie pokazuj ikony archiwum)"
+msgstr "&Pokazuj jako normalne pliki (ukryj ikonę archiwum)"
 
 #: tfrmtweakplugin.cbpk_caps_mempack.caption
 msgid "Supports pac&king in memory"
@@ -10513,19 +10517,19 @@ msgstr "Przejdź do wiersza"
 
 #: ulng.rsedithintcursorpos
 msgid "Cursor Position"
-msgstr ""
+msgstr "Pozycja kursora"
 
 #: ulng.rsedithintinsertmode
 msgid "Insert Mode"
-msgstr ""
+msgstr "Tryb wstawiania"
 
 #: ulng.rsedithintmodified
 msgid "Modified"
-msgstr ""
+msgstr "Zmodyfikowany"
 
 #: ulng.rsedithintselectionmode
 msgid "Selection Mode"
-msgstr ""
+msgstr "Tryb zaznaczania"
 
 #: ulng.rseditnewfile
 msgid "new.txt"

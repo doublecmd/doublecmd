@@ -110,6 +110,9 @@ type
     constructor Create;
     destructor Destroy; override;
     //---------------------
+  private
+    procedure doLoadModule(const objParam: TObject);
+  public
     function LoadModule: Boolean;
     procedure UnloadModule;
     //---------------------
@@ -186,7 +189,7 @@ uses
   FileUtil,
 
   //DC
-  uComponentsSignature, uDebug, DCOSUtils, DCConvertEncoding, uOSUtils,
+  uComponentsSignature, uThreadCoordinator, uDebug, DCOSUtils, DCConvertEncoding, uOSUtils,
   uGlobsPaths, uGlobs;
 
 const
@@ -305,12 +308,31 @@ begin
   inherited Destroy;
 end;
 
+type
+  TLoadModuleParam = class
+    ret: Boolean;
+  end;
+
 function TWlxModule.LoadModule: Boolean;
+var
+  param: TLoadModuleParam;
+begin
+  param:= TLoadModuleParam.Create;
+  TMTCoordinator.ui(@self.doLoadModule, param);
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TWlxModule.doLoadModule(const objParam: TObject);
+var
+  param: TLoadModuleParam absolute objParam;
 begin
   // DCDebug('WLXM LoadModule entered');
-  if (FModuleHandle <> NilHandle) then Exit(True);
+  param.ret:= True;
+  if (FModuleHandle <> NilHandle) then
+    Exit;
   FModuleHandle := mbLoadLibrary(mbExpandFileName(Self.FileName));
-  Result := (FModuleHandle <> NilHandle);
+  param.ret := (FModuleHandle <> NilHandle);
   if FModuleHandle = NilHandle then Exit;
   { Mandatory }
   ListLoad := TListLoad(GetProcAddress(FModuleHandle, 'ListLoad'));

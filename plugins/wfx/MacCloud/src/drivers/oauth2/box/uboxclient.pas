@@ -188,7 +188,8 @@ begin
     _files.Add( cloudFile );
     inc( _offset );
   end;
-  _hasMore:= ( _offset < _total );
+  // an empty page means the end, even if the total is greater
+  _hasMore:= ( jsonItems.count > 0 ) and ( _offset < _total );
 end;
 
 constructor TBoxListFolderSession.Create( const authSession: TCloudDriverAuthSession; const path: String );

@@ -287,8 +287,14 @@ begin
 
     QEventDragMove:
       begin
-        QEvent_accept(Event);
-        OnDragOver(QDragMoveEventH(Event));
+        if OnDragOver(QDragMoveEventH(Event)) then
+        begin
+          QEvent_accept(Event);
+        end
+        else begin
+          QEvent_ignore(Event);
+        end;
+        Result:= True;
       end;
 
     QEventDrop:

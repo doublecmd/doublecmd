@@ -84,6 +84,10 @@ type
   { TFileViewWithMainCtrl }
 
   TFileViewWithMainCtrl = class(TOrderedFileView)
+  protected
+    procedure onLoadProcessStarting; override;
+    procedure onLoadProcessFinished; override;
+
   private
 {$IFDEF LCLGTK2}
     FLastDoubleClickTime : TDateTime;
@@ -97,11 +101,6 @@ type
     function OnExDragOver(var DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
     function OnExDrop(const FileNamesList: TStringList; DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
     function OnExDragLeave: Boolean;
-    {en
-       Returns the panel that started the external dragging operation that is
-       currently in progress, or nil if it was started by another application.
-    }
-    function GetExternalDragSourcePanel: TFileView;
 
     procedure SetMainControl(AValue: TWinControl);
     procedure tmContextMenuTimer(Sender: TObject);
@@ -149,6 +148,8 @@ type
     FMouseSelectionLastState: Boolean;
     FDragStartPoint: TPoint;
     FDragFileIndex: PtrInt;
+    FDragStopPoint: TPoint;
+    FDragStopShiftState: TShiftState;
     FDropFileIndex: PtrInt;
     FStartDrag: Boolean;
     // True while an external dragging operation started by this
@@ -196,6 +197,8 @@ type
     procedure DoMainControlFileWork;
     procedure MouseStateReset;
     procedure MainControlQuadClick(Sender: TObject);
+    procedure DropFilesFromPanel(Source: TObject; X, Y: Integer; ShiftState: TShiftState);
+    procedure MainControlDragDropAsync(Data: PtrInt);
     procedure MainControlDragDrop(Sender, Source: TObject; X, Y: Integer);
     procedure MainControlDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
     procedure MainControlEndDrag(Sender, Target: TObject; X, Y: Integer);
@@ -394,7 +397,7 @@ begin
             PushRenameEvent(FRenameFile, NewFileName);
           end;
           edtRename.Visible:= False;
-          SetActiveFile(CurrentPath + NewFileName);
+          SetActiveFilename(CurrentPath + NewFileName);
           SetFocus;
         end;
       sfprError:
@@ -493,7 +496,7 @@ var
   UserWishForContextMenu: TUserWishForContextMenu = uwcmComplete;
   bUserWishJustActionMenu: boolean;
 begin
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 
   if Length(Params)>0 then
   begin
@@ -731,7 +734,8 @@ begin
   DoMainControlFileWork();
 
   NewTabIndex := TFileViewPage(NotebookPage).Notebook.ActivePageIndex;
-  if NewTabIndex<> OldTabIndex then TControl(Sender).Perform(LM_LBUTTONUP,0,0);
+  if NewTabIndex<> OldTabIndex then
+    TControl(Sender).Perform(LM_LBUTTONUP,0,0);
 end;
 {$ELSE}
 begin
@@ -748,7 +752,7 @@ begin
   // Needed for rename on mouse
   tmRenameFile.Enabled := False;
   FRenameFileIndex := -1;
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   if TooManyDoubleClicks then Exit;
@@ -767,7 +771,7 @@ begin
     Sleep(100);
     Application.ProcessMessages;
 {$ENDIF}
-    ChooseFile(FFiles[FileIndex]);
+    ChooseFileInNewThread(FFiles[FileIndex]);
   end
   else if gDblClickToParent and AtFileList then
   begin
@@ -790,7 +794,19 @@ begin
   FMainControlMouseDown := False;
 end;
 
+procedure TFileViewWithMainCtrl.MainControlDragDropAsync(Data: PtrInt);
+var
+  Source: TObject absolute Data;
+begin
+  DropFilesFromPanel(Source, FDragStopPoint.X, FDragStopPoint.Y, FDragStopShiftState);
+end;
+
 procedure TFileViewWithMainCtrl.MainControlDragDrop(Sender, Source: TObject; X, Y: Integer);
+begin
+  DropFilesFromPanel(Source, X, Y, GetKeyShiftStateEx);
+end;
+
+procedure TFileViewWithMainCtrl.DropFilesFromPanel(Source: TObject; X, Y: Integer; ShiftState: TShiftState);
 var
   SourcePanel: TFileViewWithMainCtrl;
   SourceFiles: TFiles;
@@ -808,7 +824,7 @@ begin
     // Drop onto target panel.
     DropParams := TDropParams.Create(
       SourceFiles, // Will be freed automatically.
-      GetDropEffectByKeyAndMouse(GetKeyShiftStateEx,
+      GetDropEffectByKeyAndMouse(ShiftState,
                                  SourcePanel.FMainControlLastMouseButton,
                                  gDefaultDropEffect),
       MainControl.ClientToScreen(Classes.Point(X, Y)),
@@ -944,7 +960,7 @@ procedure TFileViewWithMainCtrl.MainControlKeyDown(Sender: TObject; var Key: Wor
 var
   ScreenPoint: TPoint;
 begin
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 
   case Key of
 
@@ -1020,7 +1036,7 @@ begin
     Exit;
   end;
 
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 
   if IsFileIndexInRange(FileIndex) then
   begin
@@ -1278,7 +1294,7 @@ var
   FileIndex: PtrInt;
   AtFileList: Boolean;
 begin
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 
   FStartDrag := False;
   FRangeSelecting := False;
@@ -1344,7 +1360,7 @@ end;
 
 procedure TFileViewWithMainCtrl.MainControlUTF8KeyPress(Sender: TObject; var UTF8Key: TUTF8Char);
 begin
-  if IsLoadingFileList then Exit;
+  if self.isLoadProcessing then Exit;
 
   // check if ShiftState is equal to quick search / filter modes
   if quickSearch.CheckSearchOrFilter(UTF8Key) then
@@ -1367,6 +1383,18 @@ begin
     SetFocus;
   end;
   FWindowProc(TheMessage);
+end;
+
+procedure TFileViewWithMainCtrl.onLoadProcessStarting;
+begin
+  MainControl.Cursor:= crHourGlass;
+  inherited onLoadProcessStarting;
+end;
+
+procedure TFileViewWithMainCtrl.onLoadProcessFinished;
+begin
+  inherited onLoadProcessFinished;
+  MainControl.Cursor:= crDefault;
 end;
 
 function TFileViewWithMainCtrl.OnExDragBegin: Boolean;
@@ -1484,25 +1512,26 @@ function TFileViewWithMainCtrl.OnExDrop(const FileNamesList: TStringList; DropEf
 var
   AFiles: TFiles = nil;
   DropParams: TDropParams;
-  SourcePanel: TFileView = nil;
 begin
   Result := False;
 
   // When the drag started here, the drop is an internal one and has to carry
   // its source panel, or it would be treated as coming from another program.
 
-  // A drag started by this application carries the full source context, and it
-  // has to be preserved. Rebuilding the files from their names would pin them
-  // to the local file system and silently turn a drag out of an archive or a
-  // remote file source into a copy of non-existing local paths.
-
-  SourcePanel := GetExternalDragSourcePanel;
-
-  if Assigned(SourcePanel) then
+  // A drag that started in one of this application's own panels keeps the
+  // rules internal dragging has always had -- which file may be dropped onto
+  // which, and the drop highlight. Reuse the handler that provides them rather
+  // than restating the rules here.
+  if Assigned(uDragDropEx.ExternalDragSourceControl) then
   begin
-    AFiles := SourcePanel.CloneSelectedOrActiveFiles
-  end
-  else if FileNamesList.Count > 0 then
+    FDragStopPoint:= MainControl.ScreenToClient(ScreenPoint);
+    // The user may release the keys before the asynchronous call runs
+    FDragStopShiftState:= GetKeyShiftStateEx;
+    Application.QueueAsyncCall(@MainControlDragDropAsync, PtrInt(ExternalDragSourceControl));
+    Exit(True);
+  end;
+
+  if FileNamesList.Count > 0 then
   try
     AFiles := TFileSystemFileSource.CreateFilesFromFileList(
         ExtractFilePath(FileNamesList[0]), FileNamesList);
@@ -1515,7 +1544,7 @@ begin
   try
     DropParams := TDropParams.Create(
       AFiles, DropEffect, ScreenPoint, True,
-      SourcePanel, Self, Self.FileSource, Self.CurrentPath);
+      nil, Self, Self.FileSource, Self.CurrentPath);
 
     frmMain.DropFiles(DropParams);
 
@@ -1525,15 +1554,6 @@ begin
   end;
 
   SetDropFileIndex(-1);
-end;
-
-function TFileViewWithMainCtrl.GetExternalDragSourcePanel: TFileView;
-begin
-  if Assigned(uDragDropEx.ExternalDragSourceControl) and
-     (uDragDropEx.ExternalDragSourceControl.Parent is TFileView) then
-    Result:= TFileView(uDragDropEx.ExternalDragSourceControl.Parent)
-  else
-    Result := nil;
 end;
 
 procedure TFileViewWithMainCtrl.SetDropFileIndex(NewFileIndex: PtrInt);
@@ -1604,7 +1624,7 @@ var
   withExt: Boolean;
   extensionParam: String;
 begin
-  if IsLoadingFileList then
+  if self.isLoadProcessing then
     Exit;
 
   if NOT (fsoSetFileProperty in FileSource.GetOperationsTypes) then
@@ -1858,7 +1878,6 @@ end;
 procedure TFileViewWithMainCtrl.WorkerFinished(const Worker: TFileViewWorker);
 begin
   inherited WorkerFinished(Worker);
-  MainControl.Cursor := crDefault;
   // Update status line only
   if not (csDestroying in ComponentState) then UpdateInfoPanel;
 end;
@@ -2038,7 +2057,6 @@ end;
 procedure TFileViewWithMainCtrl.WorkerStarting(const Worker: TFileViewWorker);
 begin
   inherited WorkerStarting(Worker);
-  MainControl.Cursor := crHourGlass;
   UpdateInfoPanel; // Update status line only
 end;
 

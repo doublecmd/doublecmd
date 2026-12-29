@@ -302,7 +302,7 @@ begin
       FExProcess.SetCmdLine(sReadyCommand);
       FExProcess.Execute;
 
-      Result:= FExProcess.ExitStatus;
+      Result:= FExProcess.ExitCode;
       if Result <> 0 then
         Exit;
 
@@ -348,7 +348,7 @@ var
         mbDeleteFile(FTarFileName);
 
       try
-        success:= CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitStatus);
+        success:= CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitCode);
       except
         // if abort or exception, delete Archive File
         mbDeleteFile(FMultiArchiveFileSource.ArchiveFileName);

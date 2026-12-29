@@ -180,7 +180,7 @@ procedure SetGlob1KBase(const value: UInt64);
 
 const
   { Default hotkey list version number }
-  hkVersion = 72;
+  hkVersion = 73;
   // 72 - In "Viewer" and "Editor" context, for macOS, added:
   //      "Cmd+G" for Find Next
   //      "Cmd+L" for Goto Line
@@ -240,7 +240,8 @@ const
   // 15 -  Move custom columns colors to colors.json
   // 16 -  Move DirectoryHotList to localconfig.xml
   // 17 -  add focDeleteReadOnly/focDeleteHiddenSystem to gFileOperationsConfirmations, and they need to be enabled by default
-  ConfigVersion = 17;
+  // 18 -  fixed terminal parameters
+  ConfigVersion = 18;
 
   twmSingle = 0;
   twmPerPanel = 1;
@@ -644,6 +645,7 @@ var
 
   {Extract dialog options}
   gExtractOverwrite: Boolean;
+  gExtractQuarantine: Boolean;
 
   {Error file}
   gErrorFile: String;
@@ -1179,6 +1181,14 @@ begin
           Remove(HMHotKey);
         end;
       end;
+      if HotMan.Version < 73 then
+      begin
+        HMHotKey:= FindByCommand('cm_CopyFullNamesToClip');
+        if Assigned(HMHotKey) and HMHotKey.SameShortcuts(['Ctrl+Shift+C']) then
+        begin
+          Remove(HMHotKey);
+        end;
+      end;
 
       AddIfNotExists(['F1'],[],'cm_HelpIndex');
       AddIfNotExists(['F2','','',
@@ -1242,7 +1252,6 @@ begin
       AddIfNotExists(['Ctrl+Alt+Enter'],[],'cm_ShellExecute');
       AddIfNotExists(['Ctrl+Shift+A'],[],'cm_ShowTabsList');
       AddIfNotExists(['Ctrl+Shift+B'],[],'cm_FlatViewSel');
-      AddIfNotExists(['Ctrl+Shift+C'],[],'cm_CopyFullNamesToClip');
       AddIfNotExists(['Ctrl+Shift+D'],[],'cm_ConfigDirHotList');
       AddIfNotExists(['Ctrl+Shift+H'],[],'cm_HorizontalFilePanels');
       AddIfNotExists(['Ctrl+Shift+X'],[],'cm_CopyNamesToClip');
@@ -1336,6 +1345,7 @@ begin
       AddIfNotExists(['Ctrl+Shift+Home'],[],'cm_ChangeDirToHome');
       AddIfNotExists(['Ctrl+Left'],[],'cm_TransferLeft');
       AddIfNotExists(['Ctrl+Right'],[],'cm_TransferRight');
+      AddIfNotExists(['Ctrl+Shift+C'],[],'cm_CopyFullNamesToClip');
 
       if HotMan.Version < 46 then
       begin
@@ -2140,6 +2150,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
+  gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
 
   { Tabs page }
   gDirTabOptions := [tb_always_visible,
@@ -2729,6 +2740,7 @@ procedure LoadXmlConfig;
     end;
   end;
 var
+  ATemp: UInt32;
   DecimalSeparator: String;
   Root, Node, SubNode: TXmlNode;
   LoadedConfigVersion, iIndexContextMode: Integer;
@@ -2811,6 +2823,14 @@ begin
       gRunInTermCloseParams := GetValue(Node, 'RunInTerminalCloseParams', RunInTermCloseParams);
       gRunInTermStayOpenCmd := GetValue(Node, 'RunInTerminalStayOpenCmd', RunInTermStayOpenCmd);
       gRunInTermStayOpenParams := GetValue(Node, 'RunInTerminalStayOpenParams', RunInTermStayOpenParams);
+
+      if LoadedConfigVersion < 18 then
+      begin
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '''{command}''', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '''{command}''', '{command}', [rfIgnoreCase]);
+      end;
 
       gOnlyOneAppInstance := GetValue(Node, 'OnlyOneAppInstance', gOnlyOneAppInstance);
       gLynxLike := GetValue(Node, 'LynxLike', gLynxLike);
@@ -3103,6 +3123,10 @@ begin
       gFileOperationsConfirmations := TFileOperationsConfirmations(GetValue(Node, 'Confirmations', Integer(gFileOperationsConfirmations)));
       if (LoadedConfigVersion < 17) then
       begin
+        // Enumeration order has been changed
+        ATemp:= UInt32(gFileOperationsConfirmations);
+        ATemp:= (ATemp and $0F) or ((ATemp and $30) << 2);
+        gFileOperationsConfirmations:= TFileOperationsConfirmations(ATemp);
         Include(gFileOperationsConfirmations, focDeleteReadOnly);
         Include(gFileOperationsConfirmations, focDeleteHiddenSystem);
       end;
@@ -3144,6 +3168,7 @@ begin
       if Assigned(SubNode) then
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
+        gExtractQuarantine := GetValue(SubNode, 'Quarantine', gExtractQuarantine);
       end;
 
       // Multi-Rename
@@ -3830,6 +3855,7 @@ begin
     if Assigned(SubNode) then
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
+      SetValue(SubNode, 'Quarantine', gExtractQuarantine);
     end;
 
     // Multi-Rename

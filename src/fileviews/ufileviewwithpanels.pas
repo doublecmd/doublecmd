@@ -91,7 +91,7 @@ procedure TFileViewWithPanels.AfterChangePath;
 begin
   inherited AfterChangePath;
   if FileSourcesCount > 0 then
-    pnlHeader.UpdatePathLabel;
+    TThread.Synchronize(nil, @pnlHeader.UpdatePathLabel);
 end;
 
 procedure TFileViewWithPanels.cm_EditPath(const Params: array of string);
@@ -201,7 +201,7 @@ var
   SizeProperty: TFileSizeProperty;
 begin
   FSelectedCount := 0;
-  if GetCurrentWorkType = fvwtCreate then
+  if isCreateWorkerWorking then
   begin
     lblInfo.Caption := rsMsgLoadingFileList;
   end

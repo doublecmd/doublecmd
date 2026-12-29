@@ -141,9 +141,15 @@ class function TDarwinFileUtil.getUniqueIcon(const path: String): NSImage;
     pathRef: FSRef;
     catalogInfo: FSCatalogInfo;
     pFinderInfo: FileInfoPtr;
+    status: OSStatus;
   begin
-    FSPathMakeRef( pchar(path), pathRef, nil );
-    FSGetCatalogInfo( pathRef, kFSCatInfoFinderInfo, @catalogInfo, nil, nil, nil );
+    Result:= False;
+    status:= FSPathMakeRef( pchar(path), pathRef, nil );
+    if status <> noErr then
+      Exit;
+    status:= FSGetCatalogInfo( pathRef, kFSCatInfoFinderInfo, @catalogInfo, nil, nil, nil );
+    if status <> noErr then
+      Exit;
     pFinderInfo:= FileInfoPtr( @catalogInfo.finderInfo );
     Result:= (pFinderInfo^.finderFlags and ICON_FLAGS) <> 0;
   end;

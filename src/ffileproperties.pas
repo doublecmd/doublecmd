@@ -154,15 +154,21 @@ type
     destructor Destroy; override;
   end;
 
+  { TShowFilePropertiesUtil }
 
-procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+  TShowFilePropertiesUtil = class
+  private
+    procedure doShowFilePropertiesInMT(const objParam: TObject);
+  public
+    class procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+  end;
 
 implementation
 
 {$R *.lfm}
 
 uses
-  LCLType, LazUTF8, uLng, BaseUnix, uUsersGroups, uDCUtils,
+  LCLType, LazUTF8, uLng, BaseUnix, uUsersGroups, uThreadCoordinator, uDCUtils,
   uDefaultFilePropertyFormatter, uMyUnix, DCFileAttributes, uGlobs, uWdxModule,
   uFileSourceOperationTypes, uFileSystemFileSource, uOperationsManager, WdxPlugin,
   uFileSourceOperationOptions, uKeyboard, DCStrUtils, uPixMapManager,
@@ -172,17 +178,37 @@ uses
   {$ENDIF}
   ;
 
-procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+type
+  TShowFilePropertiesParam = class
+    aFileSource: IFileSource;
+    aFiles: TFiles;
+  end;
+
+procedure TShowFilePropertiesUtil.doShowFilePropertiesInMT(const objParam: TObject);
+var
+  param: TShowFilePropertiesParam absolute objParam;
 begin
-  if aFiles.Count > 0 then
+  if param.aFiles.Count > 0 then
   begin
-    with TfrmFileProperties.Create(Application, aFileSource, aFiles) do
+    with TfrmFileProperties.Create(Application, param.aFileSource, param.aFiles) do
     try
       ShowModal;
     finally
       Free;
     end;
   end;
+end;
+
+class procedure TShowFilePropertiesUtil.ShowFileProperties(
+  aFileSource: IFileSource; const aFiles: TFiles);
+var
+  param: TShowFilePropertiesParam;
+begin
+  param:= TShowFilePropertiesParam.Create;
+  param.aFileSource:= aFileSource;
+  param.aFiles:= aFiles;
+  TMTCoordinator.ui(@self.doShowFilePropertiesInMT, param);
+  param.Free;
 end;
 
 constructor TfrmFileProperties.Create(AOwner: TComponent; aFileSource: IFileSource; theFiles: TFiles);
@@ -501,10 +527,19 @@ begin
   end;
 end;
 
+// on macOS, set Key to #0 in OnKeyPress doesn't prevent Key sending to TEdit
+// because TEdit had handled the Event before calling OnKeyPressprocedure TfrmFileProperties.edtOctalKeyPress(Sender: TObject; var Key: char);
 procedure TfrmFileProperties.edtOctalKeyPress(Sender: TObject; var Key: char);
 begin
-  if not ((Key in ['0'..'7']) or (Key = Chr(VK_BACK)) or (Key = Chr(VK_DELETE))) then
-    Key:= #0;
+  case Key of
+    '0'..'7',
+    Chr(VK_BACK),
+    Chr(VK_DELETE),
+    Chr(VK_ESCAPE),
+    Chr(VK_RETURN): ;
+    else
+      Key:= #0;
+  end;
 end;
 
 procedure TfrmFileProperties.edtOctalKeyUp(Sender: TObject; var Key: Word;
@@ -515,9 +550,13 @@ begin
   if FChangeTriggersEnabled then
   begin
     FChangeTriggersEnabled := False;
-    AMode:= OctToDec(edtOctal.Text);
-    lblAttrText.Caption := FormatUnixAttributesEx(AMode);
-    ShowPermissions(AMode);
+    try
+      AMode:= OctToDec(edtOctal.Text);
+      lblAttrText.Caption:= FormatUnixAttributesEx(AMode);
+      ShowPermissions(AMode);
+    except
+      on e: EConvertError do;
+    end;
     FChangeTriggersEnabled := True;
   end;
 end;
@@ -960,11 +999,16 @@ end;
 procedure TfrmFileProperties.UpdateAllowGrayed(AllowGrayed: Boolean);
 var
   Index: Integer;
+  AControl: TControl;
 begin
   for Index:= 0 to tsAttributes.ControlCount - 1 do
   begin
-    if tsAttributes.Controls[Index] is TCheckBox then
-      TCheckBox(tsAttributes.Controls[Index]).AllowGrayed:= AllowGrayed;
+    AControl:= tsAttributes.Controls[Index];
+
+    if (AControl is TCheckBox) and (AControl <> chkRecursive) then
+    begin
+      TCheckBox(AControl).AllowGrayed:= AllowGrayed;
+    end;
   end;
 end;
 

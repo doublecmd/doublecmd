@@ -69,7 +69,7 @@ begin
   if (Verb <> 'properties') and MatchesMaskList(ExecutableFile.Name, gAutoExtractOpenMask) then
     FExecuteOperationResult:= fseorYourSelf
   else begin
-    FExecuteOperationResult:= ShowPackInfoDlg(FWcxArchiveFileSource, ExecutableFile);
+    FExecuteOperationResult:= TShowPackInfoDlgUtil.ShowPackInfoDlg(FWcxArchiveFileSource, ExecutableFile);
   end;
 end;
 

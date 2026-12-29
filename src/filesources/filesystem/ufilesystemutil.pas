@@ -64,7 +64,7 @@ type
     FBuffer: Pointer;
     FBufferSize: LongWord;
     FFileSource: IFileSource;
-    FRootTargetPath: String;
+    FRootTargetPath: TStringArray;
     FRenameMask: String;
     FRenameNameMask, FRenameExtMask: String;
     FSetPropertyError: TFileSourceOperationOptionSetPropertyError;
@@ -475,7 +475,7 @@ begin
   FFileExistsOption := fsoofeNone;
   FDirExistsOption := fsoodeNone;
   FSetPropertyError := fsoospeNone;
-  FRootTargetPath := TargetPath;
+  FRootTargetPath := TargetPath.Split([#0], TStringSplitOptions.ExcludeEmpty);
   FFileSource := FileSource;
   FRenameMask := '';
   FStatistics := StartingStatistics;
@@ -515,16 +515,12 @@ end;
 procedure TFileSystemOperationHelper.Initialize;
 begin
   SplitFileMask(FRenameMask, FRenameNameMask, FRenameExtMask);
-
-  // Create destination path if it doesn't exist.
-  if not DirectoryExistsUAC(FRootTargetPath) then
-    if not ForceDirectoriesUAC(FRootTargetPath) then
-      Exit; // do error
 end;
 
 procedure TFileSystemOperationHelper.ProcessTree(aFileTree: TFileTree);
 var
   aFile: TFile;
+  APath: String;
 begin
   FRenamingFiles := (FRenameMask <> '*.*') and (FRenameMask <> '');
 
@@ -542,7 +538,25 @@ begin
     end;
   end;
 
-  ProcessNode(aFileTree, FRootTargetPath);
+  if Length(FRootTargetPath) > 1 then
+  begin
+    with FStatistics do
+    begin
+      TotalFiles:= TotalFiles * Length(FRootTargetPath);
+      TotalBytes:= TotalBytes * Length(FRootTargetPath);
+    end;
+    UpdateStatistics(FStatistics);
+  end;
+
+  for APath in FRootTargetPath do
+  begin
+    // Create destination path if it doesn't exist.
+    if not DirectoryExistsUAC(APath) then
+      if not ForceDirectoriesUAC(APath) then
+        Exit; // do error
+
+    ProcessNode(aFileTree, APath);
+  end;
 end;
 
 // ----------------------------------------------------------------------------

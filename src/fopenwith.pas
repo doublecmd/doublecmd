@@ -80,7 +80,7 @@ implementation
 {$R *.lfm}
 
 uses
-  LCLProc, DCStrUtils, uOSUtils, uPixMapManager, uGlobs, uMimeActions,
+  LCLProc, DCStrUtils, uDCUtils, uOSUtils, uPixMapManager, uGlobs, uMimeActions,
   uMimeType, uLng, LazUTF8, Math, uXdg, uGraphics;
 
 const
@@ -351,7 +351,7 @@ begin
   else if SameText(Node2.Text, rsOpenWithOther) then
     Result:= -1
   else
-    Result := mbCompareStr(Node1.Text, Node2.Text);
+    Result := CompareStringsWithGlobalSetting(Node1.Text, Node2.Text);
 end;
 
 procedure TfrmOpenWith.LoadBitmap(ANode: TTreeNode; const AName: String);

@@ -2012,7 +2012,7 @@ begin
         if Assigned(FileSource) then
         begin
           frmMain.ActiveFrame.AddFileSource(FileSource, ExtractFilePath(TargetFile));
-          frmMain.ActiveFrame.SetActiveFile(ExtractFileName(TargetFile));
+          frmMain.ActiveFrame.SetActiveFilename(ExtractFileName(TargetFile));
         end;
       end
       else
@@ -2022,7 +2022,7 @@ begin
           Exit;
         end;
         SetFileSystemPath(frmMain.ActiveFrame, ExtractFilePath(TargetFile));
-        frmMain.ActiveFrame.SetActiveFile(ExtractFileName(TargetFile));
+        frmMain.ActiveFrame.SetActiveFilename(ExtractFileName(TargetFile));
       end;
       frmMain.RestoreWindow;
       if AClose then Close;
@@ -2804,7 +2804,7 @@ begin
 
       NewPage := Notebook.NewPage(Notebook.ActiveView);
       NewPage.FileView.CurrentPath := sPath;
-      NewPage.FileView.SetActiveFile(ExtractFileName(lsFoundedFiles.Items[i]));
+      NewPage.FileView.SetActiveFilename(ExtractFileName(lsFoundedFiles.Items[i]));
     end;
     Inc(i);
   end;

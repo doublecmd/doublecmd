@@ -199,6 +199,7 @@ procedure SplitCmdLine(sCmdLine: String; out sCommand: String; out Args: TDynami
 procedure SplitCmdLine(sCmdLine : String; var sCmd, sParams : String);
 {$ENDIF}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt; inline;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr = 0);
 {en
@@ -256,6 +257,9 @@ uses
   DCStrUtils, DCOSUtils, DCConvertEncoding, LazUTF8
 {$IF DEFINED(MSWINDOWS)}
   , Windows
+{$ENDIF}
+{$IF DEFINED(DARWIN)}
+  , MacOSALL, UDarwinUtil
 {$ENDIF}
   ;
 
@@ -721,6 +725,11 @@ begin
 end;
 {$ELSE}
 begin
+  if (Length(Str) > 1) then
+  begin
+    if (Str[1] = '"') and (Str[Length(Str)] = '"') then
+      Exit(Str);
+  end;
   if Pos(#32, Str) <> 0 then
     Result := QuoteDouble(Str)
   else
@@ -925,6 +934,26 @@ begin
 end;
 {$ENDIF}
 
+{$IF DEFINED(DARWIN)}
+// treat 'cstCharValue' as 'cstLocale' on macOS
+function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+var
+  flags: CFStringCompareFlags;
+  cfs1: CFStringRef;
+  cfs2: CFStringRef;
+begin
+  flags:= kCFCompareLocalized or kCFCompareNonliteral;
+  if CaseSensitivity = cstNotSensitive then
+    flags:= flags or kCFCompareCaseInsensitive;
+  if Natural then
+    flags:= flags or kCFCompareNumerically;
+  cfs1:= StringToCFStringRef(s1);
+  cfs2:= StringToCFStringRef(s2);
+  Result:= CFStringCompare(cfs1, cfs2, flags);
+  CFRelease(cfs1);
+  CFRelease(cfs2);
+end;
+{$ELSE}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt; inline;
 {$IF DEFINED(MSWINDOWS)}
 var
@@ -974,6 +1003,12 @@ begin
           raise Exception.Create('Invalid CaseSensitivity parameter');
       end;
     end;
+end;
+{$ENDIF}
+
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt;
+begin
+  Result:= CompareStrings(s1, s2, gSortNatural, gSortSpecial, gSortCaseSensitivity);
 end;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr);
