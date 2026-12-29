@@ -83,6 +83,12 @@ type
        Maps file extension to index of bitmap (in FPixmapList) for this file extension.
     }
     FExtList : TStringHashListUtf8;
+    {$IFDEF MSWINDOWS}
+    {en
+       Remembers for each extension whether its files have their own icons.
+    }
+    FPerFileIconList: TStringHashListUtf8;
+    {$ENDIF}
     {en
        Maps icon filename to index of bitmap (in FPixmapList) for this icon.
        Uses absolute file names.
@@ -192,6 +198,7 @@ type
   {$ENDIF}
 
   {$IF DEFINED(WINDOWS)}
+    function HasPerFileIcon(const AExt: String): Boolean;
     function GetShellFolderIcon(AFile: TFile): PtrInt;
     {en
        Checks if the AIconName points to an icon resource in a library, executable, etc.
@@ -387,7 +394,7 @@ uses
   {$IFDEF MSWINDOWS}
     , ActiveX, CommCtrl, ShellAPI, Windows, DCFileAttributes, uBitmap, uGdiPlus,
       DCConvertEncoding, uShlObjAdditional, uShellFolder, uMyWindows,
-      uShellFileSourceUtil
+      uShellFileSourceUtil, ShlWApi
   {$ELSE}
     , StrUtils, Types, DCBasicTypes
   {$ENDIF}
@@ -1432,6 +1439,51 @@ end;
 {$ENDIF}
 
 {$IFDEF WINDOWS}
+function TPixMapManager.HasPerFileIcon(const AExt: String): Boolean;
+const
+  STR_DEFAULTICON = 15;    // ASSOCSTR_DEFAULTICON
+  STR_SHELLEXTENSION = 16; // ASSOCSTR_SHELLEXTENSION
+  // IExtractIconW: a handler which gives each file its icon
+  SID_ICON_HANDLER = '{000214FA-0000-0000-C000-000000000046}';
+var
+  Index: Integer;
+  Value: UnicodeString;
+
+  function Query(AStr: DWORD; pszExtra: PWideChar): Boolean;
+  var
+    cchOut: DWORD = MAX_PATH;
+    wsExt: UnicodeString;
+    Buffer: array[0..MAX_PATH] of WideChar;
+  begin
+    wsExt:= CeUtf8ToUtf16('.' + AExt);
+    Result:= (AssocQueryStringW(ASSOCF_NONE, ASSOCSTR(AStr), PWideChar(wsExt),
+                                pszExtra, Buffer, @cchOut) = S_OK) and (cchOut > 1);
+    if Result then Value:= UnicodeString(PWideChar(@Buffer[0]));
+  end;
+
+begin
+  FPixmapsLock.Acquire;
+  try
+    Index:= FPerFileIconList.Find(AExt);
+    if Index >= 0 then
+      Exit(PtrUInt(FPerFileIconList.List[Index]^.Data) <> 0);
+
+    Result:= False;
+    // DefaultIcon "%1" means that the icon is inside the file itself
+    if Query(STR_DEFAULTICON, nil) then
+    begin
+      Value:= Trim(Value);
+      Result:= (Pos('%1', Value) in [1, 2, 3]);
+    end;
+    if not Result then
+      Result:= Query(STR_SHELLEXTENSION, SID_ICON_HANDLER);
+
+    FPerFileIconList.Add(AExt, TObject(PtrUInt(Ord(Result))));
+  finally
+    FPixmapsLock.Release;
+  end;
+end;
+
 function TPixMapManager.GetShellFolderIcon(AFile: TFile): PtrInt;
 const
   uFlags: UINT = SHGFI_SYSICONINDEX or SHGFI_PIDL;
@@ -1556,6 +1608,9 @@ var
 {$ENDIF}
 begin
   FExtList := TStringHashListUtf8.Create(True);
+  {$IFDEF MSWINDOWS}
+  FPerFileIconList := TStringHashListUtf8.Create(True);
+  {$ENDIF}
   FPixmapsFileNames := TStringHashListUtf8.Create(True);
   FPixmapList := TFPList.Create;
 
@@ -1612,6 +1667,9 @@ begin
 
   if Assigned(FExtList) then
     FreeAndNil(FExtList);
+  {$IFDEF MSWINDOWS}
+  FreeAndNil(FPerFileIconList);
+  {$ENDIF}
   if Assigned(FPixmapsFileNames) then
     FreeAndNil(FPixmapsFileNames);
 
@@ -2390,7 +2448,9 @@ begin
 
     {$IF DEFINED(MSWINDOWS)}
 
-    if DirectAccess then
+    // "All associated" mode does not read icons from files, so use the type icon
+    if DirectAccess and not ((IconsMode = sim_all) and (not IsDirectory) and
+                             (not IsLinkToDirectory) and HasPerFileIcon(Ext)) then
       begin
         if LoadIcon = False then
           Exit(-1);
@@ -2443,7 +2503,9 @@ begin
         (Ext <> 'ani') and
         (Ext <> 'cur') and
         (Ext <> 'lnk') and
-        (Ext <> 'url') then
+        (Ext <> 'url') and
+        // Do not let the first file's icon stand for all files of this type
+        not ((IconsMode = sim_all_and_exe) and HasPerFileIcon(Ext)) then
       begin
         FPixmapsLock.Acquire;
         try
