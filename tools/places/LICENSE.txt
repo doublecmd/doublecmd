@@ -1,0 +1,43 @@
+Microsoft Fluent UI System Icons
+https://github.com/microsoft/fluentui-system-icons
+
+Source: @fluentui/svg-icons 1.1.348. Render at 96 px wide with resvg 2.6.2
+for the PNGs in pixmaps/places.
+The filled variants use the foreground colors listed below.
+
+home.svg  home_24_color.svg
+desktop.svg  desktop_24_filled.svg  #2496E8
+documents.svg  document_text_24_color.svg
+downloads.svg  arrow_download_24_filled.svg  #12B886
+music.svg  music_note_2_24_filled.svg  #EB536B
+pictures.svg  image_24_color.svg
+videos.svg  video_24_color.svg
+applications.svg  apps_24_color.svg
+library.svg  library_24_color.svg
+volumes.svg  hard_drive_24_filled.svg  #8699AF
+shared.svg  people_community_24_color.svg
+system.svg  settings_24_color.svg
+users.svg  people_24_color.svg
+utilities.svg  wrench_screwdriver_24_color.svg
+
+MIT License
+
+Copyright (c) 2020 Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

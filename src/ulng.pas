@@ -803,6 +803,10 @@ resourcestring
   rsOptionsEditorHighlighters = 'Highlighters';
   rsOptionsEditorHotKeys = 'Hot keys';
   rsOptionsEditorIcons = 'Icons';
+  rsPanelFolderIconsDefault = 'Use panel settings';
+  rsTreeIconsStandard = 'Standard folders';
+  rsTreeIconsSystem = 'System icons';
+  rsTreeIconsFluent = 'Fluent icons';
   rsOptionsEditorIgnoreList = 'Ignore list';
   rsOptionsEditorKeyboard = 'Keys';
   rsOptionsEditorLanguage = 'Language';

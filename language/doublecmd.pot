@@ -6705,6 +6705,14 @@ msgstr ""
 msgid "File panel:"
 msgstr ""
 
+#: tfrmoptionsicons.lblpanelfoldericons.caption
+msgid "File panel folder icons"
+msgstr ""
+
+#: tfrmoptionsicons.lbltreeicons.caption
+msgid "Directory tree icons"
+msgstr ""
+
 #: tfrmoptionsicons.rbiconsshowall.caption
 msgctxt "tfrmoptionsicons.rbiconsshowall.caption"
 msgid "A&ll"
@@ -13612,6 +13620,22 @@ msgstr ""
 
 #: ulng.rsoptionseditorhotkeys
 msgid "Hot keys"
+msgstr ""
+
+#: ulng.rspanelfoldericonsdefault
+msgid "Use panel settings"
+msgstr ""
+
+#: ulng.rstreeiconsstandard
+msgid "Standard folders"
+msgstr ""
+
+#: ulng.rstreeiconssystem
+msgid "System icons"
+msgstr ""
+
+#: ulng.rstreeiconsfluent
+msgid "Fluent icons"
 msgstr ""
 
 #: ulng.rsoptionseditoricons

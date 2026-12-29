@@ -447,19 +447,9 @@ var
         params.iconRect.Width:= gIconsSize;
         params.iconRect.Height:= gIconsSize;
 
-        if gShowHiddenDimmed and FBriefView.FileSource.IsHiddenFile(AFile.FSFile) then
-          PixMapManager.DrawBitmapAlpha(AFile,
-                                        Canvas,
-                                        params.iconRect.Left,
-                                        params.iconRect.Top
-                                       )
-        else
-          // Draw icon for a file
-          PixMapManager.DrawBitmap(AFile,
-                                   Canvas,
-                                   params.iconRect.Left,
-                                   params.iconRect.Top
-                                   );
+        PixMapManager.DrawPanelIcon(FBriefView.FileSource, AFile, Canvas,
+          params.iconRect.Left, params.iconRect.Top,
+          gShowHiddenDimmed and FBriefView.FileSource.IsHiddenFile(AFile.FSFile));
 
         // Draw overlay icon for a file if needed
         PixMapManager.DrawBitmapOverlay(AFile,

@@ -1077,6 +1077,8 @@ type
   { TShellTreeView }
 
   TShellTreeView = class(ShellCtrls.TShellTreeView)
+  private
+    function FolderImageIndex(Node: TTreeNode): Integer;
   protected
     function CanExpand(Node: TTreeNode): Boolean; override;
     function ShellTreeViewSort(Node1, Node2: TTreeNode): Integer;
@@ -1103,6 +1105,13 @@ begin
 end;
 
 { TShellTreeView }
+
+function TShellTreeView.FolderImageIndex(Node: TTreeNode): Integer;
+begin
+  Result:= 0;
+  if (Images.Count > 1) and (Node is TShellTreeNode) then
+    Result:= TKnownFolderIcons(Images).FolderIndex(TShellTreeNode(Node).FullFilename);
+end;
 
 function TShellTreeView.CanExpand(Node: TTreeNode): Boolean;
 begin
@@ -4494,8 +4503,9 @@ procedure TfrmMain.ShellTreeViewAdvancedCustomDrawItem(Sender: TCustomTreeView;
   Node: TTreeNode; State: TCustomDrawState; Stage: TCustomDrawStage;
   var PaintImages, DefaultDraw: Boolean);
 begin
-  Node.ImageIndex:= 0;
-  Node.SelectedIndex:= 0;
+  if Stage <> cdPrePaint then Exit;
+  Node.ImageIndex:= TShellTreeView(Sender).FolderImageIndex(Node);
+  Node.SelectedIndex:= Node.ImageIndex;
 end;
 
 procedure TfrmMain.pnlLeftResize(Sender: TObject);
@@ -5233,10 +5243,7 @@ begin
       PopulateWithBaseFiles;
       CustomSort(@ShellTreeViewSort);
 
-      Images := TImageList.Create(Self);
-      Images.Width := gIconsSize;
-      Images.Height := gIconsSize;
-      Images.Add(PixMapManager.GetFolderIcon(gIconsSize, ShellTreeView.Color), nil);
+      Images := TKnownFolderIcons.Create(ShellTreeView);
 
       OnKeyDown := @ShellTreeViewKeyDown;
       OnMouseUp := @ShellTreeViewMouseUp;
@@ -5257,6 +5264,7 @@ begin
       ShellTreeView.SelectionColor := CursorColor;
     end;
     FontOptionsToFont(gFonts[dcfMain], ShellTreeView.Font);
+    TKnownFolderIcons(ShellTreeView.Images).LoadIcons(gTreeIconMode, ShellTreeView.Color);
   end;
 end;
 
@@ -6831,6 +6839,8 @@ begin
         pbxRightDrive.AnchorSide[akTop].Side    := asrBottom;
       end;
     end;
+
+    PixMapManager.UpdatePanelFolderIcons(gColors.FilePanel^.BackColor);
 
     // Separate tree
     UpdateShellTreeView;
