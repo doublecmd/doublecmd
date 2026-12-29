@@ -466,6 +466,7 @@ var
   Key: Word;
   Index: Integer;
   AText: String;
+  Pic: TPicture;
   Component: TComponent;
   lText: PAnsiChar absolute lParam;
   wText: PAnsiChar absolute wParam;
@@ -957,6 +958,30 @@ begin
           end
           else if LoadDcImageToPicture(PDcImage(lParam)^, TImage(Control).Picture) then
             Result:= 1;
+        except
+          Result:= 0;
+        end;
+      end
+      else if (Control is TCustomBitBtn) then
+      begin
+        try
+          if (lParam = 0) then
+          begin
+            TCustomBitBtn(Control).Glyph.Clear;
+            Result:= 1;
+          end
+          else begin
+            Pic:= TPicture.Create;
+            try
+              if LoadDcImageToPicture(PDcImage(lParam)^, Pic) then
+              begin
+                TCustomBitBtn(Control).Glyph.Assign(Pic.Bitmap);
+                Result:= 1;
+              end;
+            finally
+              Pic.Free;
+            end;
+          end;
         except
           Result:= 0;
         end;
