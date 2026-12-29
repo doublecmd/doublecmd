@@ -4194,7 +4194,8 @@ procedure TFileView.WorkerFinished(const Worker: TFileViewWorker);
 var
   Interval: Integer;
 begin
-  if isCreateWorkerWorking and not Worker.Aborted then
+  // Worker is not working any more here, so isCreateWorkerWorking is False
+  if (Worker.WorkType = fvwtCreate) and not Worker.Aborted then
   begin
     FLoadFilesFinishTime := SysUtils.Now;
 
