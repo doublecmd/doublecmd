@@ -227,7 +227,7 @@ function DialogBoxLFMFile(lfmFileName: PAnsiChar; DlgProc: TDlgProc): LongBool; 
 var
   DataString: String;
 begin
-  if (lfmFileName = nil) then
+  if (lfmFileName = nil) or not mbFileExists(lfmFileName) then
     Result := False
   else begin
     DataString := mbReadFileToString(lfmFileName);
@@ -246,6 +246,7 @@ begin
 
   if (Flags and DB_FILENAME <> 0) then
   begin
+    if not mbFileExists(DataString) then Exit(0);
     DataString:= LFMToLRS(mbReadFileToString(DataString));
   end
   else if (Flags and DB_LRS = 0) then
@@ -265,7 +266,10 @@ begin
   SetString(DataString, Data, DataSize);
 
   if (Flags and DB_FILENAME <> 0) then
+  begin
+    if not mbFileExists(DataString) then Exit(0);
     DataString := LFMToLRS(mbReadFileToString(DataString))
+  end
   else if (Flags and DB_LRS = 0) then
     DataString := LFMToLRS(DataString);
 

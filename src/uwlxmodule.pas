@@ -340,7 +340,8 @@ begin
   param.ret:= True;
   if (FModuleHandle <> NilHandle) then
     Exit;
-  FModuleHandle := mbLoadLibrary(mbExpandFileName(Self.FileName));
+  FModulePath := mbExpandFileName(Self.FileName);
+  FModuleHandle := mbLoadLibrary(FModulePath);
   param.ret := (FModuleHandle <> NilHandle);
   if FModuleHandle = NilHandle then Exit;
 
