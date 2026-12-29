@@ -68,12 +68,7 @@ type
     constructor Create(TheOwner: TComponent; aFileSource: IArchiveFileSource; aFile: TFile); reintroduce;
   end; 
 
-  TShowPackInfoDlgUtil = class
-  private
-    procedure doShowPackInfoDlgInMT(const objParam: TObject);
-  public
-    class function ShowPackInfoDlg(aFileSource: IArchiveFileSource; aFile: TFile): TFileSourceExecuteOperationResult;
-  end;
+function ShowPackInfoDlg(aFileSource: IArchiveFileSource; aFile: TFile): TFileSourceExecuteOperationResult;
 
 implementation
 
@@ -93,7 +88,7 @@ type
     ret: TFileSourceExecuteOperationResult;
   end;
 
-procedure TShowPackInfoDlgUtil.doShowPackInfoDlgInMT(const objParam: TObject);
+procedure doShowPackInfoDlgInMT(const objParam: TObject);
 var
   param: TShowPackInfoDlgParam absolute objParam;
 begin
@@ -112,14 +107,14 @@ begin
   end;
 end;
 
-class function TShowPackInfoDlgUtil.ShowPackInfoDlg(aFileSource: IArchiveFileSource; aFile: TFile): TFileSourceExecuteOperationResult;
+function ShowPackInfoDlg(aFileSource: IArchiveFileSource; aFile: TFile): TFileSourceExecuteOperationResult;
 var
   param: TShowPackInfoDlgParam;
 begin
   param:= TShowPackInfoDlgParam.Create;
   param.aFileSource:= aFileSource;
   param.aFile:= aFile;
-  TMTCoordinator.ui(@self.doShowPackInfoDlgInMT, param);
+  TMTCoordinator.ui(@doShowPackInfoDlgInMT, param);
   Result:= param.ret;
   param.Free;
 end;
