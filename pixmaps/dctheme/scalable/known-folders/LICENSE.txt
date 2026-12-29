@@ -1,23 +1,23 @@
 Microsoft Fluent UI System Icons
 https://github.com/microsoft/fluentui-system-icons
 
-Rendered at 96 px from @fluentui/svg-icons 1.1.348 with resvg.
+Source: @fluentui/svg-icons 1.1.348.
 The filled variants use the foreground colors listed below.
 
-home.png  home_24_color.svg
-desktop.png  desktop_24_filled.svg  #2496E8
-documents.png  document_text_24_color.svg
-downloads.png  arrow_download_24_filled.svg  #12B886
-music.png  music_note_2_24_filled.svg  #EB536B
-pictures.png  image_24_color.svg
-videos.png  video_24_color.svg
-applications.png  apps_24_color.svg
-library.png  library_24_color.svg
-volumes.png  hard_drive_24_filled.svg  #8699AF
-shared.png  people_community_24_color.svg
-system.png  settings_24_color.svg
-users.png  people_24_color.svg
-utilities.png  wrench_screwdriver_24_color.svg
+user-home.svg  home_24_color.svg
+user-desktop.svg  desktop_24_filled.svg  #2496E8
+folder-documents.svg  document_text_24_color.svg
+folder-download.svg  arrow_download_24_filled.svg  #12B886
+folder-music.svg  music_note_2_24_filled.svg  #EB536B
+folder-pictures.svg  image_24_color.svg
+folder-videos.svg  video_24_color.svg
+folder-applications.svg  apps_24_color.svg
+folder-library.svg  library_24_color.svg
+folder-volumes.svg  hard_drive_24_filled.svg  #8699AF
+folder-shared.svg  people_community_24_color.svg
+folder-system.svg  settings_24_color.svg
+folder-users.svg  people_24_color.svg
+folder-utilities.svg  wrench_screwdriver_24_color.svg
 
 MIT License
 

@@ -13635,7 +13635,7 @@ msgid "System icons"
 msgstr ""
 
 #: ulng.rstreeiconsfluent
-msgid "Fluent icons"
+msgid "Fluent / custom"
 msgstr ""
 
 #: ulng.rsoptionseditoricons

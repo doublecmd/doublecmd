@@ -139,7 +139,7 @@ if [ -z $CK_PORTABLE ]
     ln -sf ../../share/doublecmd/language $DC_INSTALL_DIR/language
     # Copy pixmaps
     install -d $DC_USR_SHARE/pixmaps/dctheme
-    cp -r pixmaps/mainicon pixmaps/places $DC_USR_SHARE/pixmaps
+    cp -r pixmaps/mainicon $DC_USR_SHARE/pixmaps
     if [ -n "$ZIP" ]; then
       install -m 644 pixmaps/dctheme/index.theme $DC_USR_SHARE/pixmaps/dctheme/
       (cd pixmaps/dctheme && zip -0 -qrDX $DC_USR_SHARE/pixmaps/dctheme/icon-theme.zip * -x *theme*)

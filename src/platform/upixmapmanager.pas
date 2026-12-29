@@ -2827,8 +2827,8 @@ end;
 
 procedure TKnownFolderIcons.LoadIcons(AMode: TFolderIconMode; AColor: TColor);
 const
-  IconNames: array[TUserFolder] of String = ('desktop', 'documents', 'downloads',
-    'music', 'pictures', 'videos');
+  IconNames: array[TUserFolder] of String = ('user-desktop', 'folder-documents',
+    'folder-download', 'folder-music', 'folder-pictures', 'folder-videos');
 var
   Folder: TUserFolder;
   Home: String;
@@ -2838,7 +2838,6 @@ var
   var
     Icon: TBitmap;
     Index: Integer;
-    Source: TfromWhatBitmapWasLoaded;
   begin
     if APath = EmptyStr then Exit;
     if gIconsExclude and IsInPathList(gIconsExcludeDirs, APath) then Exit;
@@ -2846,10 +2845,14 @@ var
     if AMode = timSystem then
       Icon:= PixMapManager.GetNativeFolderIcon(APath, Width)
     else
-    begin
-      Icon:= PixMapManager.LoadBitmapEnhanced(gpPixmapPath + 'places' + PathDelim +
-        AIcon + '.png', Width, True, AColor, @Source);
-      if Source <> fwbwlGraphicFile then FreeAndNil(Icon);
+    try
+      Icon:= PixMapManager.GetThemeIcon(AIcon, Width, True);
+    except
+      on E: Exception do
+      begin
+        DCDebug(Format('Cannot load folder icon %s: %s', [AIcon, E.Message]));
+        Exit;
+      end;
     end;
     if Icon = nil then Exit;
     try
@@ -2878,23 +2881,23 @@ begin
     if (AMode = timStandard) or (gShowIcons = sim_none) or (Count = 0) then Exit;
 
     Home:= GetHomeDir;
-    AddFolder(Home, 'home');
+    AddFolder(Home, 'user-home');
     for Folder in TUserFolder do
       AddFolder(GetUserFolderPath(Folder), IconNames[Folder]);
     {$IFDEF DARWIN}
-    AddFolder('/Applications', 'applications');
-    AddFolder('/Applications/Utilities', 'utilities');
-    AddFolder('/Library', 'library');
-    AddFolder('/System', 'system');
-    AddFolder('/Users', 'users');
-    AddFolder('/Volumes', 'volumes');
-    AddFolder('/Users/Shared', 'shared');
+    AddFolder('/Applications', 'folder-applications');
+    AddFolder('/Applications/Utilities', 'folder-utilities');
+    AddFolder('/Library', 'folder-library');
+    AddFolder('/System', 'folder-system');
+    AddFolder('/Users', 'folder-users');
+    AddFolder('/Volumes', 'folder-volumes');
+    AddFolder('/Users/Shared', 'folder-shared');
     if Home <> EmptyStr then
     begin
       Home:= IncludeTrailingPathDelimiter(Home);
-      AddFolder(Home + 'Applications', 'applications');
-      AddFolder(Home + 'Library', 'library');
-      AddFolder(Home + 'Public', 'shared');
+      AddFolder(Home + 'Applications', 'folder-applications');
+      AddFolder(Home + 'Library', 'folder-library');
+      AddFolder(Home + 'Public', 'folder-shared');
     end;
     {$ENDIF}
   finally

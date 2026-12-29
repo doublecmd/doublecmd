@@ -806,7 +806,7 @@ resourcestring
   rsPanelFolderIconsDefault = 'Use panel settings';
   rsTreeIconsStandard = 'Standard folders';
   rsTreeIconsSystem = 'System icons';
-  rsTreeIconsFluent = 'Fluent icons';
+  rsTreeIconsFluent = 'Fluent / custom';
   rsOptionsEditorIgnoreList = 'Ignore list';
   rsOptionsEditorKeyboard = 'Keys';
   rsOptionsEditorLanguage = 'Language';
