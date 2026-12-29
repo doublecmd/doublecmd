@@ -54,6 +54,7 @@ type
 
     function GetOperationsTypes: TFileSourceOperationTypes; override;
     function GetSupportedFileProperties: TFilePropertiesTypes; override;
+    function GetFreeSpace(Path: String; out FreeSize, TotalSize : Int64) : Boolean; override;
     function GetRootDir(sPath: String): String; override; overload;
     function GetProperties: TFileSourceProperties; override;
 
@@ -79,13 +80,119 @@ type
 implementation
 
 uses
-  ActiveX, ShellApi, ComObj, DCConvertEncoding,  uShellFolder, uShellListOperation,
+  ActiveX, ShellApi, ComObj, Variants, DCConvertEncoding,  uShellFolder, uShellListOperation,
   uShellCopyOperation, uShellFileOperation, uShellCreateDirectoryOperation,
   uShellExecuteOperation, uShellSetFilePropertyOperation, uShellFileSourceUtil,
   uShellDeleteOperation, uShellMoveOperation, UShellCalcStatisticsOperation,
   DCStrUtils, uLng, uShlObjAdditional;
 
+{en Looks for a child of the folder by its display name. Without a name the
+    only child is returned, it fails if there are several.}
+function FindChild(AFolder: IShellFolder2; const AName: String; out AValue: PItemIDList): Boolean;
+var
+  PIDL: PItemIDList;
+  NumIDs: LongWord = 0;
+  EnumIDList: IEnumIDList;
+begin
+  AValue:= nil;
+  if Failed(AFolder.EnumObjects(0, SHCONTF_FOLDERS or SHCONTF_STORAGE, EnumIDList)) then
+    Exit(False);
+
+  while EnumIDList.Next(1, PIDL, NumIDs) = S_OK do
+  begin
+    if Length(AName) = 0 then
+    begin
+      if Assigned(AValue) then
+      begin
+        CoTaskMemFree(PIDL);
+        CoTaskMemFree(AValue);
+        AValue:= nil;
+        Exit(False);
+      end;
+      AValue:= PIDL;
+    end
+    else if GetDisplayNameEx(AFolder, PIDL, SHGDN_INFOLDER) = AName then
+    begin
+      AValue:= PIDL;
+      Break;
+    end
+    else
+      CoTaskMemFree(PIDL);
+  end;
+  Result:= Assigned(AValue);
+end;
+
+{en Free space of a storage of a portable device (MTP), only the storage
+    reports it. APath is \\\This PC\Device[\Storage[\...]]. Uses its own shell
+    objects because it runs in a background thread. }
+function GetStorageSpace(const APath: String; out FreeSize, TotalSize: Int64): Boolean;
+var
+  AName: String;
+  Parts: TStringArray;
+  PIDL: PItemIDList = nil;
+  DrivesPIDL: PItemIDList = nil;
+  DesktopFolder: IShellFolder;
+  DrivesFolder, DeviceFolder: IShellFolder2;
+  AFree, ATotal: OleVariant;
+begin
+  Result:= False;
+  // Parts: This PC, device, storage
+  Parts:= APath.Split([PathDelim], TStringSplitOptions.ExcludeEmpty);
+  if Length(Parts) < 2 then Exit;
+
+  if Failed(SHGetDesktopFolder(DesktopFolder)) then Exit;
+  if Failed(SHGetFolderLocation(0, CSIDL_DRIVES, 0, 0, {%H-}DrivesPIDL)) then Exit;
+  try
+    if Failed(DesktopFolder.BindToObject(DrivesPIDL, nil, IID_IShellFolder2, Pointer(DrivesFolder))) then Exit;
+  finally
+    CoTaskMemFree(DrivesPIDL);
+  end;
+
+  if not FindChild(DrivesFolder, Parts[1], PIDL) then Exit;
+  try
+    if Failed(DrivesFolder.BindToObject(PIDL, nil, IID_IShellFolder2, Pointer(DeviceFolder))) then Exit;
+  finally
+    CoTaskMemFree(PIDL);
+  end;
+
+  if Length(Parts) > 2 then
+    AName:= Parts[2]
+  else begin
+    AName:= EmptyStr;
+  end;
+
+  if not FindChild(DeviceFolder, AName, PIDL) then Exit;
+  try
+    AFree:= GetDetails(DeviceFolder, PIDL, SCID_FreeSpace);
+    ATotal:= GetDetails(DeviceFolder, PIDL, SCID_Capacity);
+    Result:= VarIsOrdinal(AFree) and VarIsOrdinal(ATotal);
+    if Result then
+    begin
+      FreeSize:= AFree;
+      TotalSize:= ATotal;
+    end;
+  finally
+    CoTaskMemFree(PIDL);
+  end;
+end;
+
 { TShellFileSource }
+
+function TShellFileSource.GetFreeSpace(Path: String; out FreeSize,
+  TotalSize: Int64): Boolean;
+var
+  Initialized: Boolean;
+begin
+  FreeSize:= 0;
+  TotalSize:= 0;
+  Initialized:= Succeeded(CoInitializeEx(nil, COINIT_APARTMENTTHREADED));
+  try
+    // The shell objects have to be released before CoUninitialize
+    Result:= GetStorageSpace(Path, FreeSize, TotalSize);
+  finally
+    if Initialized then CoUninitialize;
+  end;
+end;
 
 function TShellFileSource.SetCurrentWorkingDirectory(NewDir: String): Boolean;
 begin
