@@ -62,6 +62,8 @@
 #define DN_INITDIALOG DN_FIRST+5 /* Sent before showing the dialog */
 #define DN_KILLFOCUS DN_FIRST+6 /* Sent before a dialog item loses the input focus */
 #define DN_TIMER DN_FIRST+7 /* Sent when a timer expires */
+#define DN_RESIZE DN_FIRST+8  /* Sent after resize lParam = PRECT */
+
 
 #define DN_KEYDOWN DM_KEYDOWN
 #define DN_KEYUP DM_KEYUP

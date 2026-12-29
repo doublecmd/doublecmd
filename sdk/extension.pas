@@ -62,6 +62,7 @@ const
   DN_INITDIALOG           = DN_FIRST+5; // Sent before showing the dialog
   DN_KILLFOCUS            = DN_FIRST+6; // Sent before a dialog item loses the input focus
   DN_TIMER                = DN_FIRST+7; // Sent when a timer expires
+  DN_RESIZE               = DN_FIRST+8; // Sent after resize lParam = PRECT
 
   DN_KEYDOWN              = DM_KEYDOWN;
   DN_KEYUP                = DM_KEYUP;

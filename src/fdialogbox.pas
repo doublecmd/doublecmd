@@ -46,8 +46,9 @@ type
     procedure ControlDblClick(Sender: TObject);
     procedure ControlEnter(Sender: TObject);
     procedure ControlExit(Sender: TObject);
-    procedure ControlKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure {%H-}ControlKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure {%H-}ControlKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure ControlResize(Sender: TObject);
     // Control-specific
     procedure ComboBoxClick(Sender: TObject);
     procedure ComboBoxDblClick(Sender: TObject);
@@ -1603,6 +1604,17 @@ procedure TDialogBox.ControlKeyUp(Sender: TObject; var Key: Word; Shift: TShiftS
 begin
   if Assigned(FDlgProc) then
     FDlgProc(FSelf, PAnsiChar(TComponent(Sender).Name), DN_KEYUP, PtrInt(@Key), Integer(Shift));
+end;
+
+procedure TDialogBox.ControlResize(Sender: TObject);
+var
+  R: TRect;
+begin
+  if Assigned(FDlgProc) and (Sender is TControl) then
+  begin
+    R := TControl(Sender).BoundsRect;
+    FDlgProc(UIntPtr(Self), PAnsiChar(TControl(Sender).Name), DN_RESIZE, 0, IntPtr(@R));
+  end;
 end;
 
 procedure TDialogBox.ComboBoxClick(Sender: TObject);
