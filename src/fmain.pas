@@ -47,6 +47,9 @@ uses
   uOperationsManager, uFileSourceOperation, uDrivesList, DCClassesUtf8, uDragDropEx,
   DCXmlConfig, uDrive, uDriveWatcher, uDCVersion, uMainCommands, uFormCommands,
   uThreadCoordinator, uOperationsPanel, KASToolItems, uKASToolItemsExtended, uCmdLineParams, uOSForms
+  {$IFDEF MSWINDOWS}
+  , uTaskbarProgress
+  {$ENDIF}
   {$IF DEFINED(LCLQT)}
   , Qt4, QtWidgets
   {$ELSEIF DEFINED(LCLQT5)}
@@ -6872,8 +6875,11 @@ begin
     end;
 
     PanelAllProgress.Visible := gPanelOfOp;
-    Timer.Enabled := (gPanelOfOp or gProgInMenuBar) and
+    Timer.Enabled := (gPanelOfOp or gProgInMenuBar or gProgInTaskbar) and
                      (OperationsManager.OperationsCount > 0);
+    {$IFDEF MSWINDOWS}
+    UpdateTaskbarProgress(Handle, gProgInTaskbar);
+    {$ENDIF}
 
     // Log window
     seLogWindow.Visible := gLogWindow;
@@ -8252,6 +8258,10 @@ begin
     mnuAllOperProgress.Caption:= IntToStr(AllProgressPoint) + ' %';
   end;
 
+  {$IFDEF MSWINDOWS}
+  UpdateTaskbarProgress(Handle, gProgInTaskbar);
+  {$ENDIF}
+
   Sleep(0);
 end;
 
@@ -8281,7 +8291,7 @@ begin
     end;
   end;
   AllProgressOnUpdateTimer(Timer);
-  Timer.Enabled := (gPanelOfOp or gProgInMenuBar) and
+  Timer.Enabled := (gPanelOfOp or gProgInMenuBar or gProgInTaskbar) and
                    (OperationsManager.OperationsCount > 0);
 end;
 
