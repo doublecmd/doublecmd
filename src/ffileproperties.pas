@@ -154,14 +154,7 @@ type
     destructor Destroy; override;
   end;
 
-  { TShowFilePropertiesUtil }
-
-  TShowFilePropertiesUtil = class
-  private
-    procedure doShowFilePropertiesInMT(const objParam: TObject);
-  public
-    class procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
-  end;
+procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
 
 implementation
 
@@ -184,7 +177,7 @@ type
     aFiles: TFiles;
   end;
 
-procedure TShowFilePropertiesUtil.doShowFilePropertiesInMT(const objParam: TObject);
+procedure doShowFilePropertiesInMT(const objParam: TObject);
 var
   param: TShowFilePropertiesParam absolute objParam;
 begin
@@ -199,15 +192,14 @@ begin
   end;
 end;
 
-class procedure TShowFilePropertiesUtil.ShowFileProperties(
-  aFileSource: IFileSource; const aFiles: TFiles);
+procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
 var
   param: TShowFilePropertiesParam;
 begin
   param:= TShowFilePropertiesParam.Create;
   param.aFileSource:= aFileSource;
   param.aFiles:= aFiles;
-  TMTCoordinator.ui(@self.doShowFilePropertiesInMT, param);
+  TMTCoordinator.ui(@doShowFilePropertiesInMT, param);
   param.Free;
 end;
 
