@@ -1092,6 +1092,11 @@ procedure TColumnsFileView.MakeColumnsStrings(AFile: TDisplayFile; ColumnsClass:
 var
   ACol: Integer;
 begin
+  // workaournd
+  // see also: https://github.com/doublecmd/doublecmd/discussions/3271#discussioncomment-20557516
+  if NOT IsReferenceValid(AFile) then
+    Exit;
+
   AFile.DisplayStrings.Clear;
   for ACol := 0 to ColumnsClass.Count - 1 do
   begin
@@ -1210,7 +1215,11 @@ begin
       if (Shift = []) then
       begin
         if gLynxLike then
-          ChooseFileInNewThread(GetActiveDisplayFile, True)
+        begin
+          aFile := GetActiveDisplayFile;
+          if Assigned(aFile) then
+            ChooseFileInNewThread(aFile, True)
+        end
         else
           dgPanel.ScrollHorizontally(True);
         Key := 0;

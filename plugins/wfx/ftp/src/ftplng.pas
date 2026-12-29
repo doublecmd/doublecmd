@@ -44,5 +44,8 @@ begin
   cQuickConnection:= '<' + rsQuickConnection + '>';
 end;
 
+finalization
+  FinalizeResourceTables;
+
 end.
 

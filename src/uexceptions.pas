@@ -22,7 +22,8 @@ implementation
 
 uses
   Forms, Controls, Dialogs, LCLProc, LCLStrConsts, syncobjs,
-  uDebug, uLng, uGlobs, uDCVersion, DCOSUtils, LazUTF8, DCConvertEncoding;
+  uDebug, uLng, uGlobs, uDCVersion, DCOSUtils, LazUTF8, DCConvertEncoding,
+  fDialogBox;
 
 type
   THandleException = class
@@ -147,7 +148,7 @@ begin
   begin
     DisableIdleHandler;
     try
-      MsgResult := MessageDlg(
+      MsgResult := TMessageDlgInMT.MessageDlg(
         Application.Title + ' - ' + rsMtError,
         rsMtError + ':' + LineEnding + Msg + LineEnding + LineEnding +
         Format(rsUnhandledExceptionMessage,
@@ -169,7 +170,7 @@ end;
 
 procedure ShowException(e: Exception);
 begin
-  MessageDlg(Application.Title, rsMsgLogError + LineEnding + e.Message, mtError, [mbOK], 0);
+  TMessageDlgInMT.MessageDlg(Application.Title, rsMsgLogError + LineEnding + e.Message, mtError, [mbOK], 0, mbOK);
 end;
 
 procedure HandleException(e: Exception; AThread: TThread);

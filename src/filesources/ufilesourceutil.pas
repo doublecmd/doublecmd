@@ -6,6 +6,7 @@ interface
 
 uses
   Classes, SysUtils,
+  uThreadCoordinator,
   uFileSource, uFileView, uFile, uFileSourceOperationTypes,
   uFileSourceSetFilePropertyOperation;
 
@@ -52,6 +53,33 @@ function CreateDirectory(const fs: IFileSource; const path: String): Boolean;
 function FileExists(const fs: IFileSource; const path: String): Boolean; overload;
 function DirectoryExists(const fs: IFileSource; const path: String): Boolean; overload;
 function FileOrDirExists(const fs: IFileSource; const path: String): Boolean; overload;
+
+type
+  TAsyncFileSystemEntryExistsParam = class
+    owner: TComponent;
+    fs: IFileSource;
+    path: String;
+    options: TFileSourceExistsOptions;
+    callback: TThreadObjectParamMethod;
+    exists: Boolean;
+  end;
+
+  { TAsyncFileSourceProcessor }
+
+  TAsyncFileSourceProcessor = class
+  private
+    procedure existAction(const objParam: TObject);
+  public
+    class procedure exists(const param: TAsyncFileSystemEntryExistsParam); overload;
+    class procedure exists(
+      const fs: IFileSource;
+      const path: String;
+      const options: TFileSourceExistsOptions;
+      const callback: TThreadObjectParamMethod); overload;
+    class procedure fileExists(const fs: IFileSource; const path: String; const callback: TThreadObjectParamMethod);
+    class procedure directoryExists(const fs: IFileSource; const path: String; const callback: TThreadObjectParamMethod);
+    class procedure fileOrDirExists(const fs: IFileSource; const path: String; const callback: TThreadObjectParamMethod);
+  end;
 
 function GetSuitableFileName(const fs: IFileSource; const f: TFile): String;
 
@@ -593,6 +621,70 @@ begin
            (fsoCopy in fs2.GetOperationsTypes) and
            fs1.Equals(fs1) and
            SameText(fs1.GetCurrentAddress, fs2.GetCurrentAddress);
+end;
+
+{ TAsyncFileSourceProcessor }
+
+procedure TAsyncFileSourceProcessor.existAction(const objParam: TObject);
+var
+  param: TAsyncFileSystemEntryExistsParam absolute objParam;
+  ret: TFileSourceExistsResult;
+begin
+  ret:= param.fs.FileSystemEntryExists(param.path, param.options);
+  // treat notSupported as existing, maintaining compatibility with
+  // the previous TFileSource.FileSystemEntryExists().
+  param.exists:= ret <> TFileSourceExistsResult.notExist;
+end;
+
+class procedure TAsyncFileSourceProcessor.exists(const param: TAsyncFileSystemEntryExistsParam);
+var
+  task: TBGTask;
+begin
+  task:= TBGTask.Create(param.owner, @self.existAction, param);
+  task.onFinishedUIWithData:= param.callback;
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+class procedure TAsyncFileSourceProcessor.exists(
+  const fs: IFileSource;
+  const path: String;
+  const options: TFileSourceExistsOptions;
+  const callback: TThreadObjectParamMethod);
+var
+  param: TAsyncFileSystemEntryExistsParam;
+begin
+  param:= TAsyncFileSystemEntryExistsParam.Create;
+  param.owner:= TComponent( TMethod(callback).Data );
+  param.fs:= fs;
+  param.path:= path;
+  param.options:= options;
+  param.callback:= callback;
+  exists(param);
+end;
+
+class procedure TAsyncFileSourceProcessor.fileExists(
+  const fs: IFileSource;
+  const path: String;
+  const callback: TThreadObjectParamMethod);
+begin
+  exists(fs, path, [TFileSourceExistsOption.needFile], callback);
+end;
+
+class procedure TAsyncFileSourceProcessor.directoryExists(
+  const fs: IFileSource;
+  const path: String;
+  const callback: TThreadObjectParamMethod);
+begin
+  exists(fs, path, [TFileSourceExistsOption.needDir], callback);
+end;
+
+class procedure TAsyncFileSourceProcessor.fileOrDirExists(
+  const fs: IFileSource;
+  const path: String;
+  const callback: TThreadObjectParamMethod);
+begin
+  exists(fs, path, [TFileSourceExistsOption.needFile, TFileSourceExistsOption.needDir], callback);
 end;
 
 end.

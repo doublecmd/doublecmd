@@ -2,6 +2,9 @@ library unrar;
 
 uses
 {$IFDEF UNIX}
+  {$IFNDEF HEAPTRC}
+  cmem,
+  {$ENDIF}
   cthreads,
 {$ENDIF}
   FPCAdds, SysUtils, DynLibs, UnRARFunc, RarFunc, RarLng;

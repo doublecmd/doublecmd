@@ -154,15 +154,21 @@ type
     destructor Destroy; override;
   end;
 
+  { TShowFilePropertiesUtil }
 
-procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+  TShowFilePropertiesUtil = class
+  private
+    procedure doShowFilePropertiesInMT(const objParam: TObject);
+  public
+    class procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+  end;
 
 implementation
 
 {$R *.lfm}
 
 uses
-  LCLType, LazUTF8, uLng, BaseUnix, uUsersGroups, uDCUtils,
+  LCLType, LazUTF8, uLng, BaseUnix, uUsersGroups, uThreadCoordinator, uDCUtils,
   uDefaultFilePropertyFormatter, uMyUnix, DCFileAttributes, uGlobs, uWdxModule,
   uFileSourceOperationTypes, uFileSystemFileSource, uOperationsManager, WdxPlugin,
   uFileSourceOperationOptions, uKeyboard, DCStrUtils, uPixMapManager,
@@ -172,17 +178,37 @@ uses
   {$ENDIF}
   ;
 
-procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+type
+  TShowFilePropertiesParam = class
+    aFileSource: IFileSource;
+    aFiles: TFiles;
+  end;
+
+procedure TShowFilePropertiesUtil.doShowFilePropertiesInMT(const objParam: TObject);
+var
+  param: TShowFilePropertiesParam absolute objParam;
 begin
-  if aFiles.Count > 0 then
+  if param.aFiles.Count > 0 then
   begin
-    with TfrmFileProperties.Create(Application, aFileSource, aFiles) do
+    with TfrmFileProperties.Create(Application, param.aFileSource, param.aFiles) do
     try
       ShowModal;
     finally
       Free;
     end;
   end;
+end;
+
+class procedure TShowFilePropertiesUtil.ShowFileProperties(
+  aFileSource: IFileSource; const aFiles: TFiles);
+var
+  param: TShowFilePropertiesParam;
+begin
+  param:= TShowFilePropertiesParam.Create;
+  param.aFileSource:= aFileSource;
+  param.aFiles:= aFiles;
+  TMTCoordinator.ui(@self.doShowFilePropertiesInMT, param);
+  param.Free;
 end;
 
 constructor TfrmFileProperties.Create(AOwner: TComponent; aFileSource: IFileSource; theFiles: TFiles);

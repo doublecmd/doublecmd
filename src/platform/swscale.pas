@@ -114,6 +114,7 @@ function Scale(Bitmap, DstBitmap: TRasterImage; DstWidth, DstHeight: Cardinal): 
 var
   Res: Integer;
   sws: PSwsContext;
+  SPF: TAVPixelFormat;
   DPF: TAVPixelFormat;
   ARawImage: TRawImage;
   SrcSlice, DstSlice: PByte;
@@ -121,7 +122,6 @@ var
   SrcStride, DstStride: Cardinal;
   SrcImage, DstImage: TLazIntfImage;
   Description: PRawImageDescription;
-  SPF: TAVPixelFormat = AV_PIX_FMT_NONE;
 begin
   if Pointer(@sws_getContext) = nil then Exit(False);
   Description:= TRawAccess(Bitmap).GetRawImageDescriptionPtr;
@@ -145,13 +145,20 @@ begin
         else
           SPF := AV_PIX_FMT_BGRA;
       end;
+    else begin
+      Exit(False);
+    end;
   end;
-  if SPF = AV_PIX_FMT_NONE then Exit(False);
 
   SrcHeight := Bitmap.Height;
 
   SrcImage := TLazIntfImage.Create(Bitmap.RawImage, False);
-  DstImage := TLazIntfImage.Create(DstWidth, DstHeight, [riqfRGB, riqfAlpha]);
+
+  if (Description^.BitsPerPixel = 32) then
+    DstImage := TLazIntfImage.CreateCompatible(SrcImage, DstWidth, DstHeight)
+  else begin
+    DstImage := TLazIntfImage.Create(DstWidth, DstHeight, [riqfRGB, riqfAlpha]);
+  end;
 
   if DstImage.DataDescription.RedShift = 0 then
     DPF := AV_PIX_FMT_RGBA

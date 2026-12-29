@@ -645,6 +645,7 @@ var
 
   {Extract dialog options}
   gExtractOverwrite: Boolean;
+  gExtractQuarantine: Boolean;
   gExtractInSeparateFolder: TCheckBoxState;
 
   {Error file}
@@ -2150,6 +2151,7 @@ begin
 
   // Extract
   gExtractOverwrite := False;
+  gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
   gExtractInSeparateFolder := cbUnchecked;
 
   { Tabs page }
@@ -2740,6 +2742,7 @@ procedure LoadXmlConfig;
     end;
   end;
 var
+  ATemp: UInt32;
   DecimalSeparator: String;
   Root, Node, SubNode: TXmlNode;
   LoadedConfigVersion, iIndexContextMode: Integer;
@@ -3122,6 +3125,10 @@ begin
       gFileOperationsConfirmations := TFileOperationsConfirmations(GetValue(Node, 'Confirmations', Integer(gFileOperationsConfirmations)));
       if (LoadedConfigVersion < 17) then
       begin
+        // Enumeration order has been changed
+        ATemp:= UInt32(gFileOperationsConfirmations);
+        ATemp:= (ATemp and $0F) or ((ATemp and $30) << 2);
+        gFileOperationsConfirmations:= TFileOperationsConfirmations(ATemp);
         Include(gFileOperationsConfirmations, focDeleteReadOnly);
         Include(gFileOperationsConfirmations, focDeleteHiddenSystem);
       end;
@@ -3163,6 +3170,7 @@ begin
       if Assigned(SubNode) then
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
+        gExtractQuarantine := GetValue(SubNode, 'Quarantine', gExtractQuarantine);
         gExtractInSeparateFolder := TCheckBoxState(GetValue(SubNode, 'InSeparateFolder', Integer(gExtractInSeparateFolder)));
       end;
 
@@ -3850,6 +3858,7 @@ begin
     if Assigned(SubNode) then
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
+      SetValue(SubNode, 'Quarantine', gExtractQuarantine);
       SetValue(SubNode, 'InSeparateFolder', Integer(gExtractInSeparateFolder));
     end;
 

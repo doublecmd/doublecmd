@@ -112,6 +112,16 @@ type
     constructor Create(const LRSData: String; DlgProc: TDlgProc; UserData: Pointer);
   end;
 
+  { TMessageDlgInMT }
+
+  TMessageDlgInMT = class
+  private
+    procedure callMessageDlgInMT(const objParam: TObject);
+  public
+    class function MessageDlg(const aCaption, aMsg: string; DlgType: TMsgDlgType;
+      Buttons: TMsgDlgButtons; HelpCtx: Longint; DefaultButton: TMsgDlgBtn): TModalResult; overload;
+  end;
+
 function InputBox(Caption, Prompt: PAnsiChar; MaskInput: LongBool; Value: PAnsiChar; ValueMaxLen: Integer): LongBool; dcpcall;
 function MessageBox(Text, Caption: PAnsiChar; Flags: Longint): Integer; dcpcall;
 function MsgChoiceBox(Text, Caption: PAnsiChar; Buttons: PPAnsiChar; BtnDef, BtnEsc: Integer): Integer; dcpcall;
@@ -128,7 +138,7 @@ implementation
 
 uses
   LCLStrConsts, LazFileUtils, DCOSUtils, DCStrUtils, uShowMsg,
-  uDebug, uTranslator, uGlobs, uFileProcs;
+  uThreadCoordinator, uDebug, uTranslator, uGlobs, uFileProcs;
 
 type
   TControlProtected = class(TControl);
@@ -1189,6 +1199,44 @@ begin
   FLRSData:= LRSData;
   FDlgProc:= DlgProc;
   FUserData:= UserData;
+end;
+
+{ TMessageDlgInMT }
+
+type
+  TMessageDlgInMtParam = class
+    aCaption: String;
+    aMsg: String;
+    DlgType: TMsgDlgType;
+    Buttons: TMsgDlgButtons;
+    HelpCtx: Longint;
+    DefaultButton: TMsgDlgBtn;
+    ret: TModalResult;
+  end;
+
+procedure TMessageDlgInMT.callMessageDlgInMT(const objParam: TObject);
+var
+  param: TMessageDlgInMtParam absolute objParam;
+begin
+  param.ret:= Dialogs.MessageDlg(param.aCaption, param.aMsg, param.DlgType, param.Buttons, param.HelpCtx, param.DefaultButton);
+end;
+
+class function TMessageDlgInMT.MessageDlg(const aCaption, aMsg: string;
+  DlgType: TMsgDlgType; Buttons: TMsgDlgButtons; HelpCtx: Longint;
+  DefaultButton: TMsgDlgBtn): TModalResult;
+var
+  param: TMessageDlgInMtParam;
+begin
+  param:= TMessageDlgInMtParam.Create;
+  param.aCaption:= aCaption;
+  param.aMsg:= aMsg;
+  param.DlgType:= DlgType;
+  param.Buttons:= Buttons;
+  param.HelpCtx:= HelpCtx;
+  param.DefaultButton:= DefaultButton;
+  TMTCoordinator.ui(@self.callMessageDlgInMT, param);
+  Result:= param.ret;
+  param.Free;
 end;
 
 initialization

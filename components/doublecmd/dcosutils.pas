@@ -278,6 +278,12 @@ function mbUnsetEnvironmentVariable(const sName: String): Boolean;
 function mbSysErrorMessage: String; overload; inline;
 function mbSysErrorMessage(ErrorCode: Integer): String; overload;
 {en
+   Error code which a plugin and the application both can access:
+   GetLastError under Windows, errno of the C library under Unix
+}
+function GetLastLibraryError: Integer;
+procedure SetLastLibraryError(ErrorCode: Integer);
+{en
    Get current module name
 }
 function mbGetModuleName(Address: Pointer = nil): String;
@@ -346,7 +352,7 @@ uses
   DCDateTimeUtils, DCWindows, DCNtfsLinks,
 {$ENDIF}
 {$IF DEFINED(UNIX)}
-  Unix, dl,
+  Unix, dl, InitC,
 {$ENDIF}
 {$IF DEFINED(DARWIN)}
   LazFileUtils,
@@ -1863,8 +1869,16 @@ begin
   Result:= SetEnvironmentVariableW(PWideChar(wsName), PWideChar(wsValue));
 end;
 {$ELSE}
+var
+  asName,
+  asValue: String;
 begin
-  Result:= (setenv(PAnsiChar(CeUtf8ToSys(sName)), PAnsiChar(CeUtf8ToSys(sValue)), 1) = 0);
+  asName:= CeUtf8ToSys(sName);
+  asValue:= CeUtf8ToSys(sValue);
+  Result:= (setenv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$IF DEFINED(LINUX)}
+  Result:= Result and (fpSetEnv(PAnsiChar(asName), PAnsiChar(asValue), 1) = 0);
+  {$ENDIF}
 end;
 {$ENDIF}
 
@@ -1892,6 +1906,24 @@ begin
   Result := SysErrorMessage(ErrorCode);
 {$IF (FPC_FULLVERSION < 30004)}
   Result := CeSysToUtf8(Result);
+{$ENDIF}
+end;
+
+function GetLastLibraryError: Integer;
+begin
+{$IFDEF MSWINDOWS}
+  Result := Integer(Windows.GetLastError);
+{$ELSE}
+  Result := fpgetCerrno;
+{$ENDIF}
+end;
+
+procedure SetLastLibraryError(ErrorCode: Integer);
+begin
+{$IFDEF MSWINDOWS}
+  Windows.SetLastError(DWORD(ErrorCode));
+{$ELSE}
+  fpsetCerrno(ErrorCode);
 {$ENDIF}
 end;
 

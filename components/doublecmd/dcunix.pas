@@ -282,6 +282,7 @@ var
 function fpFDataSync(fd: cint): cint;
 function fpCloneFile(src_fd, dst_fd: cint): Boolean;
 function fpFAllocate(fd: cint; mode: cint; offset, len: coff_t): cint;
+function fpSetEnv(const name, value: PAnsiChar; overwrite: cint): cint;
 {$ENDIF}
 
 {$IF DEFINED(UNIX) AND NOT DEFINED(DARWIN)}
@@ -641,6 +642,61 @@ begin
   Result := fallocate(fd, mode, offset, len);
   if Result = -1 then fpseterrno(fpgetCerrno);
 end;
+
+function fpSetEnv(const name, value: PAnsiChar; overwrite: cint): cint;
+var
+  S: String;
+  L, I: Integer;
+  ATemp: PPAnsiChar;
+  Old: Integer = -1;
+begin
+  I:= 0;
+  Result:= 0;
+  S:= name + '=';
+  L:= Length(S);
+  ATemp:= System.EnvP;
+  while ATemp^ <> nil do
+  begin
+    if StrLComp(PAnsiChar(S), ATemp^, L) = 0 then
+    begin
+      if (overwrite = 0) then Exit;
+      Old:= I;
+      Break;
+    end;
+    Inc(I);
+    Inc(ATemp);
+  end;
+  if (Old > -1) then
+    StrDispose(System.EnvP[Old])
+  else begin
+    Old:= I;
+    L:= I + 2;
+    ReAllocMem(System.EnvP, L * SizeOf(PAnsiChar));
+    System.EnvP[L - 1]:= nil;
+  end;
+  System.EnvP[Old]:= StrNew(PAnsiChar(S + value));
+end;
+
+procedure InitializeEnv;
+var
+  L, I: Integer;
+  P, O: PPAnsiCHar;
+begin
+  L:= 1;
+  O:= System.EnvP;
+  while O^ <> nil do
+  begin
+    Inc(O);
+    Inc(L);
+  end;
+  P:= GetMem(L * SizeOf(PAnsiChar));
+  for I:= 0 to Pred(L) do
+  begin
+    P[I]:= StrNew(System.EnvP[I]);
+  end;
+  P[L - 1]:= nil;
+  System.EnvP:= P;
+end;
 {$ENDIF}
 
 procedure Initialize;
@@ -649,6 +705,7 @@ begin
 {$IF DEFINED(LINUX) OR DEFINED(FREEBSD)}
   LoadCLibrary;
   {$IF DEFINED(LINUX)}
+  InitializeEnv;
   KernVersion:= BEtoN(DosVersion);
   // Linux kernel >= 5.11
   if KernVersion >= $50B then

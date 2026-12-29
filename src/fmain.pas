@@ -725,6 +725,7 @@ type
       var FileView: TFileView): Boolean;
     procedure doFileSourceDefaultView(const objParam: TObject);
     procedure doFileSourceBackupView(const objParam: TObject);
+    procedure setPanelDriveFinished(const objParam: TObject);
   private
     { Private declarations }
     FMainSplitterPos: Double;
@@ -852,6 +853,19 @@ type
     procedure WMSize(var message: TLMSize); message LM_Size;
 
   public
+    // async / reload all / and update ui
+    procedure ReloaddDrives;
+  private
+    // update ui only
+    procedure UpdateDrivesUIOnly;
+    // IO blocking
+    function createDrivesList(const isNOWAIT: Boolean): TDrivesList;
+    // call createDrivesList() in BackGround Thread
+    procedure callCreateDrivesListInBGT(const objParam: TObject);
+    // set DrivesList(thread safe) and call UpdateDrivesUIOnly() in Main Thread
+    procedure syncDrivesAndUIInMT(const objParam: TObject);
+
+  public
     constructor Create(TheOwner: TComponent); override;
     procedure AfterConstruction; override;
     Function ActiveFrame: TFileView;  // get Active frame
@@ -911,7 +925,6 @@ type
     procedure UpdateShellTreeView;
     procedure UpdateTreeViewPath;
     procedure UpdateTreeView;
-    procedure UpdateDiskCount;
     procedure UpdateSelectedDrives;
     procedure UpdateGUIFunctionKeys;
     procedure UpdateMainTitleBar;
@@ -1294,6 +1307,10 @@ begin
   OperationsManager.AddEventsListener([omevOperationAdded, omevOperationRemoved],
                                       @OperationManagerNotify);
 
+   // Display UI ASAP / NOWAIT / Non-real-time data
+  DrivesList:= self.createDrivesList(True);
+  // Reload Again / WAIT / background thread / real-time data
+  ReloaddDrives;
   UpdateWindowView;
   gFavoriteTabsList.AssociatedMainMenuItem := mnuFavoriteTabs;
   gFavoriteTabsList.RefreshAssociatedMainMenu;
@@ -2215,7 +2232,7 @@ procedure TfrmMain.FormWindowStateChange(Sender: TObject);
 begin
   if FUpdateDiskCount and (WindowState <> wsMinimized) then
   begin
-    UpdateDiskCount;
+    UpdateDrivesUIOnly;
     FUpdateDiskCount:= False;
   end;
 
@@ -5282,31 +5299,62 @@ begin
   Result := CompareText(drive1^.DisplayName, drive2^.DisplayName);
 end;
 
-procedure TfrmMain.UpdateDiskCount;
+type
+  TUpdateDiskCountParam = class
+    list: TDrivesList;
+  end;
+
+procedure TfrmMain.ReloaddDrives;
+var
+  param: TUpdateDiskCountParam;
+  task: TBGTask;
+begin
+  param:= TUpdateDiskCountParam.Create;
+  task:= TBGTask.Create(self, @self.callCreateDrivesListInBGT, param);
+  task.onFinishedUIWithData:= @self.syncDrivesAndUIInMT;
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+procedure TfrmMain.callCreateDrivesListInBGT(const objParam: TObject);
+var
+  param: TUpdateDiskCountParam absolute objParam;
+begin
+  param.list:= self.createDrivesList(False);  // WAIT
+end;
+
+procedure TfrmMain.syncDrivesAndUIInMT(const objParam: TObject);
+var
+  param: TUpdateDiskCountParam absolute objParam;
+begin
+  DrivesList:= param.list;    // take ownership
+  UpdateDrivesUIOnly;
+end;
+
+function TfrmMain.createDrivesList(const isNOWAIT: Boolean): TDrivesList;
 var
   I: Integer;
   Drive: PDrive;
 begin
-  DrivesList.Free;
-  DrivesList := TDriveWatcher.GetDrivesList;
-  DrivesList.Sort(@CompareDrives);
+  Result := TDriveWatcher.GetDrivesList(isNOWAIT);
+  Result.Sort(@CompareDrives);
 
   { Delete drives that in drives black list }
-  for I:= DrivesList.Count - 1 downto 0 do
+  for I:= Result.Count - 1 downto 0 do
   begin
-    Drive := DrivesList[I];
+    Drive := Result[I];
     if (gDriveBlackListUnmounted and not Drive^.IsMounted) or
        MatchesMaskList(Drive^.Path, gDriveBlackList) or
        MatchesMaskList(Drive^.DeviceId, gDriveBlackList) then
-      DrivesList.Remove(I);
+      Result.Remove(I);
   end;
 
 {$IF DEFINED(MSWINDOWS)}
   if (not (cimDrive in gCustomIcons)) then
   begin
-    for I:= DrivesList.Count - 1 downto 0 do
+    for I:= Result.Count - 1 downto 0 do
     begin
-      Drive := DrivesList[I];
+      Drive := Result[I];
       if Drive^.DriveType = dtNetwork then
       begin
         with TNetworkDriveLoader.Create(Drive, dskRight.GlyphSize, clBtnFace, @OnDriveIconLoaded) do
@@ -5316,11 +5364,11 @@ begin
   end;
   if (Win32MajorVersion > 5) then
   begin
-    TShellFileSource.ListDrives(DrivesList, gUpperCaseDriveLetter);
+    TShellFileSource.ListDrives(Result, gUpperCaseDriveLetter);
   end;
 {$ENDIF}
 
-  UpdateDriveList(DrivesList);
+  UpdateDriveList(Result);
 
   // Add virtual drive
   New(Drive);
@@ -5331,7 +5379,18 @@ begin
   Drive^.DisplayName:= PathDelim + PathDelim;
   Drive^.DriveLabel:= StripHotkey(actOpenVirtualFileSystemList.Caption);
   Drive^.FileSystem:= 'VFS';
-  DrivesList.Add(Drive);
+  Result.Add(Drive);
+end;
+
+procedure TfrmMain.UpdateDrivesUIOnly;
+begin
+  // Update disk1 panel does not work correctly when main
+  // window is minimized. So set FUpdateDiskCount flag instead
+  // and update disk count later in WindowStateChange event
+  if WindowState = wsMinimized then begin
+    FUpdateDiskCount:= True;
+    Exit;
+  end;
 
   // create drives drop down menu
   FDrivesListPopup.UpdateDrivesList(DrivesList);
@@ -6699,7 +6758,7 @@ begin
     end;
 
     // Create disk panels after assigning parent.
-    UpdateDiskCount; // Update list of showed drives
+    UpdateDrivesUIOnly; // Update list of showed drives
     (*/ Disk Panels *)
 
     FDrivesListPopup.UpdateView;
@@ -8202,6 +8261,27 @@ begin
                    (OperationsManager.OperationsCount > 0);
 end;
 
+type
+  TSetPanelDriveParam = class(TAsyncFileSystemEntryExistsParam)
+    drivePath: String;
+    activatePanel: Boolean;
+    panelSide: TFilePanelSelect;
+  end;
+
+procedure TfrmMain.setPanelDriveFinished(const objParam: TObject);
+var
+  param: TSetPanelDriveParam absolute objParam;
+begin
+  if param.exists then begin
+    SetFileSystemPath(TFileView(param.owner), param.path);
+  end else begin
+    SetFileSystemPath(TFileView(param.owner), param.drivePath);
+  end;
+
+  if param.activatePanel then
+    SetActiveFrame(param.panelSide);
+end;
+
 procedure TfrmMain.SetPanelDrive(aPanel: TFilePanelSelect; Drive: PDrive; ActivateIfNeeded: Boolean);
 var
   Index: Integer;
@@ -8209,6 +8289,23 @@ var
   DriveIndex: Integer;
   FoundPath: Boolean = False;
   aFileView, OtherFileView: TFileView;
+
+  procedure asyncCheckExistenceThenAction;
+  var
+    param: TSetPanelDriveParam;
+  begin
+    param:= TSetPanelDriveParam.Create;
+    param.owner:= aFileView;
+    param.fs:= aFileView.FileSource;
+    param.path:= ExcludeBackPathDelimiter(glsDirHistory[Index]);
+    param.options:= [TFileSourceExistsOption.needDir];
+    param.callback:= @self.setPanelDriveFinished;
+    param.drivePath:= Drive^.Path;
+    param.activatePanel:= ActivateIfNeeded and (tb_activate_panel_on_click in gDirTabOptions);
+    param.panelSide:= aPanel;
+    TAsyncFileSourceProcessor.exists(param);
+  end;
+
 begin
   if (Drive^.DriveType in [dtSpecial, dtVirtual]) or IsAvailable(Drive, True) then
   begin
@@ -8277,12 +8374,8 @@ begin
         begin
           if mbCompareFileNames(Drive^.Path, DrivesList[DriveIndex]^.Path) then
           begin
-            if mbDirectoryExists(ExcludeBackPathDelimiter(glsDirHistory[Index])) then
-            begin
-              SetFileSystemPath(aFileView, glsDirHistory[Index]);
-              FoundPath:= True;
-              Break;
-            end;
+            asyncCheckExistenceThenAction;
+            Exit;
           end;
         end;
       end;
@@ -8317,14 +8410,7 @@ end;
 
 procedure TfrmMain.OnDriveWatcherEvent(EventType: TDriveWatcherEvent; const ADrive: PDrive);
 begin
-  // Update disk panel does not work correctly when main
-  // window is minimized. So set FUpdateDiskCount flag instead
-  // and update disk count later in WindowStateChange event
-  if WindowState = wsMinimized then
-    FUpdateDiskCount:= True
-  else begin
-    UpdateDiskCount;
-  end;
+  ReloaddDrives;
 
   if (FrameLeft = nil) or (FrameRight = nil) then Exit;
 
@@ -8427,7 +8513,7 @@ begin
 
   for Index:= 0 to Screen.CustomFormCount - 1 do
   begin
-{$IF (LCL_FULLVERSION < 5990000) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
     UpdateThemeColors(Screen.CustomForms[Index]);
 {$ENDIF}
     Screen.CustomForms[Index].Perform(CM_THEMECHANGED, 0, 0);
