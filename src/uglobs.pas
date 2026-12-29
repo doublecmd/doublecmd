@@ -42,7 +42,7 @@ unit uGlobs;
 interface
 
 uses
-  Classes, SysUtils, Controls, Forms, Grids, Types, uExts, uColorExt, Graphics,
+  Classes, SysUtils, Controls, Forms, StdCtrls, Grids, Types, uExts, uColorExt, Graphics,
   LCLVersion, DCClassesUtf8, uMultiArc, uColumns, uHotkeyManager, uSearchTemplate,
   uFileSourceOperationOptions, uWFXModule, uWCXModule, uWDXModule, uwlxmodule,
   udsxmodule, DCXmlConfig, uInfoToolTip, fQuickSearch, uTypes, uClassesEx, uColors,
@@ -646,6 +646,7 @@ var
   {Extract dialog options}
   gExtractOverwrite: Boolean;
   gExtractQuarantine: Boolean;
+  gExtractInSeparateFolder: TCheckBoxState;
 
   {Error file}
   gErrorFile: String;
@@ -2151,6 +2152,7 @@ begin
   // Extract
   gExtractOverwrite := False;
   gExtractQuarantine := {$IFDEF XDG}False{$ELSE}True{$ENDIF};
+  gExtractInSeparateFolder := cbUnchecked;
 
   { Tabs page }
   gDirTabOptions := [tb_always_visible,
@@ -3169,6 +3171,7 @@ begin
       begin
         gExtractOverwrite := GetValue(SubNode, 'Overwrite', gExtractOverwrite);
         gExtractQuarantine := GetValue(SubNode, 'Quarantine', gExtractQuarantine);
+        gExtractInSeparateFolder := TCheckBoxState(GetValue(SubNode, 'InSeparateFolder', Integer(gExtractInSeparateFolder)));
       end;
 
       // Multi-Rename
@@ -3856,6 +3859,7 @@ begin
     begin
       SetValue(SubNode, 'Overwrite', gExtractOverwrite);
       SetValue(SubNode, 'Quarantine', gExtractQuarantine);
+      SetValue(SubNode, 'InSeparateFolder', Integer(gExtractInSeparateFolder));
     end;
 
     // Multi-Rename

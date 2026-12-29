@@ -195,6 +195,7 @@ begin
             msgWarning(rsMsgErrNotSupported);
 
           gExtractOverwrite := cbOverwrite.Checked;
+          gExtractInSeparateFolder := cbInSeparateFolder.State;
         end; // if Result
       end;
 
@@ -212,6 +213,7 @@ procedure TfrmExtractDlg.FormCreate(Sender: TObject);
 begin
   InitPropStorage(Self);
   cbOverwrite.Checked := gExtractOverwrite;
+  cbInSeparateFolder.State := gExtractInSeparateFolder;
 end;
 
 procedure TfrmExtractDlg.cbExtractPathChange(Sender: TObject);
