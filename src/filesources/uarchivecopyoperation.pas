@@ -33,6 +33,7 @@ type
     FCreateNew: Boolean;  // Create new archive
     FTarBefore: Boolean;  // Create TAR archive first
     FTarFileName: String; // Temporary TAR archive name
+    FSetNewestFileTime: Boolean;
 
     function tarFiles: Boolean;
     function Tar(const archiveFS: IArchiveFileSource; var success: Boolean): Boolean;
@@ -40,6 +41,7 @@ type
   public
     function GetDescription(Details: TFileSourceOperationDescriptionDetails): String; override;
     property CreateNew: Boolean read FCreateNew write FCreateNew;
+    property NewestFileTime: Boolean read FSetNewestFileTime write FSetNewestFileTime;
   end;
 
   { TArchiveCopyOutOperation }
@@ -57,6 +59,7 @@ type
 implementation
 
 uses
+  uArchiveFileSource, uArchiveFileSourceUtil, uGlobs,
   uLng;
 
 { TArchiveCopyInOperation }
@@ -167,9 +170,16 @@ begin
 end;
 
 procedure TArchiveCopyInOperation.DoReloadFileSources;
+var
+  ArchiveFileSource: IArchiveFileSource;
 begin
   if not FCreateNew then
     TargetFileSource.Reload( EmptyStr );  // force reloading all open paths
+  if FSetNewestFileTime or gSetNewestFileTime then
+  begin
+    ArchiveFileSource:= TargetFileSource as IArchiveFileSource;
+    SetNewestFileTime(ArchiveFileSource.ArchiveFileName, ArchiveFileSource.GetFiles(PathDelim));
+  end;
 end;
 
 function TArchiveCopyInOperation.GetDescription(Details: TFileSourceOperationDescriptionDetails): String;
