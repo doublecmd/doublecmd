@@ -210,9 +210,7 @@ var
 
 procedure CheckPMount;
 begin
-  // Check pumount first because Puppy Linux has another tool named pmount
-  HavePMount := (fpSystemStatus('pumount --version > /dev/null 2>&1') = 0) and
-                (fpSystemStatus('pmount --version > /dev/null 2>&1') = 0);
+  HavePMount := ExecutableInSystemPath('pmount') and ExecutableInSystemPath('pumount');
 end;
 
 {$ENDIF LINUX}
