@@ -594,7 +594,7 @@ destructor TFileSource.Destroy;
 begin
   DCDebug('Destroying ', ClassName, ' when refcount=', DbgS(refcount));
 
-  if RefCount <> 0 then
+  if RefCount > 0 then
   begin
     // There could have been an exception raised in the constructor
     // in which case RefCount will be 1, so only issue warning if there was no exception.
@@ -608,17 +608,27 @@ begin
     // Restore reference removed in Create and
     // remove the instance remaining in Manager.
 
-    // Increase refcount by 2, because we don't want removing the last instance
-    // from Manager to trigger another Destroy.
+    if RefCount < 0 then
+    begin
+      // FPC 3.3.1+ sets RefCount to -1 before calling Destroy from _Release
+      // and ignores AddRef/Release while it is negative, so removing from
+      // the manager will not trigger a recursive Destroy. Don't touch RefCount.
+      FileSourceManager.Remove(Self);
+    end
+    else
+    begin
+      // Increase refcount by 2, because we don't want removing the last instance
+      // from Manager to trigger another Destroy.
 
-    // RefCount = 0
-    InterLockedIncrement(frefcount);
-    InterLockedIncrement(frefcount);
-    // RefCount = 2
-    FileSourceManager.Remove(Self);
-    // RefCount = 1
-    InterLockedDecrement(frefcount);
-    // RefCount = 0 (back at the final value)
+      // RefCount = 0
+      InterLockedIncrement(frefcount);
+      InterLockedIncrement(frefcount);
+      // RefCount = 2
+      FileSourceManager.Remove(Self);
+      // RefCount = 1
+      InterLockedDecrement(frefcount);
+      // RefCount = 0 (back at the final value)
+    end;
   end
   else
     DCDebug('Error: Cannot remove file source - manager already destroyed!');

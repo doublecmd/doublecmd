@@ -72,7 +72,11 @@ begin
 {$ELSEIF DEFINED(HAIKU)}
   Result:= IncludeTrailingBackslash(GetTempDir) + FileName;
 {$ELSE}
-  Result:= IncludeTrailingBackslash(GetUserRuntimeDir) + FileName;
+  // FPC requires IPC pipes to be located under GetTempDir (see
+  // packages/fcl-process/src/unix/simpleipc.inc). Use a private per-user
+  // subdirectory there to keep the security properties of XDG_RUNTIME_DIR.
+  Result:= IncludeTrailingPathDelimiter(ExpandFileName(GetTempDir)) +
+           'doublecmd-' + IntToStr(fpGetUID) + PathDelim + FileName;
 {$ENDIF}
   Result:= Result + '.pipe'
 end;
@@ -93,6 +97,11 @@ begin
 end;
 
 constructor TPipeServerComm.Create(AOWner: TSimpleIPCServer);
+{$IF NOT DEFINED(DARWIN) AND NOT DEFINED(HAIKU)}
+var
+  Directory: String;
+  Info: TStat;
+{$ENDIF}
 begin
   inherited Create(AOWner);
   FFileName:= Owner.ServerID;
@@ -100,6 +109,20 @@ begin
     FFileName:= FFileName + '-' + IntToStr(fpGetPID);
   if FFileName[1] <> '/' then
     FFileName:= GetPipeFileName(FFileName, Owner.Global);
+{$IF NOT DEFINED(DARWIN) AND NOT DEFINED(HAIKU)}
+  // Create and verify the private per-user pipe directory. Use lstat so that
+  // a symlink planted in a shared temp directory is rejected.
+  Directory:= ExtractFileDir(FFileName);
+  if not DirectoryExists(Directory) then
+    if fpMkDir(Directory, &700) <> 0 then
+      raise EIPCError.CreateFmt(SErrFailedToCreatePipe, [FFileName]);
+  if fpLStat(Directory, Info) <> 0 then
+    raise EIPCError.CreateFmt(SErrFailedToCreatePipe, [FFileName]);
+  if not fpS_ISDIR(Info.st_mode) or (Info.st_uid <> fpGetUID) then
+    raise EIPCError.CreateFmt(SErrFailedToCreatePipe, [FFileName]);
+  if ((Info.st_mode and $0FFF) <> &700) and (fpChmod(Directory, &700) <> 0) then
+    raise EIPCError.CreateFmt(SErrFailedToCreatePipe, [FFileName]);
+{$ENDIF}
 end;
 
 procedure TPipeServerComm.StartServer;
