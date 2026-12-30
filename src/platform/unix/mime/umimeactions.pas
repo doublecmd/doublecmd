@@ -516,6 +516,9 @@ begin
       Exit(nil);
     end;
     try
+      // Hidden=true means that the file should be treated as if it did not exist
+      if DesktopEntryFile.ReadBool(DESKTOP_GROUP, DESKTOP_KEY_HIDDEN, False) then Exit(nil);
+
       TryExec:= DesktopEntryFile.ReadString(DESKTOP_GROUP, DESKTOP_KEY_TRY_EXEC, EmptyStr);
       if Length(TryExec) > 0 then
       begin
