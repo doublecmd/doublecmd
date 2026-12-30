@@ -3268,9 +3268,6 @@ function TfrmViewer.LoadGraphics(const sFileName:String): Boolean;
 var
   sExt: String;
   fsFileStream: TFileStreamEx;
-{$IF DEFINED(LCLGTK2) and (LCL_FULLVERSION < 5000000)}
-  ABitmap: TBitmap;
-{$ENDIF}
 begin
   Result:= True;
   FZoomed:= False;
@@ -3289,14 +3286,8 @@ begin
           // the alpha channel directly (Lazarus commit d7a5f2b3).
           if SameText(sExt, 'bmp') then
           begin
-            ABitmap:= TBitmap.Create;
-            try
-              ABitmap.TransparentColor:= clNone;
-              ABitmap.LoadFromStream(fsFileStream);
-              Image.Picture.Bitmap:= ABitmap;
-            finally
-              ABitmap.Free;
-            end;
+            Image.Picture.Bitmap.TransparentColor:= clNone;
+            Image.Picture.Bitmap.LoadFromStream(fsFileStream);
           end
           else
 {$ENDIF}
