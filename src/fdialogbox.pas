@@ -1488,18 +1488,15 @@ begin
   begin
     if (AType = TK_STRING) and (ASize > 0) then
     begin
-      AControl := TWinControl(AObject).Parent;
+      PAnsiChar(AValue)^:= #0;
+      AControl:= TWinControl(AObject).Parent;
       while Assigned(AControl) do
       begin
         if (AControl is TCustomForm) then
-        begin
           StrPLCopy(PAnsiChar(AValue), AControl.ClassName, ASize - 1);
-          Exit(True);
-        end;
-        AControl := AControl.Parent;
+        AControl:= AControl.Parent;
       end;
-      StrPLCopy(PAnsiChar(AValue), '', ASize - 1);
-      Exit(True);
+      Result:= (PAnsiChar(AValue)^ <> #0);
     end;
     Exit;
   end;
