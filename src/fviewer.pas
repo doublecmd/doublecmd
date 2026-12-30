@@ -3280,7 +3280,18 @@ begin
       try
         fsFileStream:= TFileStreamEx.Create(sFileName, fmOpenRead or fmShareDenyNone);
         try
-          Image.Picture.LoadFromStreamWithFileExt(fsFileStream, sExt);
+{$IF DEFINED(LCLGTK2) and (LCL_FULLVERSION < 5000000)}
+          // A mask made from the bottom-left color can make GTK2 read RGBA
+          // pixels as RGB when the mask rows need padding. Lazarus 5 checks
+          // the alpha channel directly (Lazarus commit d7a5f2b3).
+          if SameText(sExt, 'bmp') then
+          begin
+            Image.Picture.Bitmap.TransparentColor:= clNone;
+            Image.Picture.Bitmap.LoadFromStream(fsFileStream);
+          end
+          else
+{$ENDIF}
+            Image.Picture.LoadFromStreamWithFileExt(fsFileStream, sExt);
 {$IF DEFINED(LCLGTK2)}
           // TImage crash on displaying monochrome bitmap on Linux/GTK2
           // https://doublecmd.sourceforge.io/mantisbt/view.php?id=2474
