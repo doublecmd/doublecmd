@@ -3268,7 +3268,7 @@ function TfrmViewer.LoadGraphics(const sFileName:String): Boolean;
 var
   sExt: String;
   fsFileStream: TFileStreamEx;
-{$IF DEFINED(LCLGTK2)}
+{$IF DEFINED(LCLGTK2) and (LCL_FULLVERSION < 5000000)}
   ABitmap: TBitmap;
 {$ENDIF}
 begin
@@ -3283,9 +3283,10 @@ begin
       try
         fsFileStream:= TFileStreamEx.Create(sFileName, fmOpenRead or fmShareDenyNone);
         try
-{$IF DEFINED(LCLGTK2)}
+{$IF DEFINED(LCLGTK2) and (LCL_FULLVERSION < 5000000)}
           // A mask made from the bottom-left color can make GTK2 read RGBA
-          // pixels as RGB when the mask rows need padding. Use the BMP alpha.
+          // pixels as RGB when the mask rows need padding. Lazarus 5 checks
+          // the alpha channel directly (Lazarus commit d7a5f2b3).
           if SameText(sExt, 'bmp') then
           begin
             ABitmap:= TBitmap.Create;
