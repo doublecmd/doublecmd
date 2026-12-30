@@ -68,6 +68,7 @@ type
     procedure Add(const newWorker: TFileViewWorker);
     procedure RemoveOrStopAll;
     function GetCurrentWorkType: TFileViewWorkType;
+    function IsCalculatingSpace(const exceptWorker: TFileViewWorker): Boolean;
   end;
 
   TFVWorkerFileList = class
@@ -507,6 +508,18 @@ begin
       Exit(worker.WorkType);
   end;
   Result := fvwtNone;
+end;
+
+function TFileViewWorkers.IsCalculatingSpace(const exceptWorker: TFileViewWorker): Boolean;
+var
+  worker: TFileViewWorker;
+begin
+  for worker in FList do
+  begin
+    if (worker <> exceptWorker) and (worker is TCalculateSpaceWorker) and worker.Working then
+      Exit(True);
+  end;
+  Result := False;
 end;
 
 { TFileListBuilder }
