@@ -210,7 +210,8 @@ var
 
 procedure CheckPMount;
 begin
-  HavePMount := ExecutableInSystemPath('pmount') and ExecutableInSystemPath('pumount');
+  // Check pumount first because Puppy Linux has another tool named pmount
+  HavePMount := ExecutableInSystemPath('pumount') and ExecutableInSystemPath('pmount');
 end;
 
 {$ENDIF LINUX}
