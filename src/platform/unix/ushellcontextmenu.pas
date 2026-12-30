@@ -741,11 +741,22 @@ var
   end;
 
   procedure LocalInsertMenuItem(CaptionMenu:string; MenuDispatcher:integer);
+  var
+    bmpTemp: TBitmap = nil;
   begin
     mi := TMenuItem.Create(MenuWhereToAdd);
     mi.Caption := CaptionMenu;
     mi.Tag := MenuDispatcher;
     mi.OnClick:= Self.ContextMenuSelect;
+    // Show the action's own icon, if the user has set one
+    if ContextMenuActionList.ExtActionCommand[MenuDispatcher].Icon <> '' then
+      bmpTemp := PixMapManager.LoadBitmapEnhanced(ContextMenuActionList.ExtActionCommand[MenuDispatcher].Icon, gIconsInMenusSize, True, clMenu);
+    if Assigned(bmpTemp) then
+    begin
+      mi.GlyphShowMode := gsmAlways;
+      mi.Bitmap.Assign(bmpTemp);
+      bmpTemp.Free;
+    end;
     AddMenuItemRightPlace;
   end;
 

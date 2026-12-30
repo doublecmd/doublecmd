@@ -401,13 +401,31 @@ var
     Inc(iMenuPositionInsertion);
   end;
 
-  procedure LocalInsertMenuItemExternal(MenuDispatcher: integer; BitmapProvided: TBitmap = nil);
+  // The action's own icon has priority, otherwise (in the extended menu only) fall back to the file type's icon
+  function GetActionBitmap(ExtActionCommand: TExtActionCommand): TBitmap;
   begin
-    if BitmapProvided = nil then
-      InsertMenuItemEx(MenuWhereToAdd, 0, PWChar(CeUtf8ToUtf16(paramExtActionList.ExtActionCommand[MenuDispatcher].ActionName)), iMenuPositionInsertion, MenuDispatcher + USER_CMD_ID, MFT_STRING, paramExtActionList.ExtActionCommand[MenuDispatcher].IconBitmap)
-    else
-      InsertMenuItemEx(MenuWhereToAdd, 0, PWChar(CeUtf8ToUtf16(paramExtActionList.ExtActionCommand[MenuDispatcher].ActionName)), iMenuPositionInsertion, MenuDispatcher + USER_CMD_ID, MFT_STRING, BitmapProvided);
+    Result := nil;
+    if ExtActionCommand.Icon <> '' then
+    begin
+      Result := PixMapManager.LoadBitmapEnhanced(ExtActionCommand.Icon, gIconsSize, True, clMenu);
+      if Assigned(Result) and (Result.PixelFormat <> pf32bit) then BitmapConvert(Result);
+    end;
+    if (Result = nil) and gExtendedContextMenu and (ExtActionCommand.IconIndex <> -1) then
+      Result := GetMeTheBitmapForThis(ExtActionCommand.IconIndex);
+  end;
 
+  procedure LocalInsertMenuItemExternal(MenuDispatcher: integer; BitmapProvided: TBitmap = nil);
+  var
+    ExtActionCommand: TExtActionCommand;
+  begin
+    ExtActionCommand := paramExtActionList.ExtActionCommand[MenuDispatcher];
+    if BitmapProvided = nil then
+    begin
+      if ExtActionCommand.IconBitmap = nil then
+        ExtActionCommand.IconBitmap := GetActionBitmap(ExtActionCommand);
+      BitmapProvided := ExtActionCommand.IconBitmap;
+    end;
+    InsertMenuItemEx(MenuWhereToAdd, 0, PWChar(CeUtf8ToUtf16(ExtActionCommand.ActionName)), iMenuPositionInsertion, MenuDispatcher + USER_CMD_ID, MFT_STRING, BitmapProvided);
     Inc(iMenuPositionInsertion);
   end;
 
@@ -515,22 +533,6 @@ begin
           sAct := paramExtActionList.ExtActionCommand[I].ActionName;
           if (CompareText('OPEN', sAct) = 0) or (CompareText('VIEW', sAct) = 0) or (CompareText('EDIT', sAct) = 0) then
             sAct := sAct + ' (' + ExtractFilename(paramExtActionList.ExtActionCommand[I].CommandName) + ')';
-
-          if paramExtActionList.ExtActionCommand[I].IconIndex <> -1 then
-          begin
-            paramExtActionList.ExtActionCommand[I].IconBitmap := Graphics.TBitmap.Create;
-            paramExtActionList.ExtActionCommand[I].IconBitmap.SetSize(gIconsSize, gIconsSize);
-            paramExtActionList.ExtActionCommand[I].IconBitmap.Transparent := True;
-            paramExtActionList.ExtActionCommand[I].IconBitmap.Canvas.Brush.Color := clMenu;
-            paramExtActionList.ExtActionCommand[I].IconBitmap.Canvas.Brush.Style := bsSolid;
-            paramExtActionList.ExtActionCommand[I].IconBitmap.Canvas.FillRect(0, 0, gIconsSize, gIconsSize);
-            PixMapManager.DrawBitmap(paramExtActionList.ExtActionCommand[I].IconIndex, paramExtActionList.ExtActionCommand[I].IconBitmap.Canvas, 0, 0);
-
-            if paramExtActionList.ExtActionCommand[I].IconBitmap.PixelFormat <> pf32bit then
-            begin
-              BitmapConvert(paramExtActionList.ExtActionCommand[I].IconBitmap);
-            end;
-          end;
 
           LocalInsertMenuItemExternal(I);
         end

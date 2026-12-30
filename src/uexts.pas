@@ -48,6 +48,7 @@ type
     FCommandName: string;
     FParams: string;
     FStartPath: string;
+    FIcon: string;
     FIconIndex: integer;
     FIconBitmap: Graphics.TBitmap;
   public
@@ -58,6 +59,7 @@ type
     property CommandName: string read FCommandName write FCommandName;
     property Params: string read FParams write FParams;
     property StartPath: string read FStartPath write FStartPath;
+    property Icon: string read FIcon write FIcon; //en< Path to icon shown next to the action in menus (optional)
     property IconIndex: integer read FIconIndex write FIconIndex;
     property IconBitmap: Graphics.TBitmap read FIconBitmap write FIconBitmap;
   end;
@@ -151,6 +153,7 @@ end;
 function TExtActionCommand.CloneExtAction: TExtActionCommand;
 begin
   Result := TExtActionCommand.Create(self.FActionName, self.FCommandName, self.FParams, self.FStartPath);
+  Result.FIcon := self.FIcon;
 end;
 
 { TExtActionList.Create }
@@ -541,6 +544,8 @@ begin
         Result := crc32(Result, @Items[iExtType].ActionList.ExtActionCommand[iAction].FParams[1], length(Items[iExtType].ActionList.ExtActionCommand[iAction].FParams));
       if length(Items[iExtType].ActionList.ExtActionCommand[iAction].FStartPath) > 0 then
         Result := crc32(Result, @Items[iExtType].ActionList.ExtActionCommand[iAction].FStartPath[1], length(Items[iExtType].ActionList.ExtActionCommand[iAction].FStartPath));
+      if length(Items[iExtType].ActionList.ExtActionCommand[iAction].FIcon) > 0 then
+        Result := crc32(Result, @Items[iExtType].ActionList.ExtActionCommand[iAction].FIcon[1], length(Items[iExtType].ActionList.ExtActionCommand[iAction].FIcon));
     end;
   end;
 end;
@@ -582,6 +587,8 @@ begin
             SetValue(SubSubNode, 'Params', ActionList.ExtActionCommand[iAction].Params);
           if ActionList.ExtActionCommand[iAction].StartPath <> '' then
             SetValue(SubSubNode, 'StartPath', ActionList.ExtActionCommand[iAction].StartPath);
+          if ActionList.ExtActionCommand[iAction].Icon <> '' then
+            SetValue(SubSubNode, 'IconFile', ActionList.ExtActionCommand[iAction].Icon);
         end;
       end;
     end;
@@ -621,6 +628,7 @@ var
   Node, SubNode, SubSubNode: TXmlNode;
   sName, sIconFilename, sExtensionList,
   sActionName, sCommandName, sParams, sStartPath: string;
+  ExtActionCommand: TExtActionCommand;
 begin
   Result := False;
 
@@ -662,7 +670,9 @@ begin
                       sCommandName := ExtXMLSettings.GetValue(SubSubNode, 'Command', '');
                       sParams := ExtXMLSettings.GetValue(SubSubNode, 'Params', '');
                       sStartPath := ExtXMLSettings.GetValue(SubSubNode, 'StartPath', '');
-                      extCurrentFileType.ActionList.Add(TExtActionCommand.Create(sActionName, sCommandName, sParams, sStartPath));
+                      ExtActionCommand := TExtActionCommand.Create(sActionName, sCommandName, sParams, sStartPath);
+                      ExtActionCommand.Icon := ExtXMLSettings.GetValue(SubSubNode, 'IconFile', '');
+                      extCurrentFileType.ActionList.Add(ExtActionCommand);
                     end;
                     SubSubNode := SubSubNode.NextSibling;
                   end;

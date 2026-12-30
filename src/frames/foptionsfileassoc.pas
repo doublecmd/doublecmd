@@ -49,6 +49,8 @@ type
     btnParametersHelper: TSpeedButton;
     btnRelativePathIcon: TSpeedButton;
     btnIconSelectFilename: TSpeedButton;
+    btnRelativePathActionIcon: TSpeedButton;
+    btnActionIconSelectFilename: TSpeedButton;
     btnStartPathVarHelper: TSpeedButton;
     btnRelativeCommand: TSpeedButton;
     btnStartPathPathHelper: TSpeedButton;
@@ -59,6 +61,7 @@ type
     btnRenameType: TButton;
     deStartPath: TDirectoryEdit;
     edbActionName: TEditButton;
+    edActionIcon: TEdit;
     edIconFileName: TEdit;
     edtParams: TEdit;
     fneCommand: TFileNameEdit;
@@ -71,6 +74,7 @@ type
     lbExts: TListBox;
     lbFileTypes: TListBox;
     lblAction: TLabel;
+    lblActionIcon: TLabel;
     lblCommand: TLabel;
     lblExternalParameters: TLabel;
     lblStartPath: TLabel;
@@ -104,6 +108,9 @@ type
     pmCommands: TPopupMenu;
     sbtnIcon: TSpeedButton;
     procedure btnActionsClick(Sender: TObject);
+    procedure btnActionIconSelectFilenameClick(Sender: TObject);
+    procedure btnRelativePathActionIconClick(Sender: TObject);
+    procedure edActionIconChange(Sender: TObject);
     procedure btnCloneActClick(Sender: TObject);
     procedure btnInsertAddActClick(Sender: TObject);
     procedure btnInsertAddExtClick(Sender: TObject);
@@ -399,6 +406,9 @@ begin
     btnRemoveAct.Enabled := False;
     edbActionName.Enabled := False;
     fneCommand.Enabled := False;
+    edActionIcon.Enabled := False;
+    btnActionIconSelectFilename.Enabled := False;
+    btnRelativePathActionIcon.Enabled := False;
     edtParams.Enabled := False;
     deStartPath.Enabled := False;
     btnCommands.Enabled := False;
@@ -407,6 +417,7 @@ begin
     btnStartPathPathHelper.Enabled := False;
     btnStartPathVarHelper.Enabled := False;
     edbActionName.Text := '';
+    edActionIcon.Text := '';
     fneCommand.FileName := '';
     edtParams.Text := '';
     deStartPath.Text := '';
@@ -417,6 +428,9 @@ begin
     btnDownAct.Enabled := (lbActions.ItemIndex < lbActions.Items.Count - 1);
     btnRemoveAct.Enabled := True;
     edbActionName.Enabled := True;
+    edActionIcon.Enabled := True;
+    btnActionIconSelectFilename.Enabled := True;
+    btnRelativePathActionIcon.Enabled := True;
     fneCommand.Enabled := True;
     btnRelativeCommand.Enabled := True;
     btnParametersHelper.Enabled := True;
@@ -517,6 +531,7 @@ begin
   if (iIndex < 0) or (lbActions.Tag = 1) then Exit;
   edbActionName.Tag := 1;
   edbActionName.Text := TExtActionCommand(lbActions.Items.Objects[iIndex]).ActionName;
+  edActionIcon.Text := TExtActionCommand(lbActions.Items.Objects[iIndex]).Icon;
   fneCommand.FileName := TExtActionCommand(lbActions.Items.Objects[iIndex]).CommandName;
   edtParams.Text := TExtActionCommand(lbActions.Items.Objects[iIndex]).Params;
   deStartPath.Text := TExtActionCommand(lbActions.Items.Objects[iIndex]).StartPath;
@@ -728,6 +743,16 @@ begin
   if (iIndex < 0) or (edbActionName.Text = '') then Exit;
   TExtActionCommand(lbActions.Items.Objects[iIndex]).ActionName := edbActionName.Text;
   lbActions.Items[iIndex] := edbActionName.Text;
+end;
+
+{ TfrmOptionsFileAssoc.edActionIconChange }
+procedure TfrmOptionsFileAssoc.edActionIconChange(Sender: TObject);
+var
+  iIndex: integer;
+begin
+  iIndex := lbActions.ItemIndex;
+  if (edbActionName.Tag = 1) or (iIndex < 0) then Exit;
+  TExtActionCommand(lbActions.Items.Objects[iIndex]).Icon := edActionIcon.Text;
 end;
 
 { TfrmOptionsFileAssoc.fneCommandChange }
@@ -1027,6 +1052,24 @@ procedure TfrmOptionsFileAssoc.btnRelativePathIconClick(Sender: TObject);
 begin
   edIconFileName.SetFocus;
   gSpecialDirList.SetSpecialDirRecipientAndItsType(edIconFileName, pfFILE);
+  pmPathHelper.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+end;
+
+{ TfrmOptionsFileAssoc.btnActionIconSelectFilenameClick }
+procedure TfrmOptionsFileAssoc.btnActionIconSelectFilenameClick(Sender: TObject);
+var
+  sFileName: string;
+begin
+  sFileName := mbExpandFileName(edActionIcon.Text);
+  if ShowOpenIconDialog(Self, sFileName) then
+    edActionIcon.Text := GetFileAssocFilenameToSave(fameIcon, sFileName);
+end;
+
+{ TfrmOptionsFileAssoc.btnRelativePathActionIconClick }
+procedure TfrmOptionsFileAssoc.btnRelativePathActionIconClick(Sender: TObject);
+begin
+  edActionIcon.SetFocus;
+  gSpecialDirList.SetSpecialDirRecipientAndItsType(edActionIcon, pfFILE);
   pmPathHelper.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
 end;
 
@@ -1550,6 +1593,7 @@ begin
     begin
       ActionList.ExtActionCommand[iAction].CommandName := GetFileAssocFilenameToSave(fameCommand, ActionList.ExtActionCommand[iAction].CommandName);
       ActionList.ExtActionCommand[iAction].StartPath := GetFileAssocFilenameToSave(fameStartingPath, ActionList.ExtActionCommand[iAction].StartPath);
+      ActionList.ExtActionCommand[iAction].Icon := GetFileAssocFilenameToSave(fameIcon, ActionList.ExtActionCommand[iAction].Icon);
     end;
   end;
 
