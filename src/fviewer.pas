@@ -3268,6 +3268,9 @@ function TfrmViewer.LoadGraphics(const sFileName:String): Boolean;
 var
   sExt: String;
   fsFileStream: TFileStreamEx;
+{$IF DEFINED(LCLGTK2)}
+  ABitmap: TBitmap;
+{$ENDIF}
 begin
   Result:= True;
   FZoomed:= False;
@@ -3280,7 +3283,23 @@ begin
       try
         fsFileStream:= TFileStreamEx.Create(sFileName, fmOpenRead or fmShareDenyNone);
         try
-          Image.Picture.LoadFromStreamWithFileExt(fsFileStream, sExt);
+{$IF DEFINED(LCLGTK2)}
+          // A mask made from the bottom-left color can make GTK2 read RGBA
+          // pixels as RGB when the mask rows need padding. Use the BMP alpha.
+          if SameText(sExt, 'bmp') then
+          begin
+            ABitmap:= TBitmap.Create;
+            try
+              ABitmap.TransparentColor:= clNone;
+              ABitmap.LoadFromStream(fsFileStream);
+              Image.Picture.Bitmap:= ABitmap;
+            finally
+              ABitmap.Free;
+            end;
+          end
+          else
+{$ENDIF}
+            Image.Picture.LoadFromStreamWithFileExt(fsFileStream, sExt);
 {$IF DEFINED(LCLGTK2)}
           // TImage crash on displaying monochrome bitmap on Linux/GTK2
           // https://doublecmd.sourceforge.io/mantisbt/view.php?id=2474
