@@ -157,7 +157,6 @@ type
     procedure SetURIInNewThread(const uri: String);
     procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
     procedure SetActiveFileInMainThread(aFilePath: String);
-    procedure SetCurrentPathCallback(const objParam: TObject);
   private
     {en
        History of viewed paths and file sources.
@@ -872,8 +871,6 @@ begin
   param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callSetCurrentPathFromNewThread, param);
-  if ActiveFileName <> EmptyStr then
-    task.onFinishedUIWithData:= @self.SetCurrentPathCallback;
   task.forceCurrentThread:= NOT gListFilesInThread;
   BGManager.background(task);
 end;
@@ -883,16 +880,10 @@ var
   param: TSetCurrentPathParam absolute objParam;
 begin
   self.SetCurrentPath(param.NewPath);
+  if param.ActiveFileName <> EmptyStr then
+    TMTCoordinator.ui(TThreadStringParamMethod(@self.SetActiveFilename), param.ActiveFileName);
   if param.isNewLoading then
     self.endLoadProcess;
-end;
-
-procedure TFileView.SetCurrentPathCallback(const objParam: TObject);
-var
-  param: TSetCurrentPathParam absolute objParam;
-begin
-  if param.ActiveFileName <> EmptyStr then
-    self.SetActiveFilename(param.ActiveFileName);
 end;
 
 type
