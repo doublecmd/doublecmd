@@ -364,7 +364,11 @@ begin
     if not mbCompareFileNames(aFileView.CurrentPath, aFile.Path) then
     begin
       if aFileSource.Properties * [fspDirectAccess, fspLinksToLocalFiles] <> [] then
-        SetFileSystemPath(aFileView, aFile.Path);
+        // Add the filesystem path synchronously to keep it before the archive
+        // in the history. SetFileSystemPath() may change the path in a
+        // background thread, so the archive source would be added first and
+        // the delayed path change would fail on the archive file source.
+        aFileView.AddFileSource(TFileSystemFileSource.GetFileSource, aFile.Path);
     end;
     aFileView.AddFileSource(FileSource, FileSource.GetRootDir);
     Exit(True);
