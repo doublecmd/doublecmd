@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Double Commander 1.2.11\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-13 13:20+0100\n"
-"PO-Revision-Date: 2026-11-13 13:20+0100\n"
+"PO-Revision-Date: 2026-12-29 09:16+0100\n"
 "Last-Translator: Mihaly Nyilas <dr.dabzse+dctr@gmail.com>\n"
 "Language-Team: dabzse.net | nyilas.dev <dr.dabzse+dctr@gmail.com>\n"
 "Language: hu_HU\n"
@@ -11,7 +11,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Native-Language: Magyar\n"
-"X-Generator: Poedit 3.10\n"
+"X-Generator: BM::TranslatorAPP latest-dev\n"
 
 #: fsetfileproperties.rssetfilepropertiesloadfromactivepanel
 msgctxt "fsetfileproperties.rssetfilepropertiesloadfromactivepanel"
@@ -84,7 +84,7 @@ msgstr "Dátum/idő másolá&sa"
 
 #: tfilesystemcopymoveoperationoptionsui.cbcopytoselected.caption
 msgid "Copy to all &selected folders/links"
-msgstr ""
+msgstr "Összes másolása a kijelölt mappákba/linkekre"
 
 #: tfilesystemcopymoveoperationoptionsui.cbcorrectlinks.caption
 msgid "Correct lin&ks"
@@ -4261,7 +4261,7 @@ msgstr "Itt megadhat egy vagy több meghajtót vagy csatolási pontot, pontosves
 
 #: tfrmoptionsbehavior.lbldrivesblacklist.caption
 msgid "Drives &blacklist"
-msgstr "Meghajtók &tiltslistája"
+msgstr "Meghajtók &tiltólistája"
 
 #: tfrmoptionsbriefview.gbcolumns.caption
 msgid "Columns size"
@@ -4442,7 +4442,7 @@ msgstr "Automatikus méretezés o&szlopra:"
 #: tfrmoptionsconfiguration.btnconfigapply.caption
 msgctxt "TFRMOPTIONSCONFIGURATION.BTNCONFIGAPPLY.CAPTION"
 msgid "A&pply"
-msgstr "Alkalmazá&s"
+msgstr "&Alkalmaz"
 
 #: tfrmoptionsconfiguration.btnconfigedit.caption
 msgctxt "TFRMOPTIONSCONFIGURATION.BTNCONFIGEDIT.CAPTION"
@@ -5591,7 +5591,7 @@ msgstr "Törlés..."
 
 #: tfrmoptionsfavoritetabs.btnimportexport.caption
 msgid "Import/Export"
-msgstr "Import/Export"
+msgstr "Importálás/Exportálás"
 
 #: tfrmoptionsfavoritetabs.btninsert.caption
 msgctxt "TFRMOPTIONSFAVORITETABS.BTNINSERT.CAPTION"
@@ -6673,7 +6673,7 @@ msgstr "Ikonok megjelenítése a gombokon"
 
 #: tfrmoptionsicons.cbiconsshowoverlay.caption
 msgid "Show o&verlay icons, e.g. for links"
-msgstr "\"Overlay\" ikonok megjelenítése (pl. linkeknél)"
+msgstr "Átfedő ikonok megjelenítése (pl. linkeknél)"
 
 #: tfrmoptionsicons.chkshowhiddendimmed.caption
 msgid "&Dimmed hidden files (slower)"
@@ -8091,7 +8091,7 @@ msgstr "Hozzáá&dás"
 #: tfrmoptionstooltips.btnapplytooltipsfiletype.caption
 msgctxt "tfrmoptionstooltips.btnapplytooltipsfiletype.caption"
 msgid "A&pply"
-msgstr "Alkalmazá&s"
+msgstr "&Alkalmaz"
 
 #: tfrmoptionstooltips.btncopytooltipsfiletype.caption
 msgctxt "tfrmoptionstooltips.btncopytooltipsfiletype.caption"
@@ -8903,10 +8903,9 @@ msgstr " "
 
 #: tfrmsetfilepropertiesadvload.gbloadattributes.caption
 msgid "Load these attributes"
-msgstr ""
+msgstr "Ezen attribútumok betöltése"
 
 #: tfrmsetfilepropertiesadvload.rgloadfrom.caption
-#, fuzzy
 msgctxt "tfrmsetfilepropertiesadvload.rgloadfrom.caption"
 msgid "Load attributes from"
 msgstr "Attribútumok betöltése innen"
@@ -10243,7 +10242,7 @@ msgstr "Parancssor és paraméterek megerősítése"
 #: ulng.rscopynametemplate
 #, object-pascal-format
 msgid "Copy (%d) %s"
-msgstr "Másolás (%d) %s"
+msgstr "(%d) másolása %s"
 
 #: ulng.rsdarkmode
 msgid "Dark mode"
@@ -10635,12 +10634,12 @@ msgstr "Végrehajtás terminálon keresztül és nyitva maradás"
 #: ulng.rsextsclosedbracketnofound
 #, object-pascal-format
 msgid "\"]\" not found in line %s"
-msgstr "\"]\" karakter nem található ebben a sorban %s"
+msgstr "\"]\" karakter nem található ebben a(z) %s sorban"
 
 #: ulng.rsextscommandwithnoext
 #, object-pascal-format
 msgid "No extension defined before command \"%s\". It will be ignored."
-msgstr "Nincs kiterjesztés definiálva a \"%s\" parancs előtt. Figyelmen kívül lesz hagyva."
+msgstr "Nincs kiterjesztés definiálva a(z) \"%s\" parancs előtt. Figyelmen kívül lesz hagyva."
 
 #: ulng.rsfavtabspanelsideselection
 msgid "Left;Right;Active;Inactive;Both;None"
@@ -11539,17 +11538,17 @@ msgstr "A(z) \"%s\" fájlt nem másolhatja/helyezheti át önmagába!"
 #: ulng.rsmsgcannotcopyspecialfile
 #, object-pascal-format
 msgid "Cannot copy special file %s"
-msgstr "Nem másolható speciális fájl %s"
+msgstr "Nem másolható speciális fájl: %s"
 
 #: ulng.rsmsgcannotdeletedirectory
 #, object-pascal-format
 msgid "Cannot delete directory %s"
-msgstr "Nem törölhető könyvtár %s"
+msgstr "Nem törölhető könyvtár: %s"
 
 #: ulng.rsmsgcannotoverwritedirectory
 #, object-pascal-format
 msgid "Cannot overwrite directory \"%s\" with non-directory \"%s\""
-msgstr "A(z) \"%s\" könyvtárat nem írhatja felül a \"%s\" nem-könyvtárral"
+msgstr "A(z) \"%s\" könyvtárat nem írhatja felül a(z) \"%s\" nem-könyvtárral"
 
 #: ulng.rsmsgchdirfailed
 #, object-pascal-format
@@ -11658,7 +11657,7 @@ msgstr "Adja meg a nevet:"
 #: ulng.rsmsgenternewfiletypename
 #, object-pascal-format
 msgid "Enter name of new file type to create for extension \"%s\""
-msgstr "Adja meg az új fájltípus nevét a \"%s\" kiterjesztéshez"
+msgstr "Adja meg az új fájltípus nevét a(z) \"%s\" kiterjesztéshez"
 
 #: ulng.rsmsgerrbadarchive
 msgid "CRC error in archive data"
@@ -11676,7 +11675,7 @@ msgstr "Nem lehet csatlakozni a szerverhez: \"%s\""
 #: ulng.rsmsgerrcannotcopyfile
 #, object-pascal-format
 msgid "Cannot copy file %s to %s"
-msgstr "A(z) %s fájl nem másolható a %s helyre"
+msgstr "A(z) %s fájl nem másolható a(z) %s helyre"
 
 #: ulng.rsmsgerrcannotmovedirectory
 #, object-pascal-format
@@ -11927,7 +11926,7 @@ msgid ""
 "%s\n"
 "Most programs will not be able to access a file/directory with such a long name!"
 msgstr ""
-"A cél név hossza (%d) több mint %d karakter!\n"
+"A cél név hossza (%d) több, mint %d karakter!\n"
 "%s\n"
 "A legtöbb program nem fogja tudni elérni egy ilyen hosszú nevű fájlt/könyvtárat!"
 
@@ -12329,11 +12328,11 @@ msgstr "%s könyvtár törlése"
 #: ulng.rsmsgmasterpassword
 msgctxt "ulng.rsmsgmasterpassword"
 msgid "Main Password"
-msgstr "Fő jelszó"
+msgstr "Mesterjelszó"
 
 #: ulng.rsmsgmasterpasswordenter
 msgid "Please enter the main password:"
-msgstr "Kérem, adja meg a fő jelszót:"
+msgstr "Kérem, adja meg a mesterjelszót:"
 
 #: ulng.rsmsgnewfile
 msgid "New file"
@@ -12415,7 +12414,7 @@ msgstr "A(z) \"%s\" előbeállítás már létezik. Felülírja?"
 #: ulng.rsmsgpresetconfigdelete
 #, object-pascal-format
 msgid "Are you sure you want to delete preset \"%s\"?"
-msgstr "Biztosan törölni szeretné a \"%s\" előbeállítást?"
+msgstr "Biztosan törölni szeretné a(z) \"%s\" előbeállítást?"
 
 #: ulng.rsmsgproblemexecutingcommand
 #, object-pascal-format
@@ -12469,12 +12468,12 @@ msgstr "HIBA: Probléma a Lua könyvtárfájl betöltésekor \"%s\""
 #: ulng.rsmsgsekectfiletype
 #, object-pascal-format
 msgid "Select to which file type to add extension \"%s\""
-msgstr "Válassza ki, hogy melyik fájltípushoz adja hozzá a \"%s\" kiterjesztést"
+msgstr "Válassza ki, hogy melyik fájltípushoz adja hozzá a(z) \"%s\" kiterjesztést"
 
 #: ulng.rsmsgselectedinfo
 #, object-pascal-format
 msgid "Selected: %s of %s, files: %d of %d, folders: %d of %d"
-msgstr "Kijelölt: %s / %s, fájlok: %d / %d, mappák: %d / %d"
+msgstr "Kijelölve: %s / %s, fájl: %d / %d, mappa: %d / %d"
 
 #: ulng.rsmsgselectexecutablefile
 msgid "Select executable file for"
@@ -13552,12 +13551,12 @@ msgstr "A(z) %s gyorsbillentyű már használatban van."
 #: ulng.rsopthotkeysshortcutusedtext2
 #, object-pascal-format
 msgid "Change it to %s?"
-msgstr "Módosítsa erre %s?"
+msgstr "Módosítsa erre: %s?"
 
 #: ulng.rsopthotkeysusedby
 #, object-pascal-format
 msgid "used for %s in %s"
-msgstr "használva ehhez %s itt %s"
+msgstr "%s használatban van itt: %s"
 
 #: ulng.rsopthotkeysusedwithdifferentparams
 msgid "used for this command but with different parameters"
