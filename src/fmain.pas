@@ -730,6 +730,9 @@ type
     { Private declarations }
     FMainSplitterPos: Double;
     PanelSelected: TFilePanelSelect;
+    FStartupPanel: TFilePanelSelect;
+    FStartupPanelPending: Boolean;
+    FStartupFocusPending: Boolean;
     DrivesList : TDrivesList;
     MainSplitterHintWnd: THintWindow;
     HiddenToTray: Boolean;
@@ -2568,7 +2571,15 @@ end;
 procedure TfrmMain.frmMainAfterShow(Sender: TObject);
 begin
   OnPaint := nil;
-  if Assigned(ActiveFrame) then
+  if FStartupPanelPending then
+  begin
+    FStartupPanelPending := False;
+{$IF DEFINED(DARWIN)}
+    Application.BringToFront;
+{$ENDIF}
+    SetActiveFrame(FStartupPanel);
+  end
+  else if Assigned(ActiveFrame) then
     ActiveFrame.SetFocus
   else begin
     DCDebug('ActiveFrame = nil');
@@ -5162,6 +5173,8 @@ end;
 procedure TfrmMain.SetActiveFrame(FileView: TFileView);
 begin
   FileView.SetFocus;
+  if not FileView.Active then
+    FileView.Active := True;
   if (fspDirectAccess in FileView.FileSource.GetProperties) then
   begin
     if gTermWindow and (gTermWindowMode >= twmPerPanel) then
@@ -7373,6 +7386,9 @@ begin
     WindowState:= lastWindowState;
     BringToFront;
   end;
+{$IF DEFINED(DARWIN)}
+  Application.BringToFront;
+{$ENDIF}
 end;
 
 procedure TfrmMain.LoadTabs;
@@ -7392,13 +7408,18 @@ begin
     if (AConfig <> gConfig) then AConfig.Free;
   end;
 
-  if not CommandLineParams.ActivePanelSpecified then
+  if (not CommandLineParams.ActivePanelSpecified) and
+     (CommandLineParams.LeftPath[0] = #0) and
+     (CommandLineParams.RightPath[0] = #0) then
   begin
     CommandLineParams.ActivePanelSpecified:= True;
     CommandLineParams.ActiveRight:= gActiveRight;
   end;
 
   LoadTabsCommandLine(CommandLineParams);
+  FStartupPanel:= SelectedPanel;
+  FStartupPanelPending:= True;
+  FStartupFocusPending:= True;
 
   if gDelayLoadingTabs then
   begin
@@ -7430,8 +7451,10 @@ procedure TfrmMain.LoadTabsCommandLine(Params: TCommandLineParams);
           AFileView:= aNoteBook.ActivePage.FileView;
           if mbFileExists(aPath) then
           begin
-            if ChooseFileSource(AFileView, ExtractFileDir(aPath)) then
-              AFileView.SetActiveFilename(ExtractFileName(aPath));
+            if TFileSystemFileSource.ClassNameIs(AFileView.FileSource.ClassName) then
+              AFileView.SetCurrentPathInNewThread(ExtractFileDir(aPath), ExtractFileName(aPath))
+            else
+              AFileView.AddFileSourceInNewThread(TFileSystemFileSource.GetFileSource, aPath);
           end
           else
             ChooseFileSource(AFileView, aPath);
@@ -7454,7 +7477,11 @@ begin
       SetActiveFrame(fpRight)
     else
       SetActiveFrame(fpLeft);
-  end;
+  end
+  else if Params.LeftPath[0] <> #0 then
+    SetActiveFrame(fpLeft)
+  else if Params.RightPath[0] <> #0 then
+    SetActiveFrame(fpRight);
 
   //-- set path for active panel (if set)
   if ActiveFrame.NotebookPage is TFileViewPage then
@@ -7462,7 +7489,7 @@ begin
     LoadPanel((ActiveFrame.NotebookPage as TFileViewPage).Notebook, Params.ActivePanelPath);
   end;
 
-  ActiveFrame.SetFocus;
+  SetActiveFrame(SelectedPanel);
 end;
 
 procedure TfrmMain.AddTab(ANoteBook: TFileViewNotebook; aPath: String);
@@ -8461,6 +8488,11 @@ end;
 
 procedure TfrmMain.AppActivate(Sender: TObject);
 begin
+  if FStartupFocusPending then
+  begin
+    FStartupFocusPending := False;
+    SetActiveFrame(FStartupPanel);
+  end;
   if Assigned(FrameLeft) then
     FrameLeft.ReloadIfNeeded;
   if Assigned(FrameRight) then
