@@ -7527,12 +7527,12 @@ msgstr "Standardposition im Menü beim Speichern eines neuen ☆-Tabs:"
 #: tfrmoptionsterminal.edrunintermcloseparams.hint
 msgctxt "TFRMOPTIONSTERMINAL.EDRUNINTERMCLOSEPARAMS.HINT"
 msgid "{command} should normally be present here to reflect the command to be run in terminal"
-msgstr "{Befehl} sollte normalerweise hier vorhanden sein, um den Befehl wiederzugeben, der in der Terminalemulation ausgeführt werden soll"
+msgstr "{command} sollte normalerweise hier vorhanden sein, um den Befehl wiederzugeben, der in der Terminalemulation ausgeführt werden soll"
 
 #: tfrmoptionsterminal.edrunintermstayopenparams.hint
 msgctxt "TFRMOPTIONSTERMINAL.EDRUNINTERMSTAYOPENPARAMS.HINT"
 msgid "{command} should normally be present here to reflect the command to be run in terminal"
-msgstr "{Befehl} sollte normalerweise hier vorhanden sein, um den Befehl wiederzugeben, der in der Terminalemulation ausgeführt werden soll"
+msgstr "{command} sollte normalerweise hier vorhanden sein, um den Befehl wiederzugeben, der in der Terminalemulation ausgeführt werden soll"
 
 #: tfrmoptionsterminal.gbjustrunterminal.caption
 msgid "Command for just running terminal:"

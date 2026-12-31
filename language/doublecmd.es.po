@@ -7618,12 +7618,12 @@ msgstr "Posición predeterminada en el menú cuando guarde nuevas pestañas favo
 #: tfrmoptionsterminal.edrunintermcloseparams.hint
 msgctxt "TFRMOPTIONSTERMINAL.EDRUNINTERMCLOSEPARAMS.HINT"
 msgid "{command} should normally be present here to reflect the command to be run in terminal"
-msgstr "{comando] normalmente debería estar presente aquí para mostrar el comando a ejecutar en el terminal"
+msgstr "{command} normalmente debería estar presente aquí para mostrar el comando a ejecutar en el terminal"
 
 #: tfrmoptionsterminal.edrunintermstayopenparams.hint
 msgctxt "TFRMOPTIONSTERMINAL.EDRUNINTERMSTAYOPENPARAMS.HINT"
 msgid "{command} should normally be present here to reflect the command to be run in terminal"
-msgstr "{comando] normalmente debería estar presente aquí para mostrar el comando a ejecutar en el terminal"
+msgstr "{command} normalmente debería estar presente aquí para mostrar el comando a ejecutar en el terminal"
 
 #: tfrmoptionsterminal.gbjustrunterminal.caption
 msgid "Command for just running terminal:"

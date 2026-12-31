@@ -157,7 +157,6 @@ type
     procedure SetURIInNewThread(const uri: String);
     procedure GoToHistoryIndexInNewThread(aFileSourceIndex, aPathIndex: Integer);
     procedure SetActiveFileInMainThread(aFilePath: String);
-    procedure SetCurrentPathCallback(const objParam: TObject);
   private
     {en
        History of viewed paths and file sources.
@@ -456,6 +455,7 @@ type
     function Clone({%H-}NewParent: TWinControl): TFileView; virtual;
     procedure CloneTo(AFileView: TFileView); virtual;
 
+    procedure CloseQuery(Sender: TObject; var CanClose: Boolean);
     function isLoadProcessing: Boolean; inline;
     function isCreateWorkerWorking: Boolean; inline;
 
@@ -696,6 +696,20 @@ uses
 const
   MinimumReloadInterval  = 1000; // 1 second
 
+procedure TFileView.CloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  // first, check whether it is currently in the "loading" state
+  CanClose:= NOT self.isLoadProcessing;
+  if NOT CanClose then
+    Exit;
+
+  // then, if the request comes from Application, it implies quitting from entire DC;
+  // all resources will be destroyed, so it is necessary to check whether any workers
+  // are still working.
+  if Sender is TApplication then
+    CanClose:= GetCurrentWorkType = fvwtNone;
+end;
+
 function TFileView.isLoadProcessing: Boolean;
 begin
   Result:= FLoadProcessState <> lpsNotLoading;
@@ -872,8 +886,6 @@ begin
   param.isNewLoading:= isNewLoading;
 
   task:= TBGTask.Create(self, @self.callSetCurrentPathFromNewThread, param);
-  if ActiveFileName <> EmptyStr then
-    task.onFinishedUIWithData:= @self.SetCurrentPathCallback;
   task.forceCurrentThread:= NOT gListFilesInThread;
   BGManager.background(task);
 end;
@@ -883,16 +895,10 @@ var
   param: TSetCurrentPathParam absolute objParam;
 begin
   self.SetCurrentPath(param.NewPath);
+  if param.ActiveFileName <> EmptyStr then
+    TMTCoordinator.ui(TThreadStringParamMethod(@self.SetActiveFilename), param.ActiveFileName);
   if param.isNewLoading then
     self.endLoadProcess;
-end;
-
-procedure TFileView.SetCurrentPathCallback(const objParam: TObject);
-var
-  param: TSetCurrentPathParam absolute objParam;
-begin
-  if param.ActiveFileName <> EmptyStr then
-    self.SetActiveFilename(param.ActiveFileName);
 end;
 
 type
