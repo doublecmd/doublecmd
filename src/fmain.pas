@@ -7489,7 +7489,7 @@ end;
 {$IF DEFINED(DARWIN)}
 procedure TfrmMain.AppDropFiles(Sender: TObject; const FileNames: array of String);
 var
-  aPath: String;
+  aPath, aDir, aFileName: String;
   AFileView: TFileView;
 begin
   if Length(FileNames) = 0 then Exit;
@@ -7502,18 +7502,26 @@ begin
   DCDebug('AppDropFiles: ', aPath);
   RestoreWindow;
   Application.BringToFront;
+
+  if mbFileExists(aPath) then
+  begin
+    aDir := ExtractFileDir(aPath);
+    aFileName := ExtractFileName(aPath);
+  end
+  else
+  begin
+    aDir := aPath;
+    aFileName := EmptyStr;
+  end;
+
+  // Match OnNSServiceOpenWithNewTab(): open in a new tab in the right-side panel
+  AddTab(nbRight, aDir);
+  SetActiveFrame(fpRight);
   AFileView := ActiveFrame;
   if Assigned(AFileView) then
   begin
-    if mbFileExists(aPath) then
-    begin
-      if TFileSystemFileSource.ClassNameIs(AFileView.FileSource.ClassName) then
-        AFileView.SetCurrentPathInNewThread(ExtractFileDir(aPath), ExtractFileName(aPath))
-      else
-        AFileView.AddFileSourceInNewThread(TFileSystemFileSource.GetFileSource, aPath);
-    end
-    else
-      ChooseFileSource(AFileView, aPath);
+    if Length(aFileName) > 0 then
+      AFileView.SetCurrentPathInNewThread(aDir, aFileName);
     AFileView.SetFocus;
   end;
 end;
