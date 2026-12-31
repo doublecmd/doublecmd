@@ -169,6 +169,9 @@ type
   public
     constructor Create(ParentControl: TWinControl;
                        NotebookSide: TFilePanelSelect); reintroduce;
+
+    procedure CloseQuery(Sender: TObject; var CanClose: Boolean);
+
 {$IFDEF LCLWIN32}
     {en
        Removes the rectangle of the pages contents from erasing background to reduce flickering.
@@ -495,6 +498,18 @@ begin
   // not where pages contents start (after applying TCM_ADJUSTRECT).
   //DoubleBuffered := True;
   {$ENDIF}
+end;
+
+procedure TFileViewNotebook.CloseQuery(Sender: TObject; var CanClose: Boolean);
+var
+  i: Integer;
+begin
+  for i:= 0 to self.PageCount-1 do
+  begin
+    TFileViewPage(self.Pages[i]).CloseQuery(Sender, CanClose);
+    if CanClose = False then
+      Exit;
+  end;
 end;
 
 function TFileViewNotebook.GetActivePage: TFileViewPage;

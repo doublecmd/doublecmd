@@ -698,7 +698,16 @@ const
 
 procedure TFileView.CloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
+  // first, check whether it is currently in the "loading" state
   CanClose:= NOT self.isLoadProcessing;
+  if NOT CanClose then
+    Exit;
+
+  // then, if the request comes from Application, it implies quitting from entire DC;
+  // all resources will be destroyed, so it is necessary to check whether any workers
+  // are still working.
+  if Sender is TApplication then
+    CanClose:= GetCurrentWorkType = fvwtNone;
 end;
 
 function TFileView.isLoadProcessing: Boolean;

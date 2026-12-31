@@ -1913,6 +1913,14 @@ begin
 end;
 
 procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: boolean);
+  function allTabsCanClose: Boolean;
+  begin
+    nbLeft.CloseQuery(Application, Result);
+    if NOT Result then
+      Exit;
+    nbRight.CloseQuery(Application, Result);
+  end;
+
 var
   Index: Integer;
   AForm: TfrmEditor;
@@ -1922,6 +1930,11 @@ begin
     CanClose := MessageDlg(rsMsgFileOperationsActive,
       rsMsgFileOperationsActiveLong + LineEnding + rsMsgConfirmQuit,
       mtConfirmation, [mbYes, mbNo], 0, mbNo) = mrYes;
+  end
+  else if NOT allTabsCanClose then
+  begin
+    CanClose:= False;
+    msgWarning(nil, rsMsgFileOperationsActiveLong);
   end
   else if gConfirmQuit then
   begin
