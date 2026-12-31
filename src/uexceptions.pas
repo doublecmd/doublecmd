@@ -22,23 +22,8 @@ implementation
 
 uses
   Forms, Controls, Dialogs, LCLProc, LCLStrConsts, syncobjs,
-  uDebug, uLng, uGlobs, uDCVersion, DCOSUtils, LazUTF8, DCConvertEncoding;
-
-type
-  THandleException = class
-  private
-    FHandleExceptionLock: TCriticalSection;
-    FHandleExceptionMessage: String;
-    FHandleExceptionBackTrace: String;
-    procedure ShowException;
-  public
-    constructor Create; reintroduce;
-    destructor Destroy; override;
-    procedure HandleException(e: Exception; AThread: TThread = nil);
-  end;
-
-var
-  HandleExceptionObj: THandleException;
+  uThreadCoordinator, uDebug, uLng, uGlobs, uDCVersion, DCOSUtils, LazUTF8, DCConvertEncoding,
+  fDialogBox;
 
 function ExceptionToString: String;
 var
@@ -85,6 +70,7 @@ begin
                  ' ---------------');
       WriteLn(f, '| DC v', dcVersion, ' Rev. ', dcRevision,
                  ' -- ', TargetCPU + '-' + TargetOS + '-' + TargetWS);
+      WriteLn(f, '| Free Pascal ', fpcVersion, ', Lazarus ', dcLazVersion);
       if WSVersion <> EmptyStr then
         Write(f, '| ', OSVersion, ' -- ', WSVersion)
       else
@@ -146,7 +132,7 @@ begin
   begin
     DisableIdleHandler;
     try
-      MsgResult := MessageDlg(
+      MsgResult := TMessageDlgInMT.MessageDlg(
         Application.Title + ' - ' + rsMtError,
         rsMtError + ':' + LineEnding + Msg + LineEnding + LineEnding +
         Format(rsUnhandledExceptionMessage,
@@ -168,65 +154,18 @@ end;
 
 procedure ShowException(e: Exception);
 begin
-  MessageDlg(Application.Title, rsMsgLogError + LineEnding + e.Message, mtError, [mbOK], 0);
+  TMessageDlgInMT.MessageDlg(Application.Title, rsMsgLogError + LineEnding + e.Message, mtError, [mbOK], 0, mbOK);
 end;
 
 procedure HandleException(e: Exception; AThread: TThread);
-begin
-  HandleExceptionObj.HandleException(e, AThread);
-end;
-
-constructor THandleException.Create;
-begin
-  FHandleExceptionLock := TCriticalSection.Create;
-end;
-
-destructor THandleException.Destroy;
-begin
-  inherited;
-  FreeAndNil(FHandleExceptionLock);
-end;
-
-procedure THandleException.HandleException(e: Exception; AThread: TThread);
 var
   BackTrace: String;
 begin
-  if MainThreadID = GetCurrentThreadId then
-  begin
-    BackTrace := ExceptionToString;
-    DCDebug(BackTrace);
-    WriteExceptionToErrorFile(BackTrace);
-    ShowExceptionDialog(e.Message);
-  end
-  else
-  begin
-    FHandleExceptionLock.Acquire;
-    try
-      FHandleExceptionMessage := e.Message;
-      FHandleExceptionBackTrace := ExceptionToString;
-
-      if FHandleExceptionBackTrace <> EmptyStr then
-        DCDebug(FHandleExceptionBackTrace);
-
-      TThread.Synchronize(AThread, @ShowException);
-
-    finally
-      FHandleExceptionLock.Release;
-    end;
-  end;
+  BackTrace := ExceptionToString;
+  DCDebug(BackTrace);
+  TMTCoordinator.ui(@WriteExceptionToErrorFile, BackTrace);
+  ShowExceptionDialog(e.Message);
 end;
-
-procedure THandleException.ShowException;
-begin
-  WriteExceptionToErrorFile(FHandleExceptionBackTrace);
-  ShowExceptionDialog(FHandleExceptionMessage);
-end;
-
-initialization
-  HandleExceptionObj := THandleException.Create;
-
-finalization
-  FreeAndNil(HandleExceptionObj);
 
 end.
 

@@ -14,6 +14,9 @@ type
 
   TFileViewHeader = class(TPanel, IKASPathEditMate)
   private
+    FActiveFileAtLoadProcessFinished: String;
+    procedure callSetActiveFileAtLoadProcessFinished;
+  private
     FFileView: TFileView;
     FAddressLabel: TPathLabel;
     FPathLabel: TPathLabel;
@@ -96,7 +99,7 @@ implementation
 uses
   LCLType, Graphics, uDCUtils, DCOSUtils, DCStrUtils, uKeyboard,
   fMain, uFileSourceUtil, uGlobs, uPixMapManager, uLng, uFileFunctions,
-  uArchiveFileSource, uFileViewWithPanels, uVfsModule;
+  uFileSource, uArchiveFileSource, uFileViewWithPanels, uVfsModule;
 
 const
   SortingImageIndex: array[TSortDirection] of Integer = (-1, 0, 1);
@@ -106,6 +109,12 @@ const
 procedure TFileViewHeader.PathEditExit(Sender: TObject);
 begin
   FPathEdit.Visible := False;
+end;
+
+procedure TFileViewHeader.callSetActiveFileAtLoadProcessFinished;
+begin
+  FFileView.SetActiveFileInMainThread(FActiveFileAtLoadProcessFinished);
+  FActiveFileAtLoadProcessFinished:= EmptyStr;
 end;
 
 procedure TFileViewHeader.PathLabelClick(Sender: TObject);
@@ -119,14 +128,12 @@ begin
     // User clicked on a subdirectory of the path.
     walkPath := FFileView.CurrentPath;
     selectedDir := FPathLabel.SelectedDir;
-    FFileView.CurrentPath := selectedDir;
-
     while (Length(walkPath) > Length(selectedDir) + 1) do
     begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-    FFileView.SetActiveFile(dirNameToSelect);
+    FFileView.SetCurrentPathInNewThread(selectedDir, dirNameToSelect);
   end
   else
     tmViewHistoryMenu.Enabled:=TRUE; //Let's start timer. If it's a double-click, we'll abort timer otherwise we'll show history as before but 250ms later.
@@ -209,7 +216,7 @@ begin
       dirNameToSelect := ExtractFileName(ExcludeTrailingPathDelimiter(walkPath));
       walkPath := FFileView.FileSource.GetParentDir(walkPath);
     end;
-    FFileView.SetActiveFile(dirNameToSelect);
+    FFileView.SetActiveFilename(dirNameToSelect);
   end;
 end;
 
@@ -251,23 +258,10 @@ end;
 procedure TFileViewHeader.onKeyRETURN(Sender: TObject);
 var
   NewPath: String;
-  AClass: TFileSourceClass;
 begin
   NewPath:= ReplaceEnvVars(ReplaceTilde(FPathEdit.Text));
   NewPath:= mbExpandFileName(Trim(NewPath));
-  AClass:= gVfsModuleList.GetFileSource(NewPath);
-
-  // Check file name on the local file system only
-  if not ((AClass = nil) and mbFileExists(NewPath)) then
-  begin
-    if not ChooseFileSource(FFileView, NewPath, True) then
-      Exit;
-  end
-  else begin
-    if not ChooseFileSource(FFileView, ExtractFileDir(NewPath)) then
-      Exit;
-    FFileView.SetActiveFile(ExtractFileName(NewPath));
-  end;
+  FFileView.SetURIInNewThread(NewPath);
   FPathEdit.Visible := False;
   FFileView.SetFocus;
 end;

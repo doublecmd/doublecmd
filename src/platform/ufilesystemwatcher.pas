@@ -264,12 +264,13 @@ type
 
 var
   FileSystemWatcher: TFileSystemWatcherImpl = nil;
+  // Panels are loaded in several threads at once: without the lock two of them
+  // could create a watcher each, and one panel did not get its events.
+  FileSystemWatcherLock: syncobjs.TCriticalSection;
 
 procedure SyncDoWatcherEvent; inline;
 begin
-  // if Main Thread terminated, Synchronize() will never return
-  if not Application.Terminated then
-    FileSystemWatcher.Synchronize( @FileSystemWatcher.DoWatcherEvent );
+  FileSystemWatcher.DoWatcherEvent;
 end;
 
 { TFileSystemWatcher }
@@ -301,40 +302,58 @@ class function TFileSystemWatcher.AddWatch(aWatchPath: String;
                                            aWatcherEvent: TFSWatcherEvent;
                                            UserData: Pointer = nil): Boolean;
 begin
-  CreateFileSystemWatcher;
-  if Assigned(FileSystemWatcher) then
-    Result := FileSystemWatcher.AddWatch(aWatchPath, aWatchFilter, aWatcherEvent, UserData)
-  else
-    Result := False;
+  FileSystemWatcherLock.Acquire;
+  try
+    CreateFileSystemWatcher;
+    if Assigned(FileSystemWatcher) then
+      Result := FileSystemWatcher.AddWatch(aWatchPath, aWatchFilter, aWatcherEvent, UserData)
+    else
+      Result := False;
+  finally
+    FileSystemWatcherLock.Release;
+  end;
 end;
 
 class procedure TFileSystemWatcher.RemoveWatch(aWatchPath: String;
                                                aWatcherEvent: TFSWatcherEvent);
 begin
-  if Assigned(FileSystemWatcher) then
-  begin
-    FileSystemWatcher.RemoveWatch(aWatchPath, aWatcherEvent);
-    if FileSystemWatcher.WatchersCount = 0 then
-      DestroyFileSystemWatcher;
+  FileSystemWatcherLock.Acquire;
+  try
+    if Assigned(FileSystemWatcher) then
+    begin
+      FileSystemWatcher.RemoveWatch(aWatchPath, aWatcherEvent);
+      if FileSystemWatcher.WatchersCount = 0 then
+        DestroyFileSystemWatcher;
+    end;
+  finally
+    FileSystemWatcherLock.Release;
   end;
 end;
 
 class procedure TFileSystemWatcher.RemoveWatch(aWatcherEvent: TFSWatcherEvent);
 begin
-  if Assigned(FileSystemWatcher) then
-  begin
-    FileSystemWatcher.RemoveWatch(aWatcherEvent);
-    if FileSystemWatcher.WatchersCount = 0 then
-      DestroyFileSystemWatcher;
+  FileSystemWatcherLock.Acquire;
+  try
+    if Assigned(FileSystemWatcher) then
+    begin
+      FileSystemWatcher.RemoveWatch(aWatcherEvent);
+      if FileSystemWatcher.WatchersCount = 0 then
+        DestroyFileSystemWatcher;
+    end;
+  finally
+    FileSystemWatcherLock.Release;
   end;
 end;
 
 {$IFDEF DARWIN}
 class procedure TFileSystemWatcher.UpdateWatch;
 begin
-  if Assigned(FileSystemWatcher) then
-  begin
-    FileSystemWatcher.UpdateWatch;
+  FileSystemWatcherLock.Acquire;
+  try
+    if Assigned(FileSystemWatcher) then
+      FileSystemWatcher.UpdateWatch;
+  finally
+    FileSystemWatcherLock.Release;
   end;
 end;
 {$ENDIF}
@@ -1745,8 +1764,12 @@ end;
 
 {$ENDIF}
 
+initialization
+  FileSystemWatcherLock := syncobjs.TCriticalSection.Create;
+
 finalization
   TFileSystemWatcher.DestroyFileSystemWatcher;
+  FreeAndNil(FileSystemWatcherLock);
 
 end.
 

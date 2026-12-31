@@ -19,16 +19,13 @@ function ContentGetValue(FileName, FieldIndex, UnitIndex, flags)
   end
 
   if (UnitIndex == 0) then
-    local f = io.popen ("odt2txt " .. FileName, 'r')
+    local f,s = SysUtils.RunCommand("odt2txt", FileName)
 
     if not f then
       return nil;
     end
 
-    local ss = f:read("*a")
-    f:close()
-
-    return ss;
+    return s;
   end;
 
   return nil;

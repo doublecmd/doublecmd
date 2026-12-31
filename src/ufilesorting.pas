@@ -440,7 +440,9 @@ var
   begin
     Result:= f.IsDirectory or f.IsLinkToDirectory;
     {$IFDEF DARWIN}
-    if f.MacOSSpecificProperty.IsPackage then
+    // Only folders can be packages: asking a file costs a Finder/File Provider
+    // lookup (NSURL resource values), for every file when sorting a flat view
+    if Result and f.MacOSSpecificProperty.IsPackage then
       Result:= False;
     {$ENDIF}
   end;
@@ -463,7 +465,7 @@ begin
   else if (gSortFolderMode <> sfmSortNameShowFirst) then
     Result := 0
   else
-    Result := CompareStrings(item1.Name, item2.Name, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+    Result := CompareStringsWithGlobalSetting(item1.Name, item2.Name);
 end;
 
 function ICompareByName(item1, item2: TDisplayFile; bSortNegative: Boolean):Integer;
@@ -473,7 +475,7 @@ var
 begin
   name1:= item1.DisplayName;
   name2:= item2.DisplayName;
-  Result := CompareStrings(name1, name2, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+  Result := CompareStringsWithGlobalSetting(name1, name2);
 
   if bSortNegative then
     Result := -Result;
@@ -490,7 +492,7 @@ begin
   end
   else
   begin
-    Result := CompareStrings(displayFile1.DisplayNameNoExt, displayFile2.DisplayNameNoExt, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+    Result := CompareStringsWithGlobalSetting(displayFile1.DisplayNameNoExt, displayFile2.DisplayNameNoExt);
 
     if bSortNegative then
       Result := -Result;
@@ -499,7 +501,7 @@ end;
 
 function ICompareByExt(item1, item2: TFile; bSortNegative: Boolean):Integer;
 begin
-  Result := CompareStrings(item1.Extension, item2.Extension, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+  Result := CompareStringsWithGlobalSetting(item1.Extension, item2.Extension);
 
   if bSortNegative then
     Result := -Result;
@@ -567,7 +569,7 @@ end;
 function ICompareByVariant(Value1, Value2: Variant; bSortNegative: Boolean):Integer;
 begin
   if VarIsType(Value1, varString) then
-    Result := CompareStrings(Value1, Value2, gSortNatural, gSortSpecial, gSortCaseSensitivity)
+    Result := CompareStringsWithGlobalSetting(Value1, Value2)
   else if Value1 = Value2 then
     Exit(0)
   else
@@ -681,7 +683,7 @@ begin
         Result := ICompareByAttr(File1, File2, bNegative);
       fsfPath:
         begin
-          Result := CompareStrings(File1.Path, File2.Path, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+          Result := CompareStringsWithGlobalSetting(File1.Path, File2.Path);
           if bNegative then Result := -Result;
         end;
       fsfGroup:
@@ -716,8 +718,7 @@ begin
                                  bNegative);
       fsfLinkTo:
         begin
-          Result := CompareStrings(File1.LinkProperty.LinkTo, File2.LinkProperty.LinkTo, 
-                                   gSortNatural, gSortSpecial, gSortCaseSensitivity);
+          Result := CompareStringsWithGlobalSetting(File1.LinkProperty.LinkTo, File2.LinkProperty.LinkTo);
           if bNegative then Result := -Result;
         end;
       fsfNameNoExtension:

@@ -41,7 +41,11 @@ unit SynHighlighterYAML;
 interface
 
 uses
-  SysUtils, Classes, Graphics, SynEditHighlighter, SynEditTypes;
+  SysUtils, Classes, Graphics, SynEditHighlighter, SynEditTypes, LCLVersion
+{$IF DEFINED(LCL_VER_499)}
+  , LazEditHighlighter
+{$ENDIF}
+  ;
 
 const
   rsUnknown = 0;
@@ -74,6 +78,10 @@ type
 
   PIdentFuncTableFunc = ^TIdentFuncTableFunc;
   TIdentFuncTableFunc = function (Index: Integer): TtkTokenKind of object;
+
+{$if lcl_fullversion >= 5990000}
+  TSynHighlighterAttributes = TLazEditHighlighterAttributes;
+{$endif}
 
 type
 
@@ -124,6 +132,9 @@ type
     function GetSampleSource: String; override;
     function IsFilterStored: Boolean; override;
     function GetIdentChars: TSynIdentChars; override;
+{$if lcl_fullversion >= 4990000}
+    function GetInitialDefaultFileFilterMask: String; override;
+{$endif}
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -213,13 +224,19 @@ end;
 procedure TSynYAMLSyn.StringProc1;
 begin
   fTokenID := tkString;
-  while not IsLineEnd(Run) do begin
-    if FLine[Run] = '"' then begin
+  while not IsLineEnd(Run) do
+  begin
+    if FLine[Run] = '"' then
+    begin
       Inc(Run);
       LongRec(fRange).Lo := rsUnknown;
       Exit;
-    end else if FLine[Run] = '\' then
-      Inc(Run);
+    end;
+    if FLine[Run] = '\' then
+    begin
+      if FLine[Run + 1] = '"' then
+        Inc(Run);
+    end;
     Inc(Run)
   end;
   LongRec(fRange).Lo := rsString1;
@@ -437,7 +454,9 @@ begin
   AddAttribute(fErrorAttri);
 
   SetAttributesOnChange(@DefHighlightChange);
+{$if lcl_fullversion < 4990000}
   fDefaultFilter := SYNS_FilterYAML;
+{$endif}
   LongRec(fRange).Lo := rsUnknown;
 
   // for coloring doc comment background
@@ -694,6 +713,13 @@ function TSynYAMLSyn.GetIdentChars: TSynIdentChars;
 begin
   Result:= ['_', '0'..'9', 'a'..'z', 'A'..'Z'];
 end;
+
+{$if lcl_fullversion >= 4990000}
+function TSynYAMLSyn.GetInitialDefaultFileFilterMask: String;
+begin
+  Result:= SYNS_FilterYAML;
+end;
+{$endif}
 
 class function TSynYAMLSyn.GetLanguageName: string;
 begin

@@ -19,6 +19,12 @@ type
   TFileSourceConnection = class;
   IFileSource = interface;
 
+  {$scopedEnums on}
+  TFileSourceExistsOption = (needFile, needDir);
+  TFileSourceExistsOptions = set of TFileSourceExistsOption;
+  TFileSourceExistsResult = (exists, notExist, notSupported);
+  {$scopedEnums off}
+
   TFileSourceConsultResult = ( fscrSuccess, fscrNotImplemented, fscrNotSupported, fscrCancel );
 
   {$scopedEnums on}
@@ -111,6 +117,11 @@ type
 
   TFileSourceEventListener = procedure(var params: TFileSourceEventParams) of object;
 
+  TFileSourceDescriber = class
+    function tabCaption(const fs: IFileSource; const path: String): String; virtual; abstract;
+    function tabHint(const fs: IFileSource; const path: String): String; virtual; abstract;
+  end;
+
   { IFileSource }
 
   IFileSource = interface(IInterface)
@@ -119,6 +130,7 @@ type
     function GetWatcher: TFileSourceWatcher;
     function GetProcessor: TFileSourceProcessor;
     function GetUIHandler: TFileSourceUIHandler;
+    function GetDescriber: TFileSourceDescriber;
 
     function Equals(aFileSource: IFileSource): Boolean;
     function IsInterface(InterfaceGuid: TGuid): Boolean;
@@ -199,7 +211,7 @@ type
     procedure AddSearchPath( const startPath: String; paths: TStringList );
 
     function CreateDirectory(const Path: String): Boolean;
-    function FileSystemEntryExists(const Path: String): Boolean;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
     function GetDefaultView(out DefaultView: TFileSourceFields): Boolean;
     function QueryContextMenu(AFiles: TFiles; var AMenu: TPopupMenu): Boolean;
 
@@ -317,6 +329,7 @@ type
     function GetWatcher: TFileSourceWatcher; virtual;
     function GetProcessor: TFileSourceProcessor; virtual;
     function GetUIHandler: TFileSourceUIHandler; virtual;
+    function GetDescriber: TFileSourceDescriber; virtual;
 
     function Equals(aFileSource: IFileSource): Boolean; overload;
     function IsInterface(InterfaceGuid: TGuid): Boolean;
@@ -405,7 +418,7 @@ type
     function GetFileSystem: String; virtual;
 
     function CreateDirectory(const Path: String): Boolean; virtual;
-    function FileSystemEntryExists(const Path: String): Boolean; virtual;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; virtual;
 
     function GetCustomIcon(aFile: TFile; AIconSize: Integer; out AIcon: TBitmap): PtrInt; virtual; overload;
     function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; virtual; overload;
@@ -505,8 +518,40 @@ implementation
 uses
   uDebug, uFileSourceManager, uFileSourceListOperation, uLng, LazFileUtils;
 
+type
+  
+  { TDefaultFileSourceDescriber }
+
+  TDefaultFileSourceDescriber = class( TFileSourceDescriber )
+    function tabCaption(const fs: IFileSource; const path: String): String; override;
+    function tabHint(const fs: IFileSource; const path: String): String; override;
+  end;
+
 var
   defaultFileSourceWatcher: TFileSourceWatcher;
+  defaultFileSourceDescriber: TFileSourceDescriber;
+
+{ TDefaultFileSourceDescriber }
+
+function TDefaultFileSourceDescriber.tabCaption(
+  const fs: IFileSource;
+  const path: String ): String;
+begin
+  if fs.FileSystem <> EmptyStr then begin
+    if fs.IsPathAtRoot(path) then
+      Result:= fs.FileSystem
+    else
+      Result:= fs.FileSystem + ': ' + GetLastDir( path );
+  end else
+    Result:= GetLastDir( path );
+end;
+
+function TDefaultFileSourceDescriber.tabHint(
+  const fs: IFileSource;
+  const path: String ): String;
+begin
+  Result:= ExcludeBackPathDelimiter( fs.CurrentAddress + path );
+end;
 
 { TFileSource }
 
@@ -604,6 +649,11 @@ begin
   Result:= nil;
 end;
 
+function TFileSource.GetDescriber: TFileSourceDescriber;
+begin
+  Result:= defaultFileSourceDescriber;
+end;
+
 function TFileSource.Equals(aFileSource: IFileSource): Boolean;
 begin
   // Both interface variables must be brought to the same interface.
@@ -692,6 +742,7 @@ end;
 
 function TFileSource.IsPathAtRoot(Path: String): Boolean;
 begin
+  Path:= IncludeTrailingPathDelimiter(Path);
   Result := (Path = GetRootDir(Path));
 end;
 
@@ -734,9 +785,11 @@ begin
   Result := False;
 end;
 
-function TFileSource.FileSystemEntryExists(const Path: String): Boolean;
+function TFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
 begin
-  Result := True;
+  Result := TFileSourceExistsResult.notSupported;
 end;
 
 function TFileSource.GetCustomIcon(aFile: TFile; AIconSize: Integer; out
@@ -881,8 +934,11 @@ begin
 end;
 
 function TFileSource.CreateFileObject(const APath: String): TFile;
+var
+  realPath: String;
 begin
-  Result := CreateFile(APath);
+  realPath:= self.GetRealPath( APath );
+  Result := CreateFile( realPath );
 end;
 
 procedure TFileSource.RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String);
@@ -1256,8 +1312,10 @@ end;
 
 initialization
   defaultFileSourceWatcher:= TDefaultFileSourceWatcher.Create;
+  defaultFileSourceDescriber:= TDefaultFileSourceDescriber.Create;
 
 finalization
+  FreeAndNil( defaultFileSourceDescriber );
   FreeAndNil( defaultFileSourceWatcher );
 
 end.

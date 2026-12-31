@@ -70,7 +70,7 @@ type
    // - arguments (instead of calling cm_... functions, in which case
    // parameters would have to be converted to and from strings).
    //
-   procedure DoOpenVirtualFileSystemList(Panel: TFileView);
+   procedure DoOpenVirtualFileSystemList(const plugin:String; const Panel: TFileView);
    procedure DoPanelsSplitterPerPos(SplitPos: Integer);
    procedure DoUpdateFileView(AFileView: TFileView; {%H-}UserData: Pointer);
    procedure DoCloseTab(Notebook: TFileViewNotebook; PageIndex: Integer);
@@ -732,11 +732,11 @@ begin
   TFileViewNotebook(FTabsMenu.PopupComponent).ActivateTabByIndex(MenuItem.Tag);
 end;
 
-procedure TMainCommands.DoOpenVirtualFileSystemList(Panel: TFileView);
+procedure TMainCommands.DoOpenVirtualFileSystemList(const plugin:String; const Panel: TFileView);
 var
   FileSource: IFileSource;
 begin
-  FileSource:= TVfsFileSource.Create(gWFXPlugins);
+  FileSource:= FindVfsPluginFileSource(plugin);
   if Assigned(FileSource) then
   begin
     Panel.AddFileSource(FileSource, FileSource.GetRootDir);
@@ -881,7 +881,7 @@ begin
           else if not ChooseFileSource(TargetPage.FileView, TargetPage.FileView.FileSource, aFile) then
             begin
               ChooseFileSource(TargetPage.FileView, aFile.Path);
-              TargetPage.FileView.SetActiveFile(aFile.Name);
+              TargetPage.FileView.SetActiveFilename(aFile.Name);
             end;
         end
       else if aFile.IsDirectory or aFile.IsLinkToDirectory then
@@ -901,6 +901,11 @@ begin
       end
       else
       begin
+        if FileIsLinkToFolder(aFile.FullPath, NewPath) then
+        begin
+          TargetPage.FileView.AddFileSource(SourcePage.FileView.FileSource, NewPath);
+        end
+        else
         // Change file source, if the file under cursor can be opened as another file source.
         try
           if not ChooseFileSource(TargetPage.FileView, SourcePage.FileView.FileSource, aFile) then
@@ -915,7 +920,7 @@ begin
             end;
             TargetPage.FileView.AddFileSource(SourcePage.FileView.FileSource, aFile.Path);
           end;
-          TargetPage.FileView.SetActiveFile(aFile.Name);
+          TargetPage.FileView.SetActiveFilename(aFile.Name);
         except
           on e: EFileSourceException do
             MessageDlg('Error', e.Message, mtError, [mbOK], 0);
@@ -1208,7 +1213,7 @@ begin
           if not mbCompareFileNames(AFileView.CurrentPath, AFile.Path) then
           begin
             AFileView.CurrentPath:= AFile.Path;
-            AFileView.SetActiveFile(AFile.Name);
+            AFileView.SetActiveFilename(AFile.Name);
           end;
         end;
         AFile.Free;
@@ -1249,14 +1254,14 @@ var
   AFile: TFile;
   AFiles: TFiles;
   AFileView: TFileView;
-  AFlatView: ISearchResultFileSource;
+  AFlatView: TFlatViewFileSource;
 begin
   AFileView:= frmMain.ActiveFrame;
   AFileSource:= AFileView.FileSource;
   if AFileView.FlatView then
   begin
     AFileView.FlatView := False;
-    if AFileSource.IsInterface(ISearchResultFileSource) then
+    if AFileSource.IsInterface(IFlatViewFileSource) then
       AFileView.ChangePathToParent(True)
     else
       AFileView.Reload;
@@ -1282,7 +1287,7 @@ begin
   AFiles.Free;
 
   // Create search result file source.
-  AFlatView := TFlatViewFileSource.Create;
+  AFlatView := TFlatViewFileSource.Create(AFileView.CurrentPath);
   AFlatView.AddList(AFileList, AFileSource);
 
   AFileView.AddFileSource(AFlatView, AFileView.CurrentPath);
@@ -1338,7 +1343,7 @@ begin
       NewPage := OpenArchive(aFile)
     else begin
       NewPage := OpenTab(aFile.Path);
-      NewPage.FileView.SetActiveFile(aFile.Name);
+      NewPage.FileView.SetActiveFilename(aFile.Name);
     end;
   finally
     FreeAndNil(aFile);
@@ -1469,18 +1474,10 @@ end;
 procedure TMainCommands.cm_OpenVirtualFileSystemList(const Params: array of string);
 var
   plugin: String;
-  f: TFile;
 begin
-  DoOpenVirtualFileSystemList(frmMain.ActiveFrame);
-  if NOT GetParamValue(Params, 'plugin', plugin) then
-    Exit;
-  if plugin.IsEmpty then
-    Exit;
-
-  f:= TFile.Create(EmptyStr);
-  f.Name:= plugin;
-  ChooseFileSource(frmMain.ActiveFrame, frmMain.ActiveFrame.FileSource, f );
-  f.Free;
+  plugin := EmptyStr;
+  GetParamValue(Params, 'plugin', plugin);
+  DoOpenVirtualFileSystemList(plugin, frmMain.ActiveFrame);
 end;
 
 //------------------------------------------------------
@@ -2257,90 +2254,80 @@ begin
   end;
 end;
 
-procedure TMainCommands.cm_BriefView(const Params: array of string);
+procedure DoBriefView(WorkingFileView: TFileView; WorkingNotebook: TFileViewNotebook);
 var
   aFileView: TFileView;
 begin
+  if (WorkingFileView is TColumnsFileView) then
+  begin
+    // Save current file view type
+    WorkingNotebook.ActivePage.BackupViewClass := TFileViewClass(WorkingFileView.ClassType);
+    // Save current columns set name
+    WorkingNotebook.ActivePage.BackupColumnSet:= TColumnsFileView(WorkingFileView).ActiveColm;
+  end;
+  aFileView:= TBriefFileView.Create(WorkingNotebook.ActivePage, WorkingFileView);
+  WorkingNotebook.ActivePage.FileView:= aFileView;
+end;
+
+procedure TMainCommands.cm_BriefView(const Params: array of string);
+begin
   with frmMain do
   begin
-    aFileView:= TBriefFileView.Create(ActiveNotebook.ActivePage, ActiveFrame);
-    ActiveNotebook.ActivePage.FileView:= aFileView;
+    DoBriefView(ActiveFrame, ActiveNotebook);
     ActiveFrame.SetFocus;
   end;
 end;
 
 procedure TMainCommands.cm_LeftBriefView(const Params: array of string);
-var
-  aFileView: TFileView;
 begin
-  with frmMain do
-  begin
-    aFileView:= TBriefFileView.Create(LeftTabs.ActivePage, FrameLeft);
-    LeftTabs.ActivePage.FileView:= aFileView;
-  end;
+  with frmMain do DoBriefView(FrameLeft, LeftTabs);
 end;
 
 procedure TMainCommands.cm_RightBriefView(const Params: array of string);
+begin
+  with frmMain do DoBriefView(FrameRight, RightTabs);
+end;
+
+function DoColumnsView(const Params: array of string; WorkingFileView: TFileView; WorkingNotebook: TFileViewNotebook): Boolean;
 var
+  AParam: String;
   aFileView: TFileView;
 begin
-  with frmMain do
+  GetParamValue(Params, 'columnset', AParam);
+  if (WorkingFileView is TColumnsFileView) then
   begin
-    aFileView:= TBriefFileView.Create(RightTabs.ActivePage, FrameRight);
-    RightTabs.ActivePage.FileView:= aFileView;
+    Result:= False;
+    TColumnsFileView(WorkingFileView).SetColumnSet(AParam)
+  end
+  else begin
+    if (Length(AParam) = 0) and (WorkingNotebook.ActivePage.BackupViewClass = TColumnsFileView) then
+    begin
+      WorkingNotebook.ActivePage.BackupViewClass:= nil;
+      AParam:= WorkingNotebook.ActivePage.BackupColumnSet;
+    end;
+    aFileView:= TColumnsFileView.Create(WorkingNotebook.ActivePage, WorkingFileView, AParam);
+    WorkingNotebook.ActivePage.FileView:= aFileView;
+    Result:= True;
   end;
 end;
 
 procedure TMainCommands.cm_ColumnsView(const Params: array of string);
-var
-  AParam: String;
-  aFileView: TFileView;
 begin
   with frmMain do
   begin
-    GetParamValue(Params, 'columnset', AParam);
-    if (ActiveFrame is TColumnsFileView) then
-      TColumnsFileView(ActiveFrame).SetColumnSet(AParam)
-    else begin
-      aFileView:= TColumnsFileView.Create(ActiveNotebook.ActivePage, ActiveFrame, AParam);
-      ActiveNotebook.ActivePage.FileView:= aFileView;
+    if DoColumnsView(Params, ActiveFrame, ActiveNotebook) then
       ActiveFrame.SetFocus;
-    end;
   end;
 end;
 
 procedure TMainCommands.cm_LeftColumnsView(const Params: array of string);
-var
-  AParam: String;
-  aFileView: TFileView;
 begin
-  with frmMain do
-  begin
-    GetParamValue(Params, 'columnset', AParam);
-    if (FrameLeft is TColumnsFileView) then
-      TColumnsFileView(FrameLeft).SetColumnSet(AParam)
-    else begin
-      aFileView:= TColumnsFileView.Create(LeftTabs.ActivePage, FrameLeft, AParam);
-      LeftTabs.ActivePage.FileView:= aFileView;
-    end;
-  end;
+  with frmMain do DoColumnsView(Params, FrameLeft, LeftTabs);
 end;
 
 procedure TMainCommands.cm_RightColumnsView(const Params: array of string);
-var
-  AParam: String;
-  aFileView: TFileView;
 begin
-  with frmMain do
-  begin
-    GetParamValue(Params, 'columnset', AParam);
-    if (FrameRight is TColumnsFileView) then
-      TColumnsFileView(FrameRight).SetColumnSet(AParam)
-    else begin
-      aFileView:= TColumnsFileView.Create(RightTabs.ActivePage, FrameRight, AParam);
-      RightTabs.ActivePage.FileView:= aFileView;
-    end;
-  end;
+  with frmMain do DoColumnsView(Params, FrameRight, RightTabs);
 end;
 
 procedure ToggleOrNotToOrFromThumbnailsView(WorkingFileView: TFileView; WorkingNotebook: TFileViewNotebook);
@@ -2599,7 +2586,7 @@ begin
       Operation.Execute;
 
       sPath := ExtractFileName(ExcludeTrailingPathDelimiter(sPath));
-      ActiveFrame.SetActiveFile(sPath);
+      ActiveFrame.SetActiveFilename(sPath);
     end;
   finally
     FreeAndNil(Operation);
@@ -3240,7 +3227,7 @@ begin
     ActiveFrame.Reload(True);
     if ActiveFrame.FileSource.IsClass(TFileSystemFileSource) then
     begin
-      UpdateDiskCount;
+      ReloaddDrives;
       UpdateSelectedDrives;
     end;
   end;
@@ -3599,20 +3586,8 @@ begin
 end;
 
 procedure TMainCommands.cm_SyncDirs(const Params: array of string);
-var
-  OperationType: TFileSourceOperationType;
 begin
-  with frmMain do
-  begin
-    if GetCopyOperationType(FrameLeft.FileSource, FrameRight.FileSource, OperationType) or
-       GetCopyOperationType(FrameRight.FileSource, FrameLeft.FileSource, OperationType) then
-    begin
-      ShowSyncDirsDlg(FrameLeft, FrameRight);
-    end
-    else begin
-      msgWarning(rsMsgErrNotSupported);
-    end;
-  end;
+  ShowSyncDirsDlg(frmMain.FrameLeft, frmMain.FrameRight);
 end;
 
 //------------------------------------------------------
@@ -3972,7 +3947,7 @@ begin
         end;
         FileClose(hFile);
         fs.Reload(ExtractFilePath(sNewFile));
-        ActiveFrame.SetActiveFile(sNewFile);
+        ActiveFrame.SetActiveFilename(sNewFile);
       end
       else if FPS_ISDIR(Attrs) then
       begin
@@ -4070,16 +4045,14 @@ var
 begin
   with frmMain do
   begin
-    if IsCommandLineVisible then
+    if edtCommand.Visible then
     begin
+      ShowCommandLine(True);
+
       // 1. Let's parse our parameters.
       DoParseParametersForPossibleTreeViewMenu(Params, gUseTreeViewMenuWithCommandLineHistory, gUseTreeViewMenuWithCommandLineHistory, bUseTreeViewMenu, bUsePanel, p);
 
-      // 2. No matter what, we need to fill in the popup menu structure.
-      gFavoriteTabsList.PopulateMenuWithFavoriteTabs(frmMain.pmFavoriteTabs, @DoOnClickMenuJobFavoriteTabs, ftmp_FAVTABSWITHCONFIG);
-      Application.ProcessMessages;
-
-      // 3. Show the appropriate menu.
+      // 2. Show the appropriate menu.
       if bUseTreeViewMenu then
       begin
         iWantedWidth := frmMain.edtCommand.Width;
@@ -4216,7 +4189,7 @@ begin
             Exit;
           end;
 
-          if ShowChangeFilePropertiesDialog(Operation) then
+          if ShowChangeFilePropertiesDialog(Operation, frmMain.ActiveFrame, frmMain.NotActiveFrame) then
           begin
             OperationsManager.AddOperation(Operation);
             Operation := nil; // So it doesn't get destroyed below.
@@ -4672,7 +4645,7 @@ end;
 
 procedure TMainCommands.cm_NetworkConnect(const Params: array of string);
 begin
-  DoOpenVirtualFileSystemList(frmMain.ActiveFrame);
+  DoOpenVirtualFileSystemList(EmptyStr, frmMain.ActiveFrame);
 end;
 
 procedure TMainCommands.cm_NetworkDisconnect(const Params: array of string);
@@ -5646,7 +5619,7 @@ var
   NewPage: TFileViewPage;
   StringList: TStringListUAC;
   Notebook: TFileViewNotebook;
-  SearchResultFS: ISearchResultFileSource;
+  flatViewFS: IFlatViewFileSource;
 begin
   with frmMain do
   begin
@@ -5684,11 +5657,11 @@ begin
           on EFileNotFound do ;
         end;
       end;
-      SearchResultFS := TSearchResultFileSource.Create;
-      SearchResultFS.AddList(FileList, TFileSystemFileSource.GetFileSource);
+      flatViewFS := TFlatViewFileSource.Create( PathDelim );
+      flatViewFS.AddList(FileList, TFileSystemFileSource.GetFileSource);
 
       NewPage := Notebook.ActivePage;
-      NewPage.FileView.AddFileSource(SearchResultFS, SearchResultFS.GetRootDir);
+      NewPage.FileView.AddFileSource(flatViewFS, flatViewFS.GetRootDir);
       NewPage.FileView.FlatView := True;
       NewPage.MakeActive;
     except

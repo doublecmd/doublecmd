@@ -199,6 +199,7 @@ procedure SplitCmdLine(sCmdLine: String; out sCommand: String; out Args: TDynami
 procedure SplitCmdLine(sCmdLine : String; var sCmd, sParams : String);
 {$ENDIF}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt; inline;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr = 0);
 {en
@@ -236,6 +237,7 @@ function ContrastColor(Color: TColor; APercent: Byte): TColor;
 procedure SetColorInColorBox(const lcbColorBox: TColorBox; const lColor: TColor);
 procedure UpdateColor(Control: TControl; Checked: Boolean);
 function findScaleFactorByFirstForm: Double;
+function findScaleFactorByFirstFormEx: Double;
 function findScaleFactorByControl( control: TControl ): Double;
 procedure EnableControl(Control:  TControl; Enabled: Boolean);
 procedure AlignControlsEx(AContainer: TWinControl; AComboBox: TWinControl; ALabel: TLabel);
@@ -255,6 +257,9 @@ uses
   DCStrUtils, DCOSUtils, DCConvertEncoding, LazUTF8
 {$IF DEFINED(MSWINDOWS)}
   , Windows
+{$ENDIF}
+{$IF DEFINED(DARWIN)}
+  , MacOSALL, UDarwinUtil
 {$ENDIF}
   ;
 
@@ -666,7 +671,8 @@ begin
       aFile.Path := sNewRootPath + ExtractDirLevel(Files.Path, aFile.Path);
     end;
 
-    Files.Path := sNewRootPath;
+    if sNewRootPath <> EmptyStr then
+      Files.Path := sNewRootPath;
   end;
 end;
 
@@ -719,6 +725,11 @@ begin
 end;
 {$ELSE}
 begin
+  if (Length(Str) > 1) then
+  begin
+    if (Str[1] = '"') and (Str[Length(Str)] = '"') then
+      Exit(Str);
+  end;
   if Pos(#32, Str) <> 0 then
     Result := QuoteDouble(Str)
   else
@@ -923,6 +934,26 @@ begin
 end;
 {$ENDIF}
 
+{$IF DEFINED(DARWIN)}
+// treat 'cstCharValue' as 'cstLocale' on macOS
+function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt;
+var
+  flags: CFStringCompareFlags;
+  cfs1: CFStringRef;
+  cfs2: CFStringRef;
+begin
+  flags:= kCFCompareLocalized or kCFCompareNonliteral;
+  if CaseSensitivity = cstNotSensitive then
+    flags:= flags or kCFCompareCaseInsensitive;
+  if Natural then
+    flags:= flags or kCFCompareNumerically;
+  cfs1:= StringToCFStringRef(s1);
+  cfs2:= StringToCFStringRef(s2);
+  Result:= CFStringCompare(cfs1, cfs2, flags);
+  CFRelease(cfs1);
+  CFRelease(cfs2);
+end;
+{$ELSE}
 function CompareStrings(const s1, s2: String; Natural: Boolean; Special: Boolean; CaseSensitivity: TCaseSensitivity): PtrInt; inline;
 {$IF DEFINED(MSWINDOWS)}
 var
@@ -973,6 +1004,12 @@ begin
       end;
     end;
 end;
+{$ENDIF}
+
+function CompareStringsWithGlobalSetting(const s1: String; const s2: String): PtrInt;
+begin
+  Result:= CompareStrings(s1, s2, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+end;
 
 procedure InsertFirstItem(sLine: String; comboBox: TCustomComboBox; AValue: UIntPtr);
 var
@@ -992,6 +1029,10 @@ begin
     else if (I > 0) then
       begin
         comboBox.Items.Move(I, 0);
+{$IF DEFINED(LCLQT) OR DEFINED(LCLQT5) OR DEFINED(LCLQT6)}
+        // https://github.com/doublecmd/doublecmd/issues/2386
+        comboBox.ItemIndex := -1;
+{$ENDIF}
         // Reset selected item (and combobox text), because Move has destroyed it.
         comboBox.ItemIndex := 0;
       end;
@@ -1279,6 +1320,20 @@ begin
   Result:= 1;
   if Screen.FormCount > 0 then
     Result:= Screen.Forms[0].GetCanvasScaleFactor();
+end;
+
+function findScaleFactorByFirstFormEx: Double;
+begin
+  Result:= 1;
+  if Screen.FormCount > 0 then
+  begin
+{$IF DEFINED(LCLGTK2) OR DEFINED(LCLWIN32)}
+    if Screen.Forms[0].PixelsPerInch > 96 then
+      Result:= Screen.Forms[0].PixelsPerInch / 96;
+{$ELSE}
+    Result:= Screen.Forms[0].GetCanvasScaleFactor();
+{$ENDIF}
+  end;
 end;
 
 function findScaleFactorByControl( control: TControl ): Double;

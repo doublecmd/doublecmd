@@ -69,7 +69,7 @@ const
 type
 {$IF DEFINED(LINUX)}
   TUnixTime =
-    {$IF DEFINED(CPUAARCH64)}
+    {$IF DEFINED(CPUAARCH64) or DEFINED(CPULOONGARCH64)}
       Int64
     {$ELSEIF DEFINED(CPUMIPS)}
       LongInt
@@ -282,6 +282,7 @@ var
 function fpFDataSync(fd: cint): cint;
 function fpCloneFile(src_fd, dst_fd: cint): Boolean;
 function fpFAllocate(fd: cint; mode: cint; offset, len: coff_t): cint;
+function fpSetEnv(const name, value: PAnsiChar; overwrite: cint): cint;
 {$ENDIF}
 
 {$IF DEFINED(UNIX) AND NOT DEFINED(DARWIN)}
@@ -378,29 +379,48 @@ end;
 function fputimes( path:pchar; times:Array of UnixType.timeval ): cint; cdecl; external clib name 'utimes';
 function flutimes( path:pchar; times:Array of UnixType.timeval ): cint; cdecl; external clib name 'lutimes';
 
+{$IFDEF DARWIN}
+function utimensat( dirfd:cint; const pathname:pchar; const times:Array of UnixType.Ttimespec; flags:cint): cint; cdecl; external clib name 'utimensat';
+{$ENDIF}
+
 function DC_FileSetTime(const FileName: String;
                         const mtime    : TFileTimeEx;
                         const birthtime: TFileTimeEx;
                         const atime    : TFileTimeEx ): Boolean;
+{$IF not DEFINED(DARWIN)}
+
 var
   timevals: Array[0..1] of UnixType.timeval;
 begin
-  Result:= false;
-
   // last access time
   timevals[0].tv_sec:= atime.sec;
   timevals[0].tv_usec:= round( Extended(atime.nanosec) / 1000.0 );
   // last modification time
   timevals[1].tv_sec:= mtime.sec;
   timevals[1].tv_usec:= round( Extended(mtime.nanosec) / 1000.0 );
-  if fputimes(pchar(UTF8ToSys(FileName)), timevals) <> 0 then exit;
-
-  {$IF not DEFINED(DARWIN)}
-  Result:= true;
-  {$ELSE}
-  Result:= MacosFileSetCreationTime( FileName, birthtime );
-  {$ENDIF}
+  Result:= fputimes(pchar(UTF8ToSys(FileName)), timevals) = 0;
 end;
+
+{$ELSE}
+
+var
+  timespec: Array[0..1] of UnixType.Ttimespec;
+begin
+  Result:= MacosFileSetCreationTime( FileName, birthtime );
+  if NOT Result then
+    Exit;
+
+  // last access time
+  timespec[0].tv_sec:= atime.sec;
+  timespec[0].tv_nsec:= atime.nanosec;
+  // last modification time
+  timespec[1].tv_sec:= mtime.sec;
+  timespec[1].tv_nsec:= mtime.nanosec;
+  // absolute path, and Follow Links
+  Result:= utimensat(0, pchar(UTF8ToSys(FileName)), timespec, 0) = 0;
+end;
+
+{$ENDIF}
 
 // Like DC_FileSetTime but uses lutimes() instead of utimes(), so the
 // timestamp is set on the symlink itself rather than its target.
@@ -622,6 +642,61 @@ begin
   Result := fallocate(fd, mode, offset, len);
   if Result = -1 then fpseterrno(fpgetCerrno);
 end;
+
+function fpSetEnv(const name, value: PAnsiChar; overwrite: cint): cint;
+var
+  S: String;
+  L, I: Integer;
+  ATemp: PPAnsiChar;
+  Old: Integer = -1;
+begin
+  I:= 0;
+  Result:= 0;
+  S:= name + '=';
+  L:= Length(S);
+  ATemp:= System.EnvP;
+  while ATemp^ <> nil do
+  begin
+    if StrLComp(PAnsiChar(S), ATemp^, L) = 0 then
+    begin
+      if (overwrite = 0) then Exit;
+      Old:= I;
+      Break;
+    end;
+    Inc(I);
+    Inc(ATemp);
+  end;
+  if (Old > -1) then
+    StrDispose(System.EnvP[Old])
+  else begin
+    Old:= I;
+    L:= I + 2;
+    ReAllocMem(System.EnvP, L * SizeOf(PAnsiChar));
+    System.EnvP[L - 1]:= nil;
+  end;
+  System.EnvP[Old]:= StrNew(PAnsiChar(S + value));
+end;
+
+procedure InitializeEnv;
+var
+  L, I: Integer;
+  P, O: PPAnsiCHar;
+begin
+  L:= 1;
+  O:= System.EnvP;
+  while O^ <> nil do
+  begin
+    Inc(O);
+    Inc(L);
+  end;
+  P:= GetMem(L * SizeOf(PAnsiChar));
+  for I:= 0 to Pred(L) do
+  begin
+    P[I]:= StrNew(System.EnvP[I]);
+  end;
+  P[L - 1]:= nil;
+  System.EnvP:= P;
+end;
 {$ENDIF}
 
 procedure Initialize;
@@ -630,6 +705,7 @@ begin
 {$IF DEFINED(LINUX) OR DEFINED(FREEBSD)}
   LoadCLibrary;
   {$IF DEFINED(LINUX)}
+  InitializeEnv;
   KernVersion:= BEtoN(DosVersion);
   // Linux kernel >= 5.11
   if KernVersion >= $50B then

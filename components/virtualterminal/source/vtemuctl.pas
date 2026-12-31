@@ -25,7 +25,7 @@ interface
 
 uses
   LCLType, Classes, Controls, StdCtrls, ExtCtrls, Forms, Messages, Graphics,
-  VTEmuEsc, LCLIntf, Types, LazUtf8, LMessages;
+  VTEmuEsc, LCLIntf, Types, LazUtf8, LMessages, Clipbrd;
 
 type
 
@@ -37,14 +37,18 @@ type
   protected
     FOnRxBuf: TOnRxBuf;
     FConnected: Boolean;
+    FInitialDir: String;
   protected
+    function GetChildHandle: THandle; virtual; abstract;
     procedure SetConnected(AValue: Boolean); virtual; abstract;
   public
     function WriteStr(const Str: string): Integer; virtual; abstract;
     function SetCurrentDir(const Path: String): Boolean; virtual; abstract;
     function SetScreenSize(aCols, aRows: Integer): Boolean; virtual; abstract;
+    property ChildHandle: THandle read GetChildHandle;
     property OnRxBuf: TOnRxBuf read FOnRxBuf write FOnRxBuf;
     property Connected: Boolean read FConnected write SetConnected default False;
+    property InitialDir: String read FInitialDir write FInitialDir;
   end;
 
   TCustomComTerminal = class;  // forward declaration
@@ -71,12 +75,18 @@ type
   strict private
     FRows: Integer;
     FColumns: Integer;
+    FHistory: array[0..99] of Pointer;
+    FHistoryHead: Integer;
+    FHistoryCount: Integer;
   public
     constructor Create(AOwner: TCustomComTerminal);
     destructor Destroy; override;
     procedure Init(ARows, AColumns: Integer);
     procedure SetChar(Column, Row: Integer; TermChar: TComTermChar);
     function GetChar(Column, Row: Integer): TComTermChar;
+    function GetHistoryChar(Column, HistRow: Integer): TComTermChar;
+    procedure PushHistoryLine(LineData: PByte);
+    function GetHistoryCount: Integer;
     procedure SetTab(Column: Integer; Put: Boolean);
     function GetTab(Column: Integer): Boolean;
     function NextTab(Column: Integer): Integer;
@@ -150,11 +160,17 @@ type
     FCaret: TTermCaret;
     FCaretPos: TPoint;
     FSaveCaret: TPoint;
+    FShowCaret: Boolean;
     FCaretCreated: Boolean;
+    FCaretVisible: Boolean;
     FTopLeft: TPoint;
     FCaretHeight: Integer;
     FInvalidateRect: TRect;
     FSaveAttr: TTermAttributes;
+    FSelecting: Boolean;
+    FSelReady: Boolean;
+    FSelStart: TPoint;
+    FSelEnd: TPoint;
     FBuffer: TComTermBuffer;
     FMainBuffer: TComTermBuffer;
     FAlternateBuffer: TComTermBuffer;
@@ -189,6 +205,7 @@ type
     procedure SetMode(AParams: TStrings; OnOff: Boolean);
     procedure ShowCaret;
     procedure StringReceived(Str: string);
+    function IsSelected(AColumn, ARow: Integer): Boolean;
     procedure PaintTerminal(Rect: TRect);
     procedure PaintDesign;
     procedure PutChar(Ch: TUTF8Char);
@@ -222,6 +239,7 @@ type
     procedure KeyPress(var Key: Char); override;
     procedure UTF8KeyPress(var UTF8Key: TUTF8Char); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure CreateWnd; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -237,8 +255,10 @@ type
     destructor Destroy; override;
     procedure ClearScreen;
     procedure MoveCaret(AColumn, ARow: Integer);
+    procedure MoveCursor(AColumn, ARow: Integer; AStyle: TScrollStyle);
     procedure Write(const Buffer:string; Size: Integer);
     procedure WriteStr(const Str: string);
+    procedure CopyToClipboard;
     procedure WriteEscCode(ACode: TEscapeCode; AParams: TStrings);
     procedure LoadFromStream(Stream: TStream);
     procedure SaveToStream(Stream: TStream);
@@ -366,16 +386,25 @@ end;
 
 // create class
 constructor TComTermBuffer.Create(AOwner: TCustomComTerminal);
+var
+  I: Integer;
 begin
   inherited Create;
   FOwner := AOwner;
   FTopLeft := Classes.Point(1, 1);
   FCaretPos := Classes.Point(1, 1);
+  for I := 0 to 99 do FHistory[I] := nil;
+  FHistoryCount := 0;
+  FHistoryHead := 0;
 end;
 
 // destroy class
 destructor TComTermBuffer.Destroy;
+var
+  I: Integer;
 begin
+  for I := 0 to 99 do
+    if FHistory[I] <> nil then FreeMem(FHistory[I]);
   if FBuffer <> nil then
   begin
     FreeMem(FBuffer);
@@ -408,9 +437,49 @@ begin
   Result:= PComTermChar(FBuffer + (Address * SizeOf(TComTermChar)))^;
 end;
 
+function TComTermBuffer.GetHistoryCount: Integer;
+begin
+  Result := FHistoryCount;
+end;
+
+function TComTermBuffer.GetHistoryChar(Column, HistRow: Integer): TComTermChar;
+var
+  Index: Integer;
+  LineData: PComTermChar;
+begin
+  if (Column > FColumns) or (HistRow < 1) or (HistRow > FHistoryCount) then
+    Exit(Default(TComTermChar));
+  Index := (FHistoryHead - HistRow + 100) mod 100;
+  LineData := PComTermChar(FHistory[Index]);
+  if LineData <> nil then
+    Result := LineData[Column - 1]
+  else
+    Result := Default(TComTermChar);
+end;
+
+procedure TComTermBuffer.PushHistoryLine(LineData: PByte);
+var
+  LineSize: Integer;
+begin
+  LineSize := FColumns * SizeOf(TComTermChar);
+  if FHistory[FHistoryHead] = nil then
+    GetMem(FHistory[FHistoryHead], LineSize);
+  Move(LineData^, FHistory[FHistoryHead]^, LineSize);
+  FHistoryHead := (FHistoryHead + 1) mod 100;
+  if FHistoryCount < 100 then
+    Inc(FHistoryCount);
+end;
+
 // scroll down up line
 procedure TComTermBuffer.ScrollDown;
+var
+  LineData: PByte;
 begin
+  if FScrollRange.Top = 1 then
+  begin
+    LineData := FBuffer;
+    PushHistoryLine(LineData);
+  end;
   DeleteLine(FScrollRange.Top, 1);
 end;
 
@@ -763,6 +832,7 @@ begin
   FColumns := 80;
   FRows := 100;
   FVisibleRows:= 25;
+  FShowCaret:= True;
   FWrapLines := True;
   FAutoFollow := True;
   FCaretPos := Classes.Point(1, 1);
@@ -835,6 +905,19 @@ begin
       (FCaretPos.Y - FTopLeft.Y) * FFontHeight + FFontHeight - FCaretHeight);
 end;
 
+procedure TCustomComTerminal.MoveCursor(AColumn, ARow: Integer; AStyle: TScrollStyle);
+begin
+  if (AStyle in [ssBoth, ssVertical]) then
+  begin
+    ARow:= FTopLeft.Y + ARow - 1;
+  end;
+  if (AStyle in [ssBoth, ssHorizontal]) then
+  begin
+    AColumn:= FTopLeft.X + AColumn - 1;
+  end;
+  MoveCaret(AColumn, ARow);
+end;
+
 // write data to screen
 procedure TCustomComTerminal.Write(const Buffer:string; Size: Integer);
 var
@@ -882,6 +965,7 @@ begin
       InvalidatePortion(FInvalidateRect, False);
       FInvalidateRect.Top:= -1;
     end;
+    UpdateScrollRange;
   end;
 end;
 
@@ -1016,7 +1100,8 @@ var
 begin
   inherited WMSize(Msg);
 
-  if (ClientWidth = 0) or (ClientHeight = 0) then
+  if (FFontHeight = 0) or (FFontWidth = 0) or
+     (ClientWidth = 0) or (ClientHeight = 0) then
     Exit;
 
   ARows:= Max(2, ClientHeight div FFontHeight);
@@ -1030,19 +1115,24 @@ begin
     AdjustSize;
     if not ((csLoading in ComponentState) or (csDesigning in ComponentState)) then
     begin
-      FMainBuffer.Init(FRows, FColumns);
-      FAlternateBuffer.Init(FVisibleRows, FColumns);
+      if Assigned(FMainBuffer) then
+        FMainBuffer.Init(FRows, FColumns);
+      if Assigned(FAlternateBuffer) then
+        FAlternateBuffer.Init(FVisibleRows, FColumns);
       if Assigned(FPtyDevice) then
         FPtyDevice.SetScreenSize(FColumns, FVisibleRows);
       Invalidate;
     end;
     UpdateScrollRange;
 
-    if (FCaretPos.Y = FBuffer.Rows) or
-       ((FCaretPos.Y - FTopLeft.Y) >= FVisibleRows) then
+    if Assigned(FBuffer) then
     begin
-      ARows:= FCaretPos.Y - FVisibleRows;
-      ModifyScrollBar(SB_Vert, SB_THUMBPOSITION, ARows);
+      if (FCaretPos.Y = FBuffer.Rows) or
+         ((FCaretPos.Y - FTopLeft.Y) >= FVisibleRows) then
+      begin
+        ARows:= FCaretPos.Y - FVisibleRows;
+        ModifyScrollBar(SB_Vert, SB_THUMBPOSITION, ARows);
+      end;
     end;
   end;
 end;
@@ -1114,6 +1204,28 @@ var
   Code: TEscapeCode;
 begin
   inherited KeyDown(Key, Shift);
+
+  // Copy: Ctrl+Shift+C or Ctrl+Insert
+  if ((Key = VK_C) and (ssCtrl in Shift) and (ssShift in Shift)) or
+     ((Key = VK_INSERT) and (ssCtrl in Shift)) then
+  begin
+    CopyToClipboard;
+    Key := 0;
+    Exit;
+  end;
+
+  // Paste: Ctrl+Shift+V or Shift+Insert
+  if ((Key = VK_V) and (ssCtrl in Shift) and (ssShift in Shift)) or
+     ((Key = VK_INSERT) and (ssShift in Shift)) then
+  begin
+    if Clipboard.HasFormat(CF_TEXT) then
+    begin
+      if (FPtyDevice <> nil) and (FPtyDevice.Connected) then
+        FPtyDevice.WriteStr(Clipboard.AsText);
+    end;
+    Key := 0;
+    Exit;
+  end;
 
   if (Key in [VK_TAB, VK_ESCAPE]) then
   begin
@@ -1204,13 +1316,63 @@ procedure TCustomComTerminal.MouseDown(Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
   inherited MouseDown(Button, Shift, X, Y);
+  if (not (FTermMode.MouseMode and FTermMode.MouseTrack)) and (Button = mbLeft) then
+  begin
+    FSelReady := True;
+    FSelStart.X := X div FFontWidth + FTopLeft.X;
+    FSelStart.Y := Y div FFontHeight + FTopLeft.Y;
+    FSelEnd := FSelStart;
+  end;
   MouseEvent(ecMouseDown, Button, Shift, X, Y);
+end;
+
+procedure TCustomComTerminal.MouseMove(Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseMove(Shift, X, Y);
+  if FSelReady then
+  begin
+    FSelReady := False;
+    FSelecting := True;
+  end;
+  if FSelecting then
+  begin
+    FSelEnd.X := X div FFontWidth + FTopLeft.X;
+    FSelEnd.Y := Y div FFontHeight + FTopLeft.Y;
+    if FSelEnd.X < 1 then FSelEnd.X := 1;
+    if FSelEnd.X > FColumns then FSelEnd.X := FColumns;
+    Invalidate;
+  end;
 end;
 
 procedure TCustomComTerminal.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 begin
   inherited MouseUp(Button, Shift, X, Y);
+  if FSelReady and (Button = mbLeft) then
+  begin
+    FSelReady := False;
+  end;
+  if FSelecting and (Button = mbLeft) then
+  begin
+    FSelecting := False;
+    FSelEnd.X := X div FFontWidth + FTopLeft.X;
+    FSelEnd.Y := Y div FFontHeight + FTopLeft.Y;
+    Invalidate;
+  end
+  else if (Button = mbLeft) and (FSelStart.X > 0) then
+  begin
+    FSelStart := Default(TPoint);
+    FSelEnd := Default(TPoint);
+    Invalidate;
+  end
+  else if (not FSelecting) and (Button in [mbMiddle, mbRight]) then
+  begin
+    if Clipboard.HasFormat(CF_TEXT) then
+    begin
+      if (FPtyDevice <> nil) and (FPtyDevice.Connected) then
+        FPtyDevice.WriteStr(Clipboard.AsText);
+    end;
+  end;
   MouseEvent(ecMouseUp, Button, Shift, X, Y);
 end;
 
@@ -1248,7 +1410,15 @@ begin
     for I := Rect.Left to Rect.Right do
     begin
       X := I + FTopLeft.X - 1;
-      Ch := FBuffer.GetChar(X, Y);
+      if Y < 1 then
+        Ch := FBuffer.GetHistoryChar(X, 1 - Y)
+      else
+        Ch := FBuffer.GetChar(X, Y);
+      if IsSelected(X, Y) then
+      begin
+        Ch.BackColor := clHighlight;
+        Ch.FrontColor := clHighlightText;
+      end;
       if Ch.Ch <> Chr(0) then
         DrawChar(I, J, Ch);
     end;
@@ -1344,6 +1514,73 @@ begin
   end;
 end;
 
+function TCustomComTerminal.IsSelected(AColumn, ARow: Integer): Boolean;
+var
+  SY1, SY2, SX1, SX2: Integer;
+begin
+  if not FSelecting and (FSelStart.Y = 0) and (FSelEnd.Y = 0) then Exit(False);
+
+  if (FSelStart.Y < FSelEnd.Y) or ((FSelStart.Y = FSelEnd.Y) and (FSelStart.X <= FSelEnd.X)) then
+  begin
+    SY1 := FSelStart.Y; SX1 := FSelStart.X;
+    SY2 := FSelEnd.Y;   SX2 := FSelEnd.X;
+  end else
+  begin
+    SY1 := FSelEnd.Y;   SX1 := FSelEnd.X;
+    SY2 := FSelStart.Y; SX2 := FSelStart.X;
+  end;
+
+  if (ARow > SY1) and (ARow < SY2) then
+    Result := True
+  else if SY1 = SY2 then
+    Result := (ARow = SY1) and (AColumn >= SX1) and (AColumn <= SX2)
+  else if ARow = SY1 then
+    Result := AColumn >= SX1
+  else if ARow = SY2 then
+    Result := AColumn <= SX2
+  else
+    Result := False;
+end;
+
+procedure TCustomComTerminal.CopyToClipboard;
+var
+  SY1, SY2, SX1, SX2: Integer;
+  R, C: Integer;
+  S: String;
+  Ch: TComTermChar;
+begin
+  if (FSelStart.X = 0) and (FSelStart.Y = 0) and (FSelEnd.X = 0) and (FSelEnd.Y = 0) then Exit;
+
+  if (FSelStart.Y < FSelEnd.Y) or ((FSelStart.Y = FSelEnd.Y) and (FSelStart.X <= FSelEnd.X)) then
+  begin
+    SY1 := FSelStart.Y; SX1 := FSelStart.X;
+    SY2 := FSelEnd.Y;   SX2 := FSelEnd.X;
+  end else
+  begin
+    SY1 := FSelEnd.Y;   SX1 := FSelEnd.X;
+    SY2 := FSelStart.Y; SX2 := FSelStart.X;
+  end;
+
+  S := '';
+  for R := SY1 to SY2 do
+  begin
+    for C := 1 to FColumns do
+    begin
+      if IsSelected(C, R) then
+      begin
+        if R < 1 then
+          Ch := FBuffer.GetHistoryChar(C, 1 - R)
+        else
+          Ch := FBuffer.GetChar(C, R);
+        if Ch.Ch = #0 then S := S + ' '
+        else S := S + Ch.Ch;
+      end;
+    end;
+    if R < SY2 then S := S + LineEnding;
+  end;
+  Clipboard.AsText := S;
+end;
+
 // move caret after new char is put on screen
 procedure TCustomComTerminal.AdvanceCaret(Kind: TAdvanceCaret);
 var
@@ -1384,8 +1621,8 @@ begin
   begin
     if (FCaretPos.Y - FTopLeft.Y) >= FVisibleRows then
     begin
-      I:= FCaretPos.Y - FVisibleRows + 1;
-      ModifyScrollBar(SB_Vert, SB_THUMBPOSITION, I);
+      I := FCaretPos.Y - FVisibleRows + 1;
+      ModifyScrollBar(SB_VERT, SB_THUMBPOSITION, I - 1 + FBuffer.GetHistoryCount);
     end;
   end;
 end;
@@ -1502,6 +1739,10 @@ begin
     else
       Columns := 80;
   end
+  else if Str = '?25' then
+  begin
+    FShowCaret := OnOff;
+  end
   else if Str = '?1002' then
     FTermMode.MouseTrack:= OnOff
   else if Str = '?1006' then
@@ -1570,7 +1811,7 @@ begin
     Dy := 0;
   end else
   begin
-    FTopLeft.Y := APos + 1;
+    FTopLeft.Y := APos + 1 - FBuffer.GetHistoryCount;
     Dx := 0;
     Dy := (OldPos - APos) * FFontHeight;
   end;
@@ -1589,7 +1830,7 @@ begin
   end;
   if FScrollBars in [ssBoth, ssVertical] then
   begin
-    SetScrollPos(Handle, SB_VERT, FTopLeft.Y - 1, True);
+    SetScrollPos(Handle, SB_VERT, FTopLeft.Y - 1 + FBuffer.GetHistoryCount, True);
   end;
 end;
 
@@ -1651,11 +1892,11 @@ var
     if OldScrollBars in [ssBoth, ssVertical] then
     begin
       ARows := AHeight div FFontHeight;
-      if ARows >= FBuffer.Rows then
+      if (ARows >= FBuffer.Rows) and (FBuffer.GetHistoryCount = 0) then
         SetRange(SB_VERT, 1, ARows)  // screen is high enough, hide scroll bar
       else
       begin
-        SetRange(SB_VERT, FBuffer.Rows, ARows);
+        SetRange(SB_VERT, FBuffer.Rows + FBuffer.GetHistoryCount, ARows);
       end;
     end;
   end;
@@ -1691,15 +1932,15 @@ end;
 // hide caret
 procedure TCustomComTerminal.HideCaret;
 begin
-  if FCaretCreated then
-    LCLIntf.HideCaret(Handle);
+  if FCaretCreated and FCaretVisible then
+    FCaretVisible:= not LCLIntf.HideCaret(Handle);
 end;
 
 // show caret
 procedure TCustomComTerminal.ShowCaret;
 begin
-  if FCaretCreated then
-    LCLIntf.ShowCaret(Handle);
+  if FCaretCreated and FShowCaret then
+    FCaretVisible:= LCLIntf.ShowCaret(Handle);
 end;
 
 // send character to com port
@@ -1776,9 +2017,9 @@ begin
       ecCursorLeft: MoveCaret(FCaretPos.X - GetParam(1, AParams), FCaretPos.Y);
       ecCursorNextLine: MoveCaret(1, FCaretPos.Y + GetParam(1, AParams));
       ecCursorPrevLine: MoveCaret(1, FCaretPos.Y - GetParam(1, AParams));
-      ecCursorMove: MoveCaret(GetParam(2, AParams), GetParam(1, AParams));
-      ecCursorMoveX: MoveCaret(GetParam(1, AParams), FCaretPos.Y);
-      ecCursorMoveY: MoveCaret(FCaretPos.X, GetParam(1, AParams));
+      ecCursorMove: MoveCursor(GetParam(2, AParams), GetParam(1, AParams), ssBoth);
+      ecCursorMoveX: MoveCursor(GetParam(1, AParams), FCaretPos.Y, ssHorizontal);
+      ecCursorMoveY: MoveCursor(FCaretPos.X, GetParam(1, AParams), ssVertical);
       ecReverseLineFeed: AdvanceCaret(acReverseLineFeed);
       ecEraseLineLeft: FBuffer.EraseLineLeft(FCaretPos.X, FCaretPos.Y);
       ecEraseLineRight: FBuffer.EraseLineRight(FCaretPos.X, FCaretPos.Y);
@@ -2097,6 +2338,13 @@ var
   end;
 
 begin
+  // Skip visual processing when the terminal has no parent (e.g. inactive
+  // tab in per-tab terminal mode). StringReceived calls DrawChar which
+  // accesses Canvas/Handle; doing so on a parentless Qt6 widget causes
+  // an EAccessViolation crash (e.g. during thumbnail rendering).
+  if not Assigned(Parent) then
+    Exit;
+
   if (Length(FPartChar) = 0) then
   begin
     SetLength(Str, Count);

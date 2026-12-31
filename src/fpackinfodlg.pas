@@ -79,23 +79,44 @@ uses
   LCLType,
   LCLVersion,
   {$ENDIF}
-  uDCUtils, uFileSourceOperationTypes;
+  uThreadCoordinator, uDCUtils, uFileSourceOperationTypes;
 
-function ShowPackInfoDlg(aFileSource: IArchiveFileSource; aFile: TFile): TFileSourceExecuteOperationResult;
+type
+  TShowPackInfoDlgParam = class
+    aFileSource: IArchiveFileSource;
+    aFile: TFile;
+    ret: TFileSourceExecuteOperationResult;
+  end;
+
+procedure doShowPackInfoDlgInMT(const objParam: TObject);
+var
+  param: TShowPackInfoDlgParam absolute objParam;
 begin
-  Result:= fseorSuccess;
-  with TfrmPackInfoDlg.Create(Application, aFileSource, aFile) do
+  param.ret:= fseorSuccess;
+  with TfrmPackInfoDlg.Create(Application, param.aFileSource, param.aFile) do
   begin
     case ShowModal of
     mrCancel:
-      Result:= fseorCancelled;
+      param.ret:= fseorCancelled;
     mrOK:
-      Result:= fseorYourSelf;
+      param.ret:= fseorYourSelf;
     mrAll:
-      Result:= fseorWithAll;
+      param.ret:= fseorWithAll;
     end;
     Free;
   end;
+end;
+
+function ShowPackInfoDlg(aFileSource: IArchiveFileSource; aFile: TFile): TFileSourceExecuteOperationResult;
+var
+  param: TShowPackInfoDlgParam;
+begin
+  param:= TShowPackInfoDlgParam.Create;
+  param.aFileSource:= aFileSource;
+  param.aFile:= aFile;
+  TMTCoordinator.ui(@doShowPackInfoDlgInMT, param);
+  Result:= param.ret;
+  param.Free;
 end;
 
 { TfrmPackInfoDlg }

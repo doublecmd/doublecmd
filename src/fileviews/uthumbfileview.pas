@@ -89,10 +89,11 @@ type
     FThumbnailManager: TThumbnailManager;
     procedure ThumbnailsRetrieverOnAbort(AStart: Integer; AList: TFPList);
     procedure ThumbnailsRetrieverOnUpdate(const UpdatedFile: TDisplayFile; const UserData: Pointer);
+    procedure dgPanelMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
     procedure AfterChangePath; override;
-    procedure EnsureDisplayProperties; override;
+    procedure DoEnsureDisplayProperties; override;
     function GetFileViewGridClass: TFileViewGridClass; override;
     function GetVisibleFilesIndexes: TRange; override;
     procedure ShowRenameFileEdit(var aFile: TFile; const withExt: Boolean); override;
@@ -191,7 +192,7 @@ var
   FileIndex: Integer;
   ACol, ARow: Integer;
 begin
-  if FThumbView.IsLoadingFileList then
+  if FThumbView.isLoadProcessing then
   begin
     FThumbView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;
@@ -658,12 +659,25 @@ begin
   end;
 end;
 
+procedure TThumbFileView.dgPanelMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+begin
+  // Always scroll by one row
+  if WheelDelta < 0 then
+    WheelDelta:= dgPanel.DefaultRowHeight
+  else begin
+    WheelDelta:= -dgPanel.DefaultRowHeight;
+  end;
+  Handled:= TThumbDrawGrid(dgPanel).TrySmoothScrollBy(0, WheelDelta);
+end;
+
 procedure TThumbFileView.CreateDefault(AOwner: TWinControl);
 begin
   inherited CreateDefault(AOwner);
 
   tmMouseScroll.Interval := 200;
   FBitmapList:= TBitmapList.Create(True);
+  dgPanel.OnMouseWheel:= @dgPanelMouseWheel;
   FThumbnailManager:= TThumbnailManager.Create(self, gColors.FilePanel^.BackColor);
 
   {$IFDEF DARWIN}
@@ -677,7 +691,7 @@ begin
   inherited AfterChangePath;
 end;
 
-procedure TThumbFileView.EnsureDisplayProperties;
+procedure TThumbFileView.DoEnsureDisplayProperties;
 var
   VisibleFiles: TRange;
   i: Integer;
@@ -687,7 +701,7 @@ var
   AFile: TDisplayFile;
 begin
   if (csDestroying in ComponentState) or
-     (GetCurrentWorkType = fvwtCreate) or
+     isCreateWorkerWorking or
      IsEmpty then
     Exit;
 
@@ -746,7 +760,7 @@ begin
       end;
     end;
   end;
-  inherited EnsureDisplayProperties;
+  inherited DoEnsureDisplayProperties;
 end;
 
 function TThumbFileView.GetFileViewGridClass: TFileViewGridClass;

@@ -46,7 +46,7 @@ uses
   uFilePanelSelect, uMasks, LazFileUtils, Character, UnicodeData,
   DCBasicTypes, Variants, uFile, uFileProperty, uFileSource,
   uFileSourceProperty, uFileSourceUtil, uFileSystemFileSource,
-  uStashFilesBackend,
+  uStashFilesBackend, Process,
   uDefaultFilePropertyFormatter, DCDateTimeUtils, uShellExecute;
 
 function luaTableToStringArray(L: Plua_State; index: Integer): TStringArray;
@@ -760,6 +760,12 @@ begin
   lua_pushboolean(L, ExecCmdFork(luaL_optstring(L, 1, nil)));
 end;
 
+function luaEscapeStr(L : Plua_State): Integer; cdecl;
+begin
+  Result:= 1;
+  lua_pushstring(L, QuoteStr(lua_tostring(L, 1)));
+end;
+
 function luaExpandEnv(L : Plua_State) : Integer; cdecl;
 var
   S: String;
@@ -783,6 +789,37 @@ begin
   Result:= 1;
   S:= lua_tostring(L, 1);
   lua_pushstring(L, ReplaceVarParams(S));
+end;
+
+function luaRunCommand(L: Plua_State): Integer; cdecl;
+var
+  Res: Boolean;
+  Args: TStringArray;
+  Index, Count: Integer;
+  Output, ExeName: String;
+begin
+  Result:= 1;
+  Res:= False;
+  Count:= lua_gettop(L);
+  if Count > 0 then
+  begin
+    // Get executable
+    ExeName:= lua_tostring(L, 1);
+    // Get parameters
+    SetLength(Args, Count - 1);
+    for Index:= 2 to Count do
+    begin
+      Args[Index - 2]:= lua_tostring(L, Index);
+    end;
+    // Execute command
+    Res:= RunCommand(ExeName, Args, Output);
+  end;
+  lua_pushboolean(L, Res);
+  if Res then
+  begin
+    Result:= 2;
+    lua_pushstring(L, Output);
+  end;
 end;
 
 function luaFileSetTime(L : Plua_State) : Integer; cdecl;
@@ -948,11 +985,11 @@ begin
   if bActive then
   begin
     SetFileSystemPath(frmMain.ActiveFrame, ExtractFilePath(sFilePath));
-    frmMain.ActiveFrame.SetActiveFile(ExtractFileName(sFilePath));
+    frmMain.ActiveFrame.SetActiveFilename(ExtractFileName(sFilePath));
   end
   else begin
     SetFileSystemPath(frmMain.NotActiveFrame, ExtractFilePath(sFilePath));
-    frmMain.NotActiveFrame.SetActiveFile(ExtractFileName(sFilePath));
+    frmMain.NotActiveFrame.SetActiveFilename(ExtractFileName(sFilePath));
   end;
 end;
 
@@ -999,7 +1036,9 @@ begin
     luaP_register(L, 'MatchesMaskList', @luaMatchesMaskList);
 
     luaP_register(L, 'Execute', @luaExecute);
+    luaP_register(L, 'EscapeStr', @luaEscapeStr);
     luaP_register(L, 'ExpandEnv', @luaExpandEnv);
+    luaP_register(L, 'RunCommand', @luaRunCommand);
     luaP_register(L, 'FileSetTime', @luaFileSetTime);
     luaP_register(L, 'GetFileProperty', @luaGetFileProperty);
     luaP_register(L, 'GetTempName', @luaGetTempName);

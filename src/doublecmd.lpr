@@ -17,8 +17,9 @@ uses
   {$ENDIF}
   cthreads,
   {$IFDEF DARWIN}
+  CocoaInt,         // enable autorelease pool
   iosxwstr,
-  iosxlocale,
+  iosxlocale,       // base on `autorelease`
   {$ELSE}
   cwstring,
   clocale,
@@ -49,6 +50,7 @@ uses
   {$ENDIF}
   {$IFDEF LCLQT6}
   uQtWSControls,
+  uQtWSStdCtrls,
   uQtWSMenus,
   {$IFNDEF LCL_VER_499}
   uQtWSButtons,
@@ -248,7 +250,7 @@ begin
       Application.ProcessMessages;
       Application.Run;
 
-      if not UniqueInstance.isAnotherDCRunningWhileIamRunning then
+      if not UniqueInstance.isAnotherDCRunningWhileIamTerminating then
         DeleteTempFolderDeletableAtTheEnd;
 
       FreeMemoryFromOurAccentLookupTableList;

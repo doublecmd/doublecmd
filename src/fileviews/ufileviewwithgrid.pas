@@ -67,6 +67,7 @@ type
     dgPanel: TFileViewGrid;
     lblDetails: TLabel;
   private
+    function ResetPosition: Boolean;
     procedure SetFilesDisplayItems;
     procedure UpdateFooterDetails;
     procedure dgPanelSelection(Sender: TObject; aCol, aRow: Integer);
@@ -74,7 +75,6 @@ type
     function GetFileViewGridClass: TFileViewGridClass; virtual; abstract;
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
-    procedure BeforeMakeFileList; override;
     procedure ClearAfterDragDrop; override;
     procedure AfterChangePath; override;
     procedure DisplayFileListChanged; override;
@@ -254,7 +254,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if FFileView.IsLoadingFileList then Exit;
+  if FFileView.isLoadProcessing then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -290,7 +290,7 @@ var
   BackgroundClick: Boolean;
   Point: TPoint;
 begin
-  if FFileView.IsLoadingFileList then Exit;
+  if FFileView.isLoadProcessing then Exit;
 
 {$IF DECLARED(lcl_fullversion) and (lcl_fullversion >= 093100)}
   // Don't scroll partially visible cells on mouse click
@@ -604,21 +604,18 @@ begin
                           ];
 end;
 
-procedure TFileViewWithGrid.BeforeMakeFileList;
-begin
-  inherited BeforeMakeFileList;
-end;
-
 procedure TFileViewWithGrid.FileSourceFileListLoaded;
+var
+  ADone: Boolean;
 begin
   inherited;
 
-  FUpdatingActiveFile := True;
-  dgPanel.MoveExtend(False, 0, 0);
-  FUpdatingActiveFile := False;
+  ADone:= ResetPosition;
 
   dgPanel.CalculateColRowCount;
   dgPanel.CalculateColumnWidth;
+
+  if not ADone then ResetPosition;
 end;
 
 procedure TFileViewWithGrid.ClearAfterDragDrop;
@@ -633,11 +630,9 @@ procedure TFileViewWithGrid.AfterChangePath;
 begin
   inherited AfterChangePath;
 
-  if not IsLoadingFileList then
+  if not isCreateWorkerWorking then
   begin
-    FUpdatingActiveFile := True;
-    dgPanel.MoveExtend(False, 0, 0);
-    FUpdatingActiveFile := False;
+    ResetPosition;
   end;
 end;
 
@@ -724,11 +719,9 @@ function TFileViewWithGrid.AddFileSource(aFileSource: IFileSource; aPath: String
 begin
   Result:= inherited AddFileSource(aFileSource, aPath);
 
-  if Result and (not IsLoadingFileList) then
+  if Result and (not isCreateWorkerWorking) then
   begin
-    FUpdatingActiveFile := True;
-    dgPanel.MoveExtend(False, 0, 0);
-    FUpdatingActiveFile := False;
+    ResetPosition;
   end;
 end;
 
@@ -749,6 +742,13 @@ begin
     dgPanel.MoveExtend(False, ACol, ARow);
     dgPanel.Click;
   end;
+end;
+
+function TFileViewWithGrid.ResetPosition: Boolean;
+begin
+  FUpdatingActiveFile := True;
+  Result:= dgPanel.MoveExtend(False, 0, 0);
+  FUpdatingActiveFile := False;
 end;
 
 procedure TFileViewWithGrid.SetFilesDisplayItems;

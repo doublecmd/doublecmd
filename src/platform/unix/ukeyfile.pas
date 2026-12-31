@@ -44,6 +44,7 @@ const
   DESKTOP_KEY_TRY_EXEC = 'TryExec';
   DESKTOP_KEY_MIME_TYPE = 'MimeType';
   DESKTOP_KEY_NO_DISPLAY = 'NoDisplay';
+  DESKTOP_KEY_HIDDEN = 'Hidden';
   DESKTOP_KEY_TERMINAL = 'Terminal';
   DESKTOP_KEY_KDE_BUG = 'Path[$e]';
 

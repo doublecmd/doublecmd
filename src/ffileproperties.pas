@@ -154,7 +154,6 @@ type
     destructor Destroy; override;
   end;
 
-
 procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
 
 implementation
@@ -162,23 +161,46 @@ implementation
 {$R *.lfm}
 
 uses
-  LCLType, LazUTF8, uLng, BaseUnix, uUsersGroups, uDCUtils,
+  LCLType, LazUTF8, uLng, BaseUnix, uUsersGroups, uThreadCoordinator, uDCUtils,
   uDefaultFilePropertyFormatter, uMyUnix, DCFileAttributes, uGlobs, uWdxModule,
   uFileSourceOperationTypes, uFileSystemFileSource, uOperationsManager, WdxPlugin,
   uFileSourceOperationOptions, uKeyboard, DCStrUtils, uPixMapManager,
-  uFileSourceProperty, DCDateTimeUtils, uTypes;
+  uFileSourceProperty, DCDateTimeUtils, uTypes
+  {$IFDEF DARWIN}
+  , uDarwinFile
+  {$ENDIF}
+  ;
 
-procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+type
+  TShowFilePropertiesParam = class
+    aFileSource: IFileSource;
+    aFiles: TFiles;
+  end;
+
+procedure doShowFilePropertiesInMT(const objParam: TObject);
+var
+  param: TShowFilePropertiesParam absolute objParam;
 begin
-  if aFiles.Count > 0 then
+  if param.aFiles.Count > 0 then
   begin
-    with TfrmFileProperties.Create(Application, aFileSource, aFiles) do
+    with TfrmFileProperties.Create(Application, param.aFileSource, param.aFiles) do
     try
       ShowModal;
     finally
       Free;
     end;
   end;
+end;
+
+procedure ShowFileProperties(aFileSource: IFileSource; const aFiles: TFiles);
+var
+  param: TShowFilePropertiesParam;
+begin
+  param:= TShowFilePropertiesParam.Create;
+  param.aFileSource:= aFileSource;
+  param.aFiles:= aFiles;
+  TMTCoordinator.ui(@doShowFilePropertiesInMT, param);
+  param.Free;
 end;
 
 constructor TfrmFileProperties.Create(AOwner: TComponent; aFileSource: IFileSource; theFiles: TFiles);
@@ -497,10 +519,19 @@ begin
   end;
 end;
 
+// on macOS, set Key to #0 in OnKeyPress doesn't prevent Key sending to TEdit
+// because TEdit had handled the Event before calling OnKeyPressprocedure TfrmFileProperties.edtOctalKeyPress(Sender: TObject; var Key: char);
 procedure TfrmFileProperties.edtOctalKeyPress(Sender: TObject; var Key: char);
 begin
-  if not ((Key in ['0'..'7']) or (Key = Chr(VK_BACK)) or (Key = Chr(VK_DELETE))) then
-    Key:= #0;
+  case Key of
+    '0'..'7',
+    Chr(VK_BACK),
+    Chr(VK_DELETE),
+    Chr(VK_ESCAPE),
+    Chr(VK_RETURN): ;
+    else
+      Key:= #0;
+  end;
 end;
 
 procedure TfrmFileProperties.edtOctalKeyUp(Sender: TObject; var Key: Word;
@@ -511,9 +542,13 @@ begin
   if FChangeTriggersEnabled then
   begin
     FChangeTriggersEnabled := False;
-    AMode:= OctToDec(edtOctal.Text);
-    lblAttrText.Caption := FormatUnixAttributesEx(AMode);
-    ShowPermissions(AMode);
+    try
+      AMode:= OctToDec(edtOctal.Text);
+      lblAttrText.Caption:= FormatUnixAttributesEx(AMode);
+      ShowPermissions(AMode);
+    except
+      on e: EConvertError do;
+    end;
     FChangeTriggersEnabled := True;
   end;
 end;
@@ -549,6 +584,45 @@ var
   Attrs: TFileAttrs;
   AMimeType: String;
   isFileSystem: Boolean;
+
+  procedure setSymlinkRelated(const f: TFile);
+  var
+    isLink: Boolean;
+    target: String;
+  begin
+    isLink := FPS_ISLNK(Attrs);
+    target := EmptyStr;
+    if isLink then begin
+      if isFileSystem then
+        target := ReadSymLink(f.FullPath)
+      else if (Assigned(f.LinkProperty) and f.LinkProperty.IsValid) then
+        target := f.LinkProperty.LinkTo
+      else begin
+        isLink := False;
+        target := EmptyStr;
+      end;
+{$IFDEF DARWIN}
+    end else begin
+      isLink:= TDarwinFileUtil.resolveAlias( f.FullPath, target );
+{$ENDIF}
+    end;
+
+    lblSymlinkStr.Visible := isLink;
+    lblSymlink.Visible := isLink;
+    lblSymlink.Caption := target;
+  end;
+
+  function datetimePropertyToString(const peoperty: TFileProperty): String;
+  var
+    format: String;
+  begin
+    format:= 'yyyy' + DefaultFormatSettings.DateSeparator +
+             'mm' + DefaultFormatSettings.DateSeparator +
+             'dd' + ' ' +
+             'hh:nn:ss.zzz';
+    Result:= FormatDateTime(format, TFileDateTimeProperty(peoperty).Value);
+  end;
+
 begin
   isFileSystem := FFileSource.IsClass(TFileSystemFileSource);
 
@@ -606,30 +680,38 @@ begin
     // Times
     lblLastAccess.Visible := fpLastAccessTime in SupportedProperties;
     lblLastAccessStr.Visible := fpLastAccessTime in SupportedProperties;
-    if fpLastAccessTime in SupportedProperties then
-      lblLastAccess.Caption := Properties[fpLastAccessTime].Format(FPropertyFormatter)
-    else
+    if fpLastAccessTime in SupportedProperties then begin
+      lblLastAccess.Caption := datetimePropertyToString(Properties[fpLastAccessTime]);
+      lblLastAccess.Hint := Properties[fpLastAccessTime].Format(FPropertyFormatter);
+      lblLastAccess.ShowHint:= True;
+    end else
       lblLastAccess.Caption := '';
 
     lblLastStChange.Visible := fpChangeTime in SupportedProperties;
     lblLastStChangeStr.Visible := fpChangeTime in SupportedProperties;
-    if fpChangeTime in SupportedProperties then
-      lblLastStChange.Caption := Properties[fpChangeTime].Format(FPropertyFormatter)
-    else
+    if fpChangeTime in SupportedProperties then begin
+      lblLastStChange.Caption := datetimePropertyToString(Properties[fpChangeTime]);
+      lblLastStChange.Hint := Properties[fpChangeTime].Format(FPropertyFormatter);
+      lblLastStChange.ShowHint:= True;
+    end else
       lblLastStChange.Caption := '';
 
     lblLastModif.Visible := fpModificationTime in SupportedProperties;
     lblLastModifStr.Visible := fpModificationTime in SupportedProperties;
-    if fpModificationTime in SupportedProperties then
-      lblLastModif.Caption := Properties[fpModificationTime].Format(FPropertyFormatter)
-    else
+    if fpModificationTime in SupportedProperties then begin
+      lblLastModif.Caption := datetimePropertyToString(Properties[fpModificationTime]);
+      lblLastModif.Hint := Properties[fpModificationTime].Format(FPropertyFormatter);
+      lblLastModif.ShowHint:= True;
+    end else
       lblLastModif.Caption := '';
 
     lblCreated.Visible := fpCreationTime in SupportedProperties;
     lblCreatedStr.Visible := fpCreationTime in SupportedProperties;
-    if fpCreationTime in SupportedProperties then
-      lblCreated.Caption := Properties[fpCreationTime].Format(FPropertyFormatter)
-    else
+    if fpCreationTime in SupportedProperties then begin
+      lblCreated.Caption := datetimePropertyToString(Properties[fpCreationTime]);
+      lblCreated.Hint := Properties[fpCreationTime].Format(FPropertyFormatter);
+      lblCreated.ShowHint:= True;
+    end else
       lblCreated.Caption := '';
 
     // Chown
@@ -684,19 +766,7 @@ begin
       chkRecursive.Visible := IsDirectory;
       DividerBevel4.Visible:= chkRecursive.Visible;
 
-      lblSymlink.Visible := FPS_ISLNK(Attrs);
-      lblSymlinkStr.Visible := lblSymlink.Visible;
-      if lblSymlink.Visible then
-      begin
-        if isFileSystem then
-          lblSymlink.Caption := ReadSymLink(FullPath)
-        else if (Assigned(LinkProperty) and LinkProperty.IsValid) then
-          lblSymlink.Caption := LinkProperty.LinkTo
-        else begin
-          lblSymlink.Visible := False;
-          lblSymlinkStr.Visible := False;
-        end;
-      end;
+      setSymlinkRelated( FFiles[iIndex] );
     end
     else
     begin
@@ -921,11 +991,16 @@ end;
 procedure TfrmFileProperties.UpdateAllowGrayed(AllowGrayed: Boolean);
 var
   Index: Integer;
+  AControl: TControl;
 begin
   for Index:= 0 to tsAttributes.ControlCount - 1 do
   begin
-    if tsAttributes.Controls[Index] is TCheckBox then
-      TCheckBox(tsAttributes.Controls[Index]).AllowGrayed:= AllowGrayed;
+    AControl:= tsAttributes.Controls[Index];
+
+    if (AControl is TCheckBox) and (AControl <> chkRecursive) then
+    begin
+      TCheckBox(AControl).AllowGrayed:= AllowGrayed;
+    end;
   end;
 end;
 

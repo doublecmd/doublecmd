@@ -2,6 +2,9 @@ library Base64Wcx;
 
 uses
 {$IFDEF UNIX}
+  {$IFNDEF HEAPTRC}
+  cmem,
+  {$ENDIF}
   cthreads,
 {$ENDIF}
   FPCAdds,

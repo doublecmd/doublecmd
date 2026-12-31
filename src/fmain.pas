@@ -1,4 +1,4 @@
-﻿{
+{
    Double Commander
    -------------------------------------------------------------------------
    Licence  : GNU GPL v 2.0
@@ -44,9 +44,9 @@ uses
   Buttons, SysUtils, Classes, SynEdit, LCLType, ComCtrls, LResources,
   KASToolBar, KASComboBox, uFilePanelSelect, uBriefFileView, VTEmuCtl, VTEmuPty,
   uFileView, uFileSource, uFileSourceManager, uFileViewNotebook, uFile, LCLVersion, KASToolPanel,
-  uOperationsManager, uFileSourceOperation, uDrivesList, DCClassesUtf8,
+  uOperationsManager, uFileSourceOperation, uDrivesList, DCClassesUtf8, uDragDropEx,
   DCXmlConfig, uDrive, uDriveWatcher, uDCVersion, uMainCommands, uFormCommands,
-  uOperationsPanel, KASToolItems, uKASToolItemsExtended, uCmdLineParams, uOSForms
+  uThreadCoordinator, uOperationsPanel, KASToolItems, uKASToolItemsExtended, uCmdLineParams, uOSForms
   {$IF DEFINED(LCLQT)}
   , Qt4, QtWidgets
   {$ELSEIF DEFINED(LCLQT5)}
@@ -616,6 +616,7 @@ type
     procedure miLogMenuClick(Sender: TObject);
     procedure miTrayIconExitClick(Sender: TObject);
     procedure miTrayIconRestoreClick(Sender: TObject);
+    procedure mnuOpenStashClick(Sender: TObject);
     procedure PanelButtonClick(Button: TSpeedButton; FileView: TFileView);
     procedure pnlDiskResize(Sender: TObject);
     procedure ShellTreeViewSelect;
@@ -693,7 +694,6 @@ type
     procedure CloseActiveTabAsync(Data: PtrInt);
     procedure CloseActiveTab;
 
-    procedure FileViewFreeAsync(Data: PtrInt);
     function FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView; Reason: TChangePathReason; const NewPath: String): Boolean;
     function FileViewBeforeChangePath(FileView: TFileView; NewFileSource: IFileSource; Reason: TChangePathReason; const NewPath : String): Boolean;
     procedure FileViewAfterChangePath(FileView: TFileView);
@@ -719,6 +719,14 @@ type
     procedure WindowStateUpdate(Data: PtrInt);
 {$ENDIF}
   private
+    function doFileSourceDefaultViewInMainThread(
+      const method: TThreadObjectParamMethod;
+      const FileSource: IFileSource;
+      var FileView: TFileView): Boolean;
+    procedure doFileSourceDefaultView(const objParam: TObject);
+    procedure doFileSourceBackupView(const objParam: TObject);
+    procedure setPanelDriveFinished(const objParam: TObject);
+  private
     { Private declarations }
     FMainSplitterPos: Double;
     PanelSelected: TFilePanelSelect;
@@ -728,8 +736,22 @@ type
     HidingTrayIcon: Boolean; // @true if the icon is in the process of hiding
     nbLeft, nbRight: TFileViewNotebook;
     cmdConsole: TVirtualTerminal;
+    pnlTermContainerLeft, pnlTermContainerRight: TPanel;
+    tlbTermLeft, tlbTermRight: TPanel;
+    cmdConsoleLeft, cmdConsoleRight: TVirtualTerminal;
+    splitTermLeft, splitTermRight: TSplitter;
+    btnTermLinkLeft, btnTermDirLeft: TSpeedButton;
+    btnTermLinkRight, btnTermDirRight: TSpeedButton;
+    FTerminalSyncTimer: TTimer;
+    FLastTermCwdLeft: String;
+    FLastTermCwdRight: String;
+    FLeftTermNeedInit: Boolean;
+    FRightTermNeedInit: Boolean;
+    FTermNeedInit: Boolean;
     FCommands: TMainCommands;
     FInitializedView: Boolean;
+    FMainToolBarDropTarget: TDragDropTargetHelper;
+    FMiddleToolBarDropTarget: TDragDropTargetHelper;
     {en
        Used to pass drag&drop parameters to pmDropMenu. Single variable
        can be used, because the user can do only one menu popup at a time. }
@@ -761,6 +783,12 @@ type
     FDelayedEventCtr: Integer;
     FDelayedWMMove, FDelayedWMSize: Boolean;
 
+    function GetActivePtyDevice: TCustomPtyDevice;
+    function GetActiveConsole: TVirtualTerminal;
+    procedure TerminalSyncTimerTimer(Sender: TObject);
+    procedure TermLinkButtonClick(Sender: TObject);
+    procedure TermDirButtonClick(Sender: TObject);
+    procedure UpdateTermSyncButtons(AIsLeft: Boolean);
     procedure DelayedEvent(Data: PtrInt);
 
     procedure CheckCommandLine(ShiftEx: TShiftState; var Key: Word);
@@ -813,6 +841,7 @@ type
     procedure GlobalMacOSKeyDownHandler(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure OpenNewWindow(Sender: TObject);
     procedure installMacOSFNKeyTap(Sender: TObject; var Done: Boolean);
+    procedure setThemeColor;
     {$ENDIF}
 
   protected
@@ -824,6 +853,19 @@ type
     procedure WMSize(var message: TLMSize); message LM_Size;
 
   public
+    // async / reload all / and update ui
+    procedure ReloaddDrives;
+  private
+    // update ui only
+    procedure UpdateDrivesUIOnly;
+    // IO blocking
+    function createDrivesList(const isNOWAIT: Boolean): TDrivesList;
+    // call createDrivesList() in BackGround Thread
+    procedure callCreateDrivesListInBGT(const objParam: TObject);
+    // set DrivesList(thread safe) and call UpdateDrivesUIOnly() in Main Thread
+    procedure syncDrivesAndUIInMT(const objParam: TObject);
+
+  public
     constructor Create(TheOwner: TComponent); override;
     procedure AfterConstruction; override;
     Function ActiveFrame: TFileView;  // get Active frame
@@ -833,6 +875,7 @@ type
     function FrameLeft: TFileView;
     function FrameRight: TFileView;
     procedure ForEachView(CallbackFunction: TForEachViewFunction; UserData: Pointer);
+    procedure UpdateAvailabilityForViewsUnderPath(AFileView: TFileView; AUserData: Pointer);
     procedure GetListOpenedPaths(const APaths:TStringList);
     //check selected count and generate correct msg, parameters is lng indexs
     Function GetFileDlgStr(sLngOne, sLngMulti : String; Files: TFiles):String;
@@ -882,7 +925,6 @@ type
     procedure UpdateShellTreeView;
     procedure UpdateTreeViewPath;
     procedure UpdateTreeView;
-    procedure UpdateDiskCount;
     procedure UpdateSelectedDrives;
     procedure UpdateGUIFunctionKeys;
     procedure UpdateMainTitleBar;
@@ -924,6 +966,8 @@ type
     procedure ReLoadTabs(ANoteBook: TFileViewNotebook);
     procedure ShowOptionsLayout(Data: PtrInt);
     procedure ToggleFullscreenConsole;
+    procedure GetOrCreateTabTerminal(Page: TFileViewPage; AParent: TWinControl);
+    procedure SwitchTabTerminal(Notebook: TFileViewNotebook);
 
     {en
        This function is called from various points to handle dropping files
@@ -956,6 +1000,8 @@ var
   frmMain: TfrmMain;
   onFileViewUpdated: TFileViewUpdatedHandler;
   Cons: TCustomPtyDevice = nil;
+  ConsLeft: TCustomPtyDevice = nil;
+  ConsRight: TCustomPtyDevice = nil;
 
 implementation
 
@@ -965,7 +1011,7 @@ uses
   Themes, uFileProcs, uShellContextMenu, fTreeViewMenu,
   Math, LCLIntf, Dialogs, uGlobs, uLng, uMasks, fCopyMoveDlg, uQuickViewPanel,
   uShowMsg, uDCUtils, uLog, uGlobsPaths, LCLProc, uOSUtils, uPixMapManager, LazUTF8,
-  uDragDropEx, uKeyboard,
+  LazLogger, uKeyboard,
   uLocalFileSource, uFileSystemFileSource, uSearchResultFileSource, uStashFileSource,
   uVfsModule, fViewOperations, uMultiListFileSource,
   uFileSourceOperationTypes, uFileSourceCopyOperation, uFileSourceMoveOperation,
@@ -1066,7 +1112,7 @@ end;
 
 function TShellTreeView.ShellTreeViewSort(Node1, Node2: TTreeNode): Integer;
 begin
-  Result:= CompareStrings(Node1.Text, Node2.Text, gSortNatural, gSortSpecial, gSortCaseSensitivity);
+  Result:= CompareStringsWithGlobalSetting(Node1.Text, Node2.Text);
 end;
 
 { TfrmMain }
@@ -1137,18 +1183,11 @@ begin
 
   initStash;
 
-  {$IF DEFINED(DARWIN)}
-  // in LCL's DARWIN implements, there is no way but to Use LCL's method of dropping files
-  // from external applications
-  frmMain.OnDropFiles := @FormDropFiles;
-  AllowDropFiles := true; // DARWIN support external DragDragSource only, not DragDragTarget
-  {$ELSE}
   // Use LCL's method of dropping files from external
   // applications if we don't support it ourselves.
   if not IsExternalDraggingSupported then
     frmMain.OnDropFiles := @FormDropFiles;
   AllowDropFiles := not uDragDropEx.IsExternalDraggingSupported;
-  {$ENDIF}
 
   {$IF DEFINED(DARWIN)}
   // MainForm receives in Mac OS closing events on system shortcut Command-Q
@@ -1268,6 +1307,10 @@ begin
   OperationsManager.AddEventsListener([omevOperationAdded, omevOperationRemoved],
                                       @OperationManagerNotify);
 
+   // Display UI ASAP / NOWAIT / Non-real-time data
+  DrivesList:= self.createDrivesList(True);
+  // Reload Again / WAIT / background thread / real-time data
+  ReloaddDrives;
   UpdateWindowView;
   gFavoriteTabsList.AssociatedMainMenuItem := mnuFavoriteTabs;
   gFavoriteTabsList.RefreshAssociatedMainMenu;
@@ -1289,6 +1332,13 @@ begin
     Application.OnIdle:= @installMacOSFNKeyTap;
   TDCCocoaModernFormUtils.checkAndSetPrivilegeItem;
 {$ENDIF}
+
+  if uDragDropEx.IsExternalDraggingSupported and
+     not uDragDropEx.IsDragTransformSupported then
+  begin
+    FMainToolBarDropTarget:= TDragDropTargetHelper.Create(MainToolBar);
+    FMiddleToolBarDropTarget:= TDragDropTargetHelper.Create(MiddleToolBar);
+  end;
 end;
 
 procedure TfrmMain.btnLeftClick(Sender: TObject);
@@ -1543,9 +1593,9 @@ var
   EditorClass: TOptionsEditorClass;
 begin
   if ToolBar = MainToolBar then
-    EditorClass := TfrmOptionsToolbar
+    EditorClass := TOptionsEditorClass(Pointer(TfrmOptionsToolbar))
   else begin
-    EditorClass := TfrmOptionsToolbarMiddle;
+    EditorClass := TOptionsEditorClass(Pointer(TfrmOptionsToolbarMiddle));
   end;
   Options := ShowOptions(EditorClass);
   Application.ProcessMessages;
@@ -1735,6 +1785,11 @@ begin
   RestoreFromTray;
 end;
 
+procedure TfrmMain.mnuOpenStashClick(Sender: TObject);
+begin
+  Commands.cm_OpenVirtualFileSystemList( ['plugin='+rsstashname] );
+end;
+
 procedure TfrmMain.PanelButtonClick(Button: TSpeedButton; FileView: TFileView);
 begin
   with FileView do
@@ -1846,6 +1901,9 @@ begin
   CloseNotebook(RightTabs);
 
   FreeAndNil(DrivesList);
+
+  FreeAndNil(FMainToolBarDropTarget);
+  FreeAndNil(FMiddleToolBarDropTarget);
 
 {$IF (DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)) and not DEFINED(MSWINDOWS)}
   QObject_hook_destroy(QEventHook);
@@ -2174,7 +2232,7 @@ procedure TfrmMain.FormWindowStateChange(Sender: TObject);
 begin
   if FUpdateDiskCount and (WindowState <> wsMinimized) then
   begin
-    UpdateDiskCount;
+    UpdateDrivesUIOnly;
     FUpdateDiskCount:= False;
   end;
 
@@ -2516,6 +2574,55 @@ begin
     DCDebug('ActiveFrame = nil');
   end;
   HiddenToTray := False;
+
+  if gTermWindow then
+  begin
+    if gTermWindowMode >= twmPerPanel then
+    begin
+      if gTermWindowMode = twmPerPanel then
+      begin
+        if Assigned(ConsLeft) then
+        begin
+          if not ConsLeft.Connected then
+          begin
+            if Assigned(nbLeft.ActivePage) and Assigned(nbLeft.ActivePage.FileView) then
+              ConsLeft.InitialDir := nbLeft.ActivePage.FileView.CurrentPath;
+            ConsLeft.Connected := True;
+            FLeftTermNeedInit := True;
+          end;
+        end;
+      end
+      else SwitchTabTerminal(nbLeft);
+      
+      if gTermWindowMode = twmPerPanel then
+      begin
+        if Assigned(ConsRight) then
+        begin
+          if not ConsRight.Connected then
+          begin
+            if Assigned(nbRight.ActivePage) and Assigned(nbRight.ActivePage.FileView) then
+              ConsRight.InitialDir := nbRight.ActivePage.FileView.CurrentPath;
+            ConsRight.Connected := True;
+            FRightTermNeedInit := True;
+          end;
+        end;
+      end
+      else SwitchTabTerminal(nbRight);
+    end
+    else
+    begin
+      if Assigned(Cons) then
+      begin
+        if not Cons.Connected then
+        begin
+          if Assigned(ActiveFrame) then
+            Cons.InitialDir := ActiveFrame.CurrentPath;
+          Cons.Connected := True;
+          FTermNeedInit := True;
+        end;
+      end;
+    end;
+  end;
 end;
 
 procedure TfrmMain.frmMainShow(Sender: TObject);
@@ -2684,6 +2791,12 @@ begin
   Page := Notebook.ActivePage;
   if Assigned(Page) then
   begin
+    if gTermWindowMode = twmPerTab then
+    begin
+      SwitchTabTerminal(Notebook);
+      UpdateTermSyncButtons(Notebook.Side = fpLeft);
+    end;
+
     if Page.LockState = tlsPathResets then // if locked with directory change
       ChooseFileSource(Page.FileView, Page.LockPath);
 
@@ -3042,6 +3155,7 @@ begin
   Screen.Cursors[crArrowLink] := LoadCursorFromLazarusResource('ArrowLink');
 
 {$IF DEFINED(DARWIN)}
+  setThemeColor;
   setMacOSAppMenu;
   setMacOSDockMenu;
 {$ENDIF}
@@ -3063,6 +3177,20 @@ var
   imgIndex: Integer;
   ABitmap: TCustomBitmap;
   actionName: TComponentName;
+
+  procedure setOpenStashIcon;
+  var
+    iconName: String;
+  begin
+    TStashFileSource.GetMainIcon(iconName);
+    ABitmap:= PixMapManager.GetThemeIcon(ittInternal, iconName, gIconsInMenusSize);
+    if NOT Assigned(ABitmap) then
+      Exit;
+    imgIndex := imgLstActions.Add(ABitmap, nil);
+    mnuOpenStash.ImageIndex:= imgIndex;
+    ABitmap.Free;
+  end;
+
 begin
   mnuMain.Images := nil;
   pmTabMenu.Images := nil;
@@ -3104,6 +3232,8 @@ begin
       ABitmap.Free;
     end;
   end;
+
+  setOpenStashIcon;
 end;
 
 procedure TfrmMain.UpdateHotDirIcons;
@@ -3637,7 +3767,7 @@ begin
   if Sender is TMenuItem then
   begin
     HistoryIndexesFromTag((Sender as TMenuItem).Tag, FileSourceIndex, PathIndex);
-    ActiveFrame.GoToHistoryIndex(FileSourceIndex, PathIndex);
+    ActiveFrame.GoToHistoryIndexInNewThread(FileSourceIndex, PathIndex);
   end;
 end;
 
@@ -4526,24 +4656,21 @@ begin
     AFactor:= pbxDrive.GetCanvasScaleFactor;
     ABitmap.SetSize(Round(ARect.Width * AFactor), Round(ARect.Height * AFactor));
 
-    ABitmap.Canvas.Brush.Color:= clBlack;
-    ABitmap.Canvas.FrameRect(0, 0, ABitmap.Width - 1, ABitmap.Height - 1);
-
     ARect.Top    := 1;
-    ARect.Bottom := ABitmap.Height - 2;
+    ARect.Bottom := ABitmap.Height - 1;
 
     if not bIndUseGradient then
       begin
         ARect.Left  := 1;
-        ARect.Right := 1 + FillPercentage * (ABitmap.Width - 2) div 100;
+        ARect.Right := 1 + FillPercentage * (ABitmap.Width - 1) div 100;
         if FillPercentage <= OccupiedThresholdPercent then
           AColor := pIndForeColor
         else begin
           AColor := pIndThresholdForeColor;
         end;
         ABitmap.Canvas.GradientFill(ARect, LightColor(AColor, 25), DarkColor(AColor, 25), gdVertical);
-        ARect.Left  := ARect.Right + 1;
-        ARect.Right := ABitmap.Width - 2;
+        ARect.Left  := ARect.Right;
+        ARect.Right := ABitmap.Width - 1;
         AColor := pIndBackColor;
         ABitmap.Canvas.GradientFill(ARect, DarkColor(AColor, 25), LightColor(AColor, 25), gdVertical);
       end
@@ -4560,12 +4687,12 @@ begin
           AColor2:= DarkColor(AColor, 50);
 
           ARect.Left  := ARect.Right;
-          ARect.Right := 1 + (I + 1) * (ABitmap.Width - 2) div 100;
+          ARect.Right := 1 + (I + 1) * (ABitmap.Width - 1) div 100;
 
           ABitmap.Canvas.GradientFill(ARect, AColor, AColor2, gdVertical);
         end;
         ARect.Left  := ARect.Right;
-        ARect.Right := ABitmap.Width - 2;
+        ARect.Right := ABitmap.Width - 1;
         ABitmap.Canvas.GradientFill(ARect, clSilver, clWhite, gdVertical);
       end;
     pbxDrive.Canvas.StretchDraw(pbxDrive.ClientRect, ABitmap);
@@ -4611,25 +4738,135 @@ begin
   Application.QueueAsyncCall(@CloseActiveTabAsync, 0);
 end;
 
-procedure TfrmMain.FileViewFreeAsync(Data: PtrInt);
+type
+  TMTDefaultViewParam = class
+    fs: IFileSource;
+    fileview: TFileView;
+    Page: TFileViewPage;
+    RestoreFocus: Boolean;
+    ret: Boolean;
+  end;
+
+function TfrmMain.doFileSourceDefaultViewInMainThread(
+  const method: TThreadObjectParamMethod;
+  const FileSource: IFileSource;
+  var FileView: TFileView): Boolean;
 var
-  FileView: TFileView absolute Data;
+  param: TMTDefaultViewParam;
 begin
-  FileView.Free;
+  param:= TMTDefaultViewParam.Create;
+  param.fs:= FileSource;
+  param.fileview:= FileView;
+  param.Page:= TFileViewPage(FileView.NotebookPage);
+  param.RestoreFocus:= (ActiveFrame = FileView);
+  TMTCoordinator.ui(method, param);
+  FileView:= param.fileview;
+  Result:= param.ret;
+  param.Free;
+end;
+
+procedure TfrmMain.doFileSourceDefaultView(const objParam: TObject);
+var
+  param: TMTDefaultViewParam Absolute objParam;
+  AName: String;
+  Index: Integer;
+  AWidth: Integer;
+  Percent: Double;
+  AClientWidth: Integer;
+  ColSe: TPanelColumnsClass;
+  DefaultView: TFileSourceFields;
+begin
+  param.ret:= True;
+
+  AName:= '<' + param.fs.FileSystem + '>';
+  ColSe:= ColSet.GetColumnSet(AName, param.fs.FileSystem);
+  if (ColSe = nil) then
+  begin
+    if param.fs.GetDefaultView(DefaultView) then
+    begin
+      AWidth:= 0;
+      for Index:= 0 to High(DefaultView) do
+      begin
+        AWidth += DefaultView[Index].Width;
+      end;
+      AClientWidth:= param.FileView.ClientWidth;
+      // Scale columns width
+      if AWidth < AClientWidth then
+      begin
+        for Index:= 0 to High(DefaultView) do
+        begin
+          Percent:= DefaultView[Index].Width / AWidth;
+          DefaultView[Index].Width:= Floor(AClientWidth * Percent);
+        end;
+      end;
+      ColSe:= TPanelColumnsClass.Create;
+      for Index:= 0 to High(DefaultView) do
+      begin
+        with DefaultView[Index] do
+          ColSe.Add(Header, Content, Width, Align);
+      end;
+      ColSe.FileSystem:= param.fs.FileSystem;
+      ColSe.Name:= AName;
+      ColSet.Add(ColSe);
+    end;
+  end;
+  if Assigned(ColSe) then
+  begin
+    // Save current file view type
+    param.Page.BackupViewClass := TFileViewClass(param.FileView.ClassType);
+
+    if (param.FileView is TColumnsFileView) then
+    begin
+      // Save current columns set name
+      param.Page.BackupColumnSet:= TColumnsFileView(param.FileView).ActiveColm;
+      TColumnsFileView(param.Page.FileView).SetColumnSet(ColSe.Name);
+    end
+    else begin
+      param.ret:= False;
+      param.Page.RemoveComponent(param.FileView);
+      param.FileView.safeFree;
+      param.FileView:= TColumnsFileView.Create(param.Page, param.FileView, ColSe.Name);
+      if Assigned(param.Page.OnChangeFileView) then
+        param.Page.OnChangeFileView(param.FileView);
+      if param.RestoreFocus then
+        param.Page.FileView.SetFocus;
+    end;
+    param.Page.BackupViewMode:= param.fs.FileSystem;
+  end;
+end;
+
+procedure TfrmMain.doFileSourceBackupView(const objParam: TObject);
+var
+  param: TMTDefaultViewParam Absolute objParam;
+begin
+  param.ret:= True;
+
+  param.Page.BackupViewMode:= EmptyStr;
+  // Restore previous file view type
+  if (param.FileView is param.Page.BackupViewClass) then
+  begin
+    if (param.FileView is TColumnsFileView) then
+      TColumnsFileView(param.FileView).SetColumnSet(param.Page.BackupColumnSet);
+  end
+  else begin
+    param.ret:= False;
+    param.Page.RemoveComponent(param.FileView);
+    param.FileView.safeFree;
+    if param.Page.BackupViewClass <> TColumnsFileView then
+      param.FileView:= param.Page.BackupViewClass.Create(param.Page, param.FileView)
+    else
+      param.FileView:= TColumnsFileView.Create(param.Page, param.FileView, param.Page.BackupColumnSet);
+    if Assigned(param.Page.OnChangeFileView) then
+      param.Page.OnChangeFileView(param.FileView);
+  end;
+  if param.RestoreFocus then
+    param.Page.FileView.SetFocus;
 end;
 
 function TfrmMain.FileViewAutoSwitch(FileSource: IFileSource; var FileView: TFileView;
   Reason: TChangePathReason; const NewPath: String): Boolean;
 var
-  AName: String;
-  Index: Integer;
-  AWidth: Integer;
-  Percent: Double;
   Page: TFileViewPage;
-  AClientWidth: Integer;
-  RestoreFocus: Boolean;
-  ColSe: TPanelColumnsClass;
-  DefaultView: TFileSourceFields;
 begin
   Result:= True;
 
@@ -4642,85 +4879,10 @@ begin
 
   Page.Tag:= MaxInt;
   try
-    RestoreFocus:= (ActiveFrame = FileView);
     if (fspDefaultView in FileSource.Properties) then
-    begin
-      AName:= '<' + FileSource.FileSystem + '>';
-      ColSe:= ColSet.GetColumnSet(AName, FileSource.FileSystem);
-      if (ColSe = nil) then
-      begin
-        if FileSource.GetDefaultView(DefaultView) then
-        begin
-          AWidth:= 0;
-          for Index:= 0 to High(DefaultView) do
-          begin
-            AWidth += DefaultView[Index].Width;
-          end;
-          AClientWidth:= FileView.ClientWidth;
-          // Scale columns width
-          if AWidth < AClientWidth then
-          begin
-            for Index:= 0 to High(DefaultView) do
-            begin
-              Percent:= DefaultView[Index].Width / AWidth;
-              DefaultView[Index].Width:= Floor(AClientWidth * Percent);
-            end;
-          end;
-          ColSe:= TPanelColumnsClass.Create;
-          for Index:= 0 to High(DefaultView) do
-          begin
-            with DefaultView[Index] do
-              ColSe.Add(Header, Content, Width, Align);
-          end;
-          ColSe.FileSystem:= FileSource.FileSystem;
-          ColSe.Name:= AName;
-          ColSet.Add(ColSe);
-        end;
-      end;
-      if Assigned(ColSe) then
-      begin
-        // Save current file view type
-        Page.BackupViewClass := TFileViewClass(FileView.ClassType);
-
-        if (FileView is TColumnsFileView) then
-        begin
-          // Save current columns set name
-          Page.BackupColumnSet:= TColumnsFileView(FileView).ActiveColm;
-          TColumnsFileView(Page.FileView).SetColumnSet(ColSe.Name);
-        end
-        else begin
-          Result:= False;
-          Page.RemoveComponent(FileView);
-          Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(FileView));
-          FileView:= TColumnsFileView.Create(Page, FileView, ColSe.Name);
-          if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
-          if RestoreFocus then Page.FileView.SetFocus;
-        end;
-        Page.BackupViewMode:= FileSource.FileSystem;
-      end;
-    end
+      Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceDefaultView, FileSource, FileView)
     else if (Length(Page.BackupViewMode) > 0) then
-    begin
-      Page.BackupViewMode:= EmptyStr;
-      // Restore previous file view type
-      if (FileView is Page.BackupViewClass) then
-      begin
-        if (FileView is TColumnsFileView) then
-          TColumnsFileView(FileView).SetColumnSet(Page.BackupColumnSet)
-      end
-      else begin
-        Result:= False;
-        Page.RemoveComponent(FileView);
-        Application.QueueAsyncCall(@FileViewFreeAsync, PtrInt(FileView));
-        if Page.BackupViewClass <> TColumnsFileView then
-          FileView:= Page.BackupViewClass.Create(Page, FileView)
-        else begin
-          FileView:= TColumnsFileView.Create(Page, FileView, Page.BackupColumnSet);
-        end;
-        if Assigned(Page.OnChangeFileView) then Page.OnChangeFileView(FileView);
-      end;
-      if RestoreFocus then Page.FileView.SetFocus;
-    end;
+      Result:= doFileSourceDefaultViewInMainThread(@self.doFileSourceBackupView, FileSource, FileView);
     if not Result then
     begin
       case Reason of
@@ -4753,7 +4915,7 @@ begin
 
     tlsLockStateToEvaluate:=Page.LockState;
     if tlsLockStateToEvaluate=tlsPathLocked then
-      if MsgBox(Format(rsMsgTabForOpeningInNewTab,[Page.Caption]), [msmbYes, msmbCancel], msmbCancel, msmbCancel) = mmrYes then
+      if MsgBox(nil, Format(rsMsgTabForOpeningInNewTab,[Page.Caption]), [msmbYes, msmbCancel], msmbCancel, msmbCancel) = mmrYes then
         tlsLockStateToEvaluate:=tlsDirsInNewTab;
 
     case tlsLockStateToEvaluate of
@@ -4784,10 +4946,10 @@ begin
             if not PageAlreadyExists then
             begin
               // Open in a new page, cloned view.
-              NewPage := ANotebook.NewPage(Page.FileView);
+              NewPage := ANotebook.NewPageInMainThread(Page.FileView);
               NewPage.FileView.AddFileSource(NewFileSource, NewPath);
             end;
-            NewPage.MakeActive;
+            TMTCoordinator.ui(@NewPage.MakeActive);
           end;
         end;
     end;
@@ -4815,7 +4977,7 @@ begin
           else begin
             AFileSource:= FileView.FileSource;
           end;
-          if not AFileSource.FileSystemEntryExists(ExcludeTrailingBackslash(NewPath)) then
+          if not FileOrDirExists(AFileSource, ExcludeTrailingBackslash(NewPath)) then
           begin
             actSyncChangeDir.Checked:= False;
             Exit(False);
@@ -4895,11 +5057,38 @@ begin
       if Assigned(onFileViewUpdated) then
         onFileViewUpdated(FileView);
 
-      {if (fspDirectAccess in FileView.FileSource.GetProperties) then
+      if (fspDirectAccess in FileView.FileSource.GetProperties) then
+      begin
+        if gTermWindow and (gTermWindowMode >= twmPerPanel) then
         begin
-          if gTermWindow and Assigned(Cons) then
-            Cons.Terminal.SetCurrentDir(FileView.CurrentPath);
-        end;}
+          if (TFileViewPage(FileView.NotebookPage).Notebook = nbLeft) then
+          begin
+            if gTermWindowMode = twmPerTab then
+            begin
+              if (TFileViewPage(FileView.NotebookPage).TermSyncMode = 1) and
+                 Assigned(TFileViewPage(FileView.NotebookPage).PtyDevice) and
+                 (not TFileViewPage(FileView.NotebookPage).TermNeedInit) then
+                TFileViewPage(FileView.NotebookPage).PtyDevice.SetCurrentDir(FileView.CurrentPath);
+            end
+            else if (gTermSyncModeLeft = 1) and TFileViewPage(FileView.NotebookPage).IsActive and
+                    Assigned(ConsLeft) and (not FLeftTermNeedInit) then
+              ConsLeft.SetCurrentDir(FileView.CurrentPath);
+          end
+          else if (TFileViewPage(FileView.NotebookPage).Notebook = nbRight) then
+          begin
+            if gTermWindowMode = twmPerTab then
+            begin
+              if (TFileViewPage(FileView.NotebookPage).TermSyncMode = 1) and
+                 Assigned(TFileViewPage(FileView.NotebookPage).PtyDevice) and
+                 (not TFileViewPage(FileView.NotebookPage).TermNeedInit) then
+                TFileViewPage(FileView.NotebookPage).PtyDevice.SetCurrentDir(FileView.CurrentPath);
+            end
+            else if (gTermSyncModeRight = 1) and TFileViewPage(FileView.NotebookPage).IsActive and
+                    Assigned(ConsRight) and (not FRightTermNeedInit) then
+              ConsRight.SetCurrentDir(FileView.CurrentPath);
+          end;
+        end;
+      end;
     end;
 end;
 
@@ -4915,6 +5104,38 @@ begin
       UpdateFreeSpace(Page.Notebook.Side, False);
     end;
   UpdateFileView;
+
+  // Sync terminal on tab change when in Panel→Terminal mode
+  if gTermWindow and (gTermWindowMode >= twmPerPanel) and
+     (fspDirectAccess in FileView.FileSource.GetProperties) then
+  begin
+    if (FileView.NotebookPage is TFileViewPage) and
+       (TFileViewPage(FileView.NotebookPage).Notebook = nbLeft) then
+    begin
+      if gTermWindowMode = twmPerTab then
+      begin
+        if (TFileViewPage(FileView.NotebookPage).TermSyncMode = 1) and
+           Assigned(TFileViewPage(FileView.NotebookPage).PtyDevice) and
+           (not TFileViewPage(FileView.NotebookPage).TermNeedInit) then
+          TFileViewPage(FileView.NotebookPage).PtyDevice.SetCurrentDir(FileView.CurrentPath);
+      end
+      else if (gTermSyncModeLeft = 1) and Assigned(ConsLeft) and (not FLeftTermNeedInit) then
+        ConsLeft.SetCurrentDir(FileView.CurrentPath);
+    end
+    else if (FileView.NotebookPage is TFileViewPage) and
+            (TFileViewPage(FileView.NotebookPage).Notebook = nbRight) then
+    begin
+      if gTermWindowMode = twmPerTab then
+      begin
+        if (TFileViewPage(FileView.NotebookPage).TermSyncMode = 1) and
+           Assigned(TFileViewPage(FileView.NotebookPage).PtyDevice) and
+           (not TFileViewPage(FileView.NotebookPage).TermNeedInit) then
+          TFileViewPage(FileView.NotebookPage).PtyDevice.SetCurrentDir(FileView.CurrentPath);
+      end
+      else if (gTermSyncModeRight = 1) and Assigned(ConsRight) and (not FRightTermNeedInit) then
+        ConsRight.SetCurrentDir(FileView.CurrentPath);
+    end;
+  end;
 end;
 
 procedure TfrmMain.FileViewFilesChanged(FileView: TFileView);
@@ -4943,7 +5164,34 @@ begin
   FileView.SetFocus;
   if (fspDirectAccess in FileView.FileSource.GetProperties) then
   begin
-    if gTermWindow and Assigned(Cons) then
+    if gTermWindow and (gTermWindowMode >= twmPerPanel) then
+    begin
+      if (TFileViewPage(FileView.NotebookPage).Notebook = nbLeft) then
+      begin
+        if gTermWindowMode = twmPerTab then
+        begin
+          if (TFileViewPage(FileView.NotebookPage).TermSyncMode = 1) and
+             Assigned(TFileViewPage(FileView.NotebookPage).PtyDevice) and
+             (not TFileViewPage(FileView.NotebookPage).TermNeedInit) then
+            TFileViewPage(FileView.NotebookPage).PtyDevice.SetCurrentDir(FileView.CurrentPath);
+        end
+        else if (gTermSyncModeLeft = 1) and Assigned(ConsLeft) and (not FLeftTermNeedInit) then
+          ConsLeft.SetCurrentDir(FileView.CurrentPath);
+      end
+      else if (TFileViewPage(FileView.NotebookPage).Notebook = nbRight) then
+      begin
+        if gTermWindowMode = twmPerTab then
+        begin
+          if (TFileViewPage(FileView.NotebookPage).TermSyncMode = 1) and
+             Assigned(TFileViewPage(FileView.NotebookPage).PtyDevice) and
+             (not TFileViewPage(FileView.NotebookPage).TermNeedInit) then
+            TFileViewPage(FileView.NotebookPage).PtyDevice.SetCurrentDir(FileView.CurrentPath);
+        end
+        else if (gTermSyncModeRight = 1) and Assigned(ConsRight) and (not FRightTermNeedInit) then
+          ConsRight.SetCurrentDir(FileView.CurrentPath);
+      end;
+    end
+    else if gTermWindow and Assigned(Cons) then
       Cons.SetCurrentDir(FileView.CurrentPath);
   end;
 end;
@@ -5051,31 +5299,62 @@ begin
   Result := CompareText(drive1^.DisplayName, drive2^.DisplayName);
 end;
 
-procedure TfrmMain.UpdateDiskCount;
+type
+  TUpdateDiskCountParam = class
+    list: TDrivesList;
+  end;
+
+procedure TfrmMain.ReloaddDrives;
+var
+  param: TUpdateDiskCountParam;
+  task: TBGTask;
+begin
+  param:= TUpdateDiskCountParam.Create;
+  task:= TBGTask.Create(self, @self.callCreateDrivesListInBGT, param);
+  task.onFinishedUIWithData:= @self.syncDrivesAndUIInMT;
+  task.forceCurrentThread:= NOT gListFilesInThread;
+  BGManager.background(task);
+end;
+
+procedure TfrmMain.callCreateDrivesListInBGT(const objParam: TObject);
+var
+  param: TUpdateDiskCountParam absolute objParam;
+begin
+  param.list:= self.createDrivesList(False);  // WAIT
+end;
+
+procedure TfrmMain.syncDrivesAndUIInMT(const objParam: TObject);
+var
+  param: TUpdateDiskCountParam absolute objParam;
+begin
+  DrivesList:= param.list;    // take ownership
+  UpdateDrivesUIOnly;
+end;
+
+function TfrmMain.createDrivesList(const isNOWAIT: Boolean): TDrivesList;
 var
   I: Integer;
   Drive: PDrive;
 begin
-  DrivesList.Free;
-  DrivesList := TDriveWatcher.GetDrivesList;
-  DrivesList.Sort(@CompareDrives);
+  Result := TDriveWatcher.GetDrivesList(isNOWAIT);
+  Result.Sort(@CompareDrives);
 
   { Delete drives that in drives black list }
-  for I:= DrivesList.Count - 1 downto 0 do
+  for I:= Result.Count - 1 downto 0 do
   begin
-    Drive := DrivesList[I];
+    Drive := Result[I];
     if (gDriveBlackListUnmounted and not Drive^.IsMounted) or
        MatchesMaskList(Drive^.Path, gDriveBlackList) or
        MatchesMaskList(Drive^.DeviceId, gDriveBlackList) then
-      DrivesList.Remove(I);
+      Result.Remove(I);
   end;
 
 {$IF DEFINED(MSWINDOWS)}
   if (not (cimDrive in gCustomIcons)) then
   begin
-    for I:= DrivesList.Count - 1 downto 0 do
+    for I:= Result.Count - 1 downto 0 do
     begin
-      Drive := DrivesList[I];
+      Drive := Result[I];
       if Drive^.DriveType = dtNetwork then
       begin
         with TNetworkDriveLoader.Create(Drive, dskRight.GlyphSize, clBtnFace, @OnDriveIconLoaded) do
@@ -5085,11 +5364,11 @@ begin
   end;
   if (Win32MajorVersion > 5) then
   begin
-    TShellFileSource.ListDrives(DrivesList, gUpperCaseDriveLetter);
+    TShellFileSource.ListDrives(Result, gUpperCaseDriveLetter);
   end;
 {$ENDIF}
 
-  UpdateDriveList(DrivesList);
+  UpdateDriveList(Result);
 
   // Add virtual drive
   New(Drive);
@@ -5100,7 +5379,18 @@ begin
   Drive^.DisplayName:= PathDelim + PathDelim;
   Drive^.DriveLabel:= StripHotkey(actOpenVirtualFileSystemList.Caption);
   Drive^.FileSystem:= 'VFS';
-  DrivesList.Add(Drive);
+  Result.Add(Drive);
+end;
+
+procedure TfrmMain.UpdateDrivesUIOnly;
+begin
+  // Update disk1 panel does not work correctly when main
+  // window is minimized. So set FUpdateDiskCount flag instead
+  // and update disk count later in WindowStateChange event
+  if WindowState = wsMinimized then begin
+    FUpdateDiskCount:= True;
+    Exit;
+  end;
 
   // create drives drop down menu
   FDrivesListPopup.UpdateDrivesList(DrivesList);
@@ -5261,9 +5551,9 @@ begin
        if CloseLocked then
        begin
          if ShowButtonAll then
-           UserAnswer := MsgBox(Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbAll, msmbNo, msmbCancel], msmbYes, msmbCancel)
+           UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbAll, msmbNo, msmbCancel], msmbYes, msmbCancel)
          else
-           UserAnswer := MsgBox(Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbNo, msmbCancel], msmbYes, msmbCancel);
+           UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbNo, msmbCancel], msmbYes, msmbCancel);
 
          case UserAnswer of
           mmrNo:
@@ -5485,37 +5775,768 @@ begin
   end; // if Destination<>tclNone then
 end;
 
-procedure TfrmMain.ToggleConsole;
+procedure TfrmMain.TerminalSyncTimerTimer(Sender: TObject);
+const
+  Ticks: Integer = 0;
+var
+  Target: String;
+  LeftPty, RightPty: TCustomPtyDevice;
+  Page: TFileViewPage;
+begin
+  // Note: Do NOT call CheckSynchronize here.
+  // The LCL event loop already processes pending TThread.Synchronize calls.
+  // Calling it explicitly inside a timer handler causes re-entrant message
+  // processing that can corrupt Qt6 widget state during paint operations
+  // (e.g. thumbnail rendering), leading to EAccessViolation crashes.
+
+  if FLeftTermNeedInit and Assigned(ConsLeft) and ConsLeft.Connected then
+  begin
+    ConsLeft.WriteStr(#13);
+    FLeftTermNeedInit := False;
+    if (gTermSyncModeLeft = 1) and Assigned(nbLeft.ActivePage) and Assigned(nbLeft.ActivePage.FileView) then
+      ConsLeft.SetCurrentDir(nbLeft.ActivePage.FileView.CurrentPath);
+  end;
+  if FRightTermNeedInit and Assigned(ConsRight) and ConsRight.Connected then
+  begin
+    ConsRight.WriteStr(#13);
+    FRightTermNeedInit := False;
+    if (gTermSyncModeRight = 1) and Assigned(nbRight.ActivePage) and Assigned(nbRight.ActivePage.FileView) then
+      ConsRight.SetCurrentDir(nbRight.ActivePage.FileView.CurrentPath);
+  end;
+  if FTermNeedInit and Assigned(Cons) and Cons.Connected then
+  begin
+    Cons.WriteStr(#13);
+    FTermNeedInit := False;
+    if (gTermSyncModeLeft = 1) and Assigned(ActiveFrame) then
+      Cons.SetCurrentDir(ActiveFrame.CurrentPath);
+  end;
+  if gTermWindowMode = twmPerTab then
+  begin
+    if Assigned(nbLeft.ActivePage) then
+    begin
+      Page := TFileViewPage(nbLeft.ActivePage);
+      if Page.TermNeedInit and Assigned(Page.PtyDevice) and Page.PtyDevice.Connected then
+      begin
+        Page.PtyDevice.WriteStr(#13);
+        Page.TermNeedInit := False;
+        if (Page.TermSyncMode = 1) and Assigned(Page.FileView) then
+          Page.PtyDevice.SetCurrentDir(Page.FileView.CurrentPath);
+      end;
+    end;
+    if Assigned(nbRight.ActivePage) then
+    begin
+      Page := TFileViewPage(nbRight.ActivePage);
+      if Page.TermNeedInit and Assigned(Page.PtyDevice) and Page.PtyDevice.Connected then
+      begin
+        Page.PtyDevice.WriteStr(#13);
+        Page.TermNeedInit := False;
+        if (Page.TermSyncMode = 1) and Assigned(Page.FileView) then
+          Page.PtyDevice.SetCurrentDir(Page.FileView.CurrentPath);
+      end;
+    end;
+  end;
+  
+  if gTermWindowMode < twmPerPanel then Exit;
+
+  Inc(Ticks);
+  if Ticks mod 5 <> 0 then Exit;
+  Ticks := 0;
+
+  if gTermWindowMode = twmPerTab then
+  begin
+    if Assigned(nbLeft.ActivePage) then LeftPty := TFileViewPage(nbLeft.ActivePage).PtyDevice else LeftPty := nil;
+    if Assigned(nbRight.ActivePage) then RightPty := TFileViewPage(nbRight.ActivePage).PtyDevice else RightPty := nil;
+  end
+  else
+  begin
+    LeftPty := ConsLeft;
+    RightPty := ConsRight;
+  end;
+
+  if Assigned(LeftPty) and (((gTermWindowMode = twmPerTab) and Assigned(nbLeft.ActivePage) and (TFileViewPage(nbLeft.ActivePage).TermSyncMode = 2)) or
+                            ((gTermWindowMode < twmPerTab) and (gTermSyncModeLeft = 2))) then
+  begin
+{$IF DEFINED(XDG) or DEFINED(DARWIN) or DEFINED(MSWINDOWS)}
+    Target := GetCurrentDirectory(LeftPty.ChildHandle);
+    if Target <> FLastTermCwdLeft then
+    begin
+      FLastTermCwdLeft := Target;
+      if (Target <> '') and Assigned(nbLeft.ActivePage) and Assigned(nbLeft.ActivePage.FileView) then
+      begin
+        if Target <> nbLeft.ActivePage.FileView.CurrentPath then
+          nbLeft.ActivePage.FileView.CurrentPath := Target;
+      end;
+    end;
+{$ENDIF}
+  end;
+  if Assigned(RightPty) and (((gTermWindowMode = twmPerTab) and Assigned(nbRight.ActivePage) and (TFileViewPage(nbRight.ActivePage).TermSyncMode = 2)) or
+                             ((gTermWindowMode < twmPerTab) and (gTermSyncModeRight = 2))) then
+  begin
+{$IF DEFINED(XDG) or DEFINED(DARWIN) or DEFINED(MSWINDOWS)}
+    Target := GetCurrentDirectory(RightPty.ChildHandle);
+    if Target <> FLastTermCwdRight then
+    begin
+      FLastTermCwdRight := Target;
+      if (Target <> '') and Assigned(nbRight.ActivePage) and Assigned(nbRight.ActivePage.FileView) then
+      begin
+        if Target <> nbRight.ActivePage.FileView.CurrentPath then
+          nbRight.ActivePage.FileView.CurrentPath := Target;
+      end;
+    end;
+{$ENDIF}
+  end;
+end;
+
+procedure TfrmMain.UpdateTermSyncButtons(AIsLeft: Boolean);
+var
+  BtnLink, BtnDir: TSpeedButton;
+  SyncMode: Integer;
+begin
+  if AIsLeft then
+  begin
+    BtnLink := btnTermLinkLeft;
+    BtnDir := btnTermDirLeft;
+    SyncMode := gTermSyncModeLeft;
+  end
+  else
+  begin
+    BtnLink := btnTermLinkRight;
+    BtnDir := btnTermDirRight;
+    SyncMode := gTermSyncModeRight;
+  end;
+
+  if not Assigned(BtnLink) or not Assigned(BtnDir) then Exit;
+
+  // Set Down states based on SyncMode
+  case SyncMode of
+    1: // Panel to Terminal
+      begin
+        BtnLink.Down := True;
+        BtnDir.Enabled := True;
+        BtnDir.Down := False;
+      end;
+    2: // Terminal to Panel
+      begin
+        BtnLink.Down := True;
+        BtnDir.Enabled := True;
+        BtnDir.Down := True;
+      end;
+    else // Detached
+      begin
+        BtnLink.Down := False;
+        BtnDir.Enabled := True;
+        if gTermWindowMode = twmPerTab then
+        begin
+          if AIsLeft and Assigned(nbLeft.ActivePage) then
+            BtnDir.Down := (TFileViewPage(nbLeft.ActivePage).TermSyncDir = 2)
+          else if (not AIsLeft) and Assigned(nbRight.ActivePage) then
+            BtnDir.Down := (TFileViewPage(nbRight.ActivePage).TermSyncDir = 2);
+        end
+        else
+        begin
+          if AIsLeft then
+            BtnDir.Down := (gTermSyncDirLeft = 2)
+          else
+            BtnDir.Down := (gTermSyncDirRight = 2);
+        end;
+      end;
+  end;
+
+  // Update Captions and Hints
+  if BtnLink.Down then
+  begin
+    BtnLink.Caption := #$F0#$9F#$94#$97; // '🔗' (Link)
+    BtnLink.Hint := 'Link Enabled (Click to Unlink)';
+  end
+  else
+  begin
+    BtnLink.Caption := #$E2#$9B#$93#$EF#$B8#$8F#$E2#$80#$8D#$F0#$9F#$92#$A5; // '⛓️‍💥' (Broken Chain / Unlink)
+    BtnLink.Hint := 'Link Disabled (Click to Link)';
+  end;
+
+  if BtnDir.Down then
+  begin
+    BtnDir.Caption := #$F0#$9F#$A1#$85; // '🡅' (Arrow Up)
+    BtnDir.Hint := 'Sync Direction: Terminal to Panel (Click to change)';
+  end
+  else
+  begin
+    BtnDir.Caption := #$F0#$9F#$A1#$87; // '🡇' (Arrow Down)
+    BtnDir.Hint := 'Sync Direction: Panel to Terminal (Click to change)';
+  end;
+end;
+
+procedure TfrmMain.TermLinkButtonClick(Sender: TObject);
+var
+  IsLeft: Boolean;
+  BtnLink, BtnDir: TSpeedButton;
+begin
+  IsLeft := (Sender = btnTermLinkLeft);
+  if IsLeft then
+  begin
+    BtnLink := btnTermLinkLeft;
+    BtnDir := btnTermDirLeft;
+  end
+  else
+  begin
+    BtnLink := btnTermLinkRight;
+    BtnDir := btnTermDirRight;
+  end;
+
+  if BtnLink.Down then
+  begin
+    // If Link was turned ON, determine state from Direction button
+    if BtnDir.Down then
+    begin
+      if IsLeft then gTermSyncModeLeft := 2 else gTermSyncModeRight := 2;
+    end
+    else
+    begin
+      if IsLeft then gTermSyncModeLeft := 1 else gTermSyncModeRight := 1;
+    end;
+    
+    // Initialize/sync immediately when turned on
+    if IsLeft then
+    begin
+      if gTermWindowMode = twmPerTab then
+      begin
+        if Assigned(nbLeft.ActivePage) then
+        begin
+          if (gTermSyncModeLeft = 1) and Assigned(TFileViewPage(nbLeft.ActivePage).PtyDevice) then
+            TFileViewPage(nbLeft.ActivePage).PtyDevice.SetCurrentDir(TFileViewPage(nbLeft.ActivePage).FileView.CurrentPath)
+          else if (gTermSyncModeLeft = 2) then
+            FLastTermCwdLeft := '';
+        end;
+      end
+      else
+      begin
+        if (gTermSyncModeLeft = 1) and Assigned(ConsLeft) then
+          ConsLeft.SetCurrentDir(nbLeft.ActivePage.FileView.CurrentPath)
+        else if (gTermSyncModeLeft = 2) then
+          FLastTermCwdLeft := '';
+      end;
+    end
+    else
+    begin
+      if gTermWindowMode = twmPerTab then
+      begin
+        if Assigned(nbRight.ActivePage) then
+        begin
+          if (gTermSyncModeRight = 1) and Assigned(TFileViewPage(nbRight.ActivePage).PtyDevice) then
+            TFileViewPage(nbRight.ActivePage).PtyDevice.SetCurrentDir(TFileViewPage(nbRight.ActivePage).FileView.CurrentPath)
+          else if (gTermSyncModeRight = 2) then
+            FLastTermCwdRight := '';
+        end;
+      end
+      else
+      begin
+        if (gTermSyncModeRight = 1) and Assigned(ConsRight) then
+          ConsRight.SetCurrentDir(nbRight.ActivePage.FileView.CurrentPath)
+        else if (gTermSyncModeRight = 2) then
+          FLastTermCwdRight := '';
+      end;
+    end;
+  end
+  else
+  begin
+    // Link turned OFF
+    if IsLeft then gTermSyncModeLeft := 0 else gTermSyncModeRight := 0;
+  end;
+
+  // In per-tab mode, persist the sync state to the active page
+  if gTermWindowMode = twmPerTab then
+  begin
+    if IsLeft and Assigned(nbLeft.ActivePage) then
+      TFileViewPage(nbLeft.ActivePage).TermSyncMode := gTermSyncModeLeft
+    else if (not IsLeft) and Assigned(nbRight.ActivePage) then
+      TFileViewPage(nbRight.ActivePage).TermSyncMode := gTermSyncModeRight;
+  end;
+
+  UpdateTermSyncButtons(IsLeft);
+end;
+
+procedure TfrmMain.TermDirButtonClick(Sender: TObject);
+var
+  IsLeft: Boolean;
+  BtnLink, BtnDir: TSpeedButton;
+begin
+  IsLeft := (Sender = btnTermDirLeft);
+  if IsLeft then
+  begin
+    BtnLink := btnTermLinkLeft;
+    BtnDir := btnTermDirLeft;
+  end
+  else
+  begin
+    BtnLink := btnTermLinkRight;
+    BtnDir := btnTermDirRight;
+  end;
+
+  // Save the direction regardless of Link state
+  if BtnDir.Down then
+  begin
+    if IsLeft then gTermSyncDirLeft := 2 else gTermSyncDirRight := 2;
+  end
+  else
+  begin
+    if IsLeft then gTermSyncDirLeft := 1 else gTermSyncDirRight := 1;
+  end;
+
+  // In per-tab mode, persist the direction to the active page
+  if gTermWindowMode = twmPerTab then
+  begin
+    if IsLeft and Assigned(nbLeft.ActivePage) then
+      TFileViewPage(nbLeft.ActivePage).TermSyncDir := gTermSyncDirLeft
+    else if (not IsLeft) and Assigned(nbRight.ActivePage) then
+      TFileViewPage(nbRight.ActivePage).TermSyncDir := gTermSyncDirRight;
+  end;
+
+  // If Link is ON, update sync mode and trigger immediate sync
+  if BtnLink.Down then
+  begin
+    if BtnDir.Down then
+    begin
+      if IsLeft then gTermSyncModeLeft := 2 else gTermSyncModeRight := 2;
+      // Sync immediately: Terminal to Panel
+      if IsLeft then FLastTermCwdLeft := '' else FLastTermCwdRight := '';
+    end
+    else
+    begin
+      if IsLeft then gTermSyncModeLeft := 1 else gTermSyncModeRight := 1;
+      // Sync immediately: Panel to Terminal
+      if IsLeft then
+      begin
+        if gTermWindowMode = twmPerTab then
+        begin
+          if Assigned(nbLeft.ActivePage) and Assigned(TFileViewPage(nbLeft.ActivePage).PtyDevice) then
+            TFileViewPage(nbLeft.ActivePage).PtyDevice.SetCurrentDir(nbLeft.ActivePage.FileView.CurrentPath);
+        end
+        else
+        begin
+          if Assigned(ConsLeft) then
+            ConsLeft.SetCurrentDir(nbLeft.ActivePage.FileView.CurrentPath);
+        end;
+      end
+      else
+      begin
+        if gTermWindowMode = twmPerTab then
+        begin
+          if Assigned(nbRight.ActivePage) and Assigned(TFileViewPage(nbRight.ActivePage).PtyDevice) then
+            TFileViewPage(nbRight.ActivePage).PtyDevice.SetCurrentDir(nbRight.ActivePage.FileView.CurrentPath);
+        end
+        else
+        begin
+          if Assigned(ConsRight) then
+            ConsRight.SetCurrentDir(nbRight.ActivePage.FileView.CurrentPath);
+        end;
+      end;
+    end;
+    
+    // In per-tab mode, persist the sync mode to the active page
+    if gTermWindowMode = twmPerTab then
+    begin
+      if IsLeft and Assigned(nbLeft.ActivePage) then
+        TFileViewPage(nbLeft.ActivePage).TermSyncMode := gTermSyncModeLeft
+      else if (not IsLeft) and Assigned(nbRight.ActivePage) then
+        TFileViewPage(nbRight.ActivePage).TermSyncMode := gTermSyncModeRight;
+    end;
+  end;
+
+  // Link is OFF, just update the visual buttons without syncing
+  UpdateTermSyncButtons(IsLeft);
+end;
+
+function TfrmMain.GetActivePtyDevice: TCustomPtyDevice;
 begin
   if gTermWindow then
+  begin
+    if gTermWindowMode = twmPerTab then
+      Result := TFileViewPage(ActiveFrame.NotebookPage).PtyDevice
+    else if gTermWindowMode = twmPerPanel then
     begin
-      if not Assigned(cmdConsole) then
-      begin
-        cmdConsole:= TVirtualTerminal.Create(pgConsole);
-        cmdConsole.Parent:= pgConsole;
-        cmdConsole.Align:= alClient;
-        cmdConsole.ShowHint:= False;
-      end;
-      FontOptionsToFont(gFonts[dcfConsole], cmdConsole.Font); //We set the font here because if we're coming back from configuration the font in options, we'll later pass here to affect that font if ever displayed.
-      if not Assigned(Cons) then
-        begin
-          Cons:= TPtyDevice.Create(Self);
-          cmdConsole.PtyDevice:= Cons;
-          Cons.Connected:= True;
-        end;
+      if TFileViewPage(ActiveFrame.NotebookPage).Notebook = nbLeft then
+        Result := ConsLeft
+      else
+        Result := ConsRight;
     end
+    else
+      Result := Cons;
+  end
   else
+    Result := nil;
+end;
+
+function TfrmMain.GetActiveConsole: TVirtualTerminal;
+begin
+  if gTermWindow then
+  begin
+    if gTermWindowMode = twmPerTab then
+      Result := TFileViewPage(ActiveFrame.NotebookPage).Terminal
+    else if gTermWindowMode = twmPerPanel then
     begin
-      if Assigned(cmdConsole) then
-      begin
-        cmdConsole.Hide;
-        FreeAndNil(cmdConsole);
-      end;
-      FreeAndNil(Cons);
+      if TFileViewPage(ActiveFrame.NotebookPage).Notebook = nbLeft then
+        Result := cmdConsoleLeft
+      else
+        Result := cmdConsoleRight;
+    end
+    else
+      Result := cmdConsole;
+  end
+  else
+    Result := nil;
+end;
+
+procedure TfrmMain.ToggleConsole;
+begin
+  if gTermWindow and (gTermWindowMode >= twmPerPanel) then
+  begin
+    // Split terminals enabled (per panel or per tab)
+    if not Assigned(pnlTermContainerLeft) then
+    begin
+      pnlTermContainerLeft := TPanel.Create(Self);
+      pnlTermContainerLeft.Parent := pnlLeft;
+      pnlTermContainerLeft.Align := alBottom;
+      pnlTermContainerLeft.Height := 200;
+      pnlTermContainerLeft.BevelOuter := bvNone;
+
+      splitTermLeft := TSplitter.Create(Self);
+      splitTermLeft.Parent := pnlLeft;
+      splitTermLeft.Align := alBottom;
+      splitTermLeft.Height := 5;
+      splitTermLeft.ResizeAnchor := akBottom;
+
+      tlbTermLeft := TPanel.Create(Self);
+      tlbTermLeft.Parent := pnlTermContainerLeft;
+      tlbTermLeft.Align := alTop;
+      tlbTermLeft.Height := 24;
+      tlbTermLeft.BevelOuter := bvNone;
+
+      btnTermLinkLeft := TSpeedButton.Create(Self);
+      btnTermLinkLeft.Parent := tlbTermLeft;
+      btnTermLinkLeft.Align := alRight;
+      btnTermLinkLeft.Width := 36;
+      btnTermLinkLeft.ShowHint := True;
+      btnTermLinkLeft.GroupIndex := 10;
+      btnTermLinkLeft.AllowAllUp := True;
+      btnTermLinkLeft.Flat := gInterfaceFlat;
+      btnTermLinkLeft.OnClick := @TermLinkButtonClick;
+
+      btnTermDirLeft := TSpeedButton.Create(Self);
+      btnTermDirLeft.Parent := tlbTermLeft;
+      btnTermDirLeft.Align := alRight;
+      btnTermDirLeft.Width := 36;
+      btnTermDirLeft.ShowHint := True;
+      btnTermDirLeft.GroupIndex := 11;
+      btnTermDirLeft.AllowAllUp := True;
+      btnTermDirLeft.Flat := gInterfaceFlat;
+      btnTermDirLeft.OnClick := @TermDirButtonClick;
+
+      // Initialize the button states and captions/hints based on the loaded sync mode
+      UpdateTermSyncButtons(True);
+
+      // Adjust Z-order: splitter needs to be above the container.
+      // So container must be backmost (processed first), then splitter.
+      splitTermLeft.SendToBack;
+      pnlTermContainerLeft.SendToBack;
     end;
 
-  nbConsole.Visible:= gTermWindow;
-  ConsoleSplitter.Visible:= gTermWindow;
+    if not Assigned(pnlTermContainerRight) then
+    begin
+      pnlTermContainerRight := TPanel.Create(Self);
+      pnlTermContainerRight.Parent := pnlRight;
+      pnlTermContainerRight.Align := alBottom;
+      pnlTermContainerRight.Height := 200;
+      pnlTermContainerRight.BevelOuter := bvNone;
+
+      splitTermRight := TSplitter.Create(Self);
+      splitTermRight.Parent := pnlRight;
+      splitTermRight.Align := alBottom;
+      splitTermRight.Height := 5;
+      splitTermRight.ResizeAnchor := akBottom;
+
+      tlbTermRight := TPanel.Create(Self);
+      tlbTermRight.Parent := pnlTermContainerRight;
+      tlbTermRight.Align := alTop;
+      tlbTermRight.Height := 24;
+      tlbTermRight.BevelOuter := bvNone;
+
+      btnTermLinkRight := TSpeedButton.Create(Self);
+      btnTermLinkRight.Parent := tlbTermRight;
+      btnTermLinkRight.Align := alRight;
+      btnTermLinkRight.Width := 36;
+      btnTermLinkRight.ShowHint := True;
+      btnTermLinkRight.GroupIndex := 20;
+      btnTermLinkRight.AllowAllUp := True;
+      btnTermLinkRight.Flat := gInterfaceFlat;
+      btnTermLinkRight.OnClick := @TermLinkButtonClick;
+
+      btnTermDirRight := TSpeedButton.Create(Self);
+      btnTermDirRight.Parent := tlbTermRight;
+      btnTermDirRight.Align := alRight;
+      btnTermDirRight.Width := 36;
+      btnTermDirRight.ShowHint := True;
+      btnTermDirRight.GroupIndex := 21;
+      btnTermDirRight.AllowAllUp := True;
+      btnTermDirRight.Flat := gInterfaceFlat;
+      btnTermDirRight.OnClick := @TermDirButtonClick;
+
+      // Initialize the button states and captions/hints based on the loaded sync mode
+      UpdateTermSyncButtons(False);
+
+      // Adjust Z-order: splitter needs to be above the container.
+      // So container must be backmost (processed first), then splitter.
+      splitTermRight.SendToBack;
+      pnlTermContainerRight.SendToBack;
+    end;
+
+    if gTermWindowMode = twmPerPanel then
+    begin
+      // Create left terminal
+      if not Assigned(cmdConsoleLeft) then
+      begin
+        cmdConsoleLeft := TVirtualTerminal.Create(pnlTermContainerLeft);
+        cmdConsoleLeft.Width := 400;
+        cmdConsoleLeft.Height := 176;
+        cmdConsoleLeft.Parent := pnlTermContainerLeft;
+        cmdConsoleLeft.Align := alClient;
+        cmdConsoleLeft.ShowHint := False;
+      end;
+      FontOptionsToFont(gFonts[dcfConsole], cmdConsoleLeft.Font);
+      if not Assigned(ConsLeft) then
+      begin
+        ConsLeft := TPtyDevice.Create(Self);
+        cmdConsoleLeft.PtyDevice := ConsLeft;
+        if FInitializedView then
+        begin
+          if Assigned(nbLeft.ActivePage) and Assigned(nbLeft.ActivePage.FileView) then
+            ConsLeft.InitialDir := nbLeft.ActivePage.FileView.CurrentPath;
+          ConsLeft.Connected := True;
+          FLeftTermNeedInit := True;
+        end;
+      end;
+
+      // Create right terminal
+      if not Assigned(cmdConsoleRight) then
+      begin
+        cmdConsoleRight := TVirtualTerminal.Create(pnlTermContainerRight);
+        cmdConsoleRight.Width := 400;
+        cmdConsoleRight.Height := 176;
+        cmdConsoleRight.Parent := pnlTermContainerRight;
+        cmdConsoleRight.Align := alClient;
+        cmdConsoleRight.ShowHint := False;
+      end;
+      FontOptionsToFont(gFonts[dcfConsole], cmdConsoleRight.Font);
+      if not Assigned(ConsRight) then
+      begin
+        ConsRight := TPtyDevice.Create(Self);
+        cmdConsoleRight.PtyDevice := ConsRight;
+        if FInitializedView then
+        begin
+          if Assigned(nbRight.ActivePage) and Assigned(nbRight.ActivePage.FileView) then
+            ConsRight.InitialDir := nbRight.ActivePage.FileView.CurrentPath;
+          ConsRight.Connected := True;
+          FRightTermNeedInit := True;
+        end;
+      end;
+    end
+    else
+    begin
+      // twmPerTab mode
+      // Destroy per-panel terminals if they exist
+      if Assigned(cmdConsoleLeft) then FreeAndNil(cmdConsoleLeft);
+      if Assigned(ConsLeft) then FreeAndNil(ConsLeft);
+      if Assigned(cmdConsoleRight) then FreeAndNil(cmdConsoleRight);
+      if Assigned(ConsRight) then FreeAndNil(ConsRight);
+      
+      SwitchTabTerminal(nbLeft);
+      SwitchTabTerminal(nbRight);
+    end;
+
+    pnlTermContainerLeft.Visible := True;
+    splitTermLeft.Visible := True;
+    pnlTermContainerRight.Visible := True;
+    splitTermRight.Visible := True;
+
+    // Start polling timer for terminal-to-panel sync
+    if not Assigned(FTerminalSyncTimer) then
+    begin
+      FTerminalSyncTimer := TTimer.Create(Self);
+      FTerminalSyncTimer.Interval := 200;
+      FTerminalSyncTimer.OnTimer := @TerminalSyncTimerTimer;
+    end;
+    FTerminalSyncTimer.Enabled := True;
+
+    // Destroy single terminal if it exists
+    if Assigned(cmdConsole) then
+    begin
+      cmdConsole.Hide;
+      FreeAndNil(cmdConsole);
+    end;
+    FreeAndNil(Cons);
+    nbConsole.Visible := False;
+    ConsoleSplitter.Visible := False;
+  end
+  else if gTermWindow and (gTermWindowMode = twmSingle) then
+  begin
+    // Single terminal enabled
+    if not Assigned(cmdConsole) then
+    begin
+      cmdConsole:= TVirtualTerminal.Create(pgConsole);
+      cmdConsole.Parent:= pgConsole;
+      cmdConsole.Align:= alClient;
+      cmdConsole.ShowHint:= False;
+    end;
+    FontOptionsToFont(gFonts[dcfConsole], cmdConsole.Font); //We set the font here because if we're coming back from configuration the font in options, we'll later pass here to affect that font if ever displayed.
+    if not Assigned(Cons) then
+    begin
+      Cons:= TPtyDevice.Create(Self);
+      cmdConsole.PtyDevice:= Cons;
+      if FInitializedView then
+      begin
+        if Assigned(ActiveFrame) then
+          Cons.InitialDir := ActiveFrame.CurrentPath;
+        Cons.Connected:= True;
+        FTermNeedInit := True;
+      end;
+    end;
+    nbConsole.Visible := True;
+    ConsoleSplitter.Visible := True;
+
+    // Keep polling timer enabled to wake up event loop
+    if not Assigned(FTerminalSyncTimer) then
+    begin
+      FTerminalSyncTimer := TTimer.Create(Self);
+      FTerminalSyncTimer.Interval := 200;
+      FTerminalSyncTimer.OnTimer := @TerminalSyncTimerTimer;
+    end;
+    FTerminalSyncTimer.Enabled := True;
+
+    // Hide/destroy split terminals
+    if Assigned(pnlTermContainerLeft) then
+    begin
+      pnlTermContainerLeft.Visible := False;
+      splitTermLeft.Visible := False;
+      pnlTermContainerRight.Visible := False;
+      splitTermRight.Visible := False;
+      if Assigned(cmdConsoleLeft) then FreeAndNil(cmdConsoleLeft);
+      if Assigned(ConsLeft) then FreeAndNil(ConsLeft);
+      if Assigned(cmdConsoleRight) then FreeAndNil(cmdConsoleRight);
+      if Assigned(ConsRight) then FreeAndNil(ConsRight);
+    end;
+  end
+  else
+  begin
+    // No terminal enabled
+    if Assigned(cmdConsole) then
+    begin
+      cmdConsole.Hide;
+      FreeAndNil(cmdConsole);
+    end;
+    FreeAndNil(Cons);
+    nbConsole.Visible := False;
+    ConsoleSplitter.Visible := False;
+
+    // Hide split terminals
+    if Assigned(pnlTermContainerLeft) then
+    begin
+      pnlTermContainerLeft.Visible := False;
+      splitTermLeft.Visible := False;
+      pnlTermContainerRight.Visible := False;
+      splitTermRight.Visible := False;
+      if Assigned(cmdConsoleLeft) then FreeAndNil(cmdConsoleLeft);
+      if Assigned(ConsLeft) then FreeAndNil(ConsLeft);
+      if Assigned(cmdConsoleRight) then FreeAndNil(cmdConsoleRight);
+      if Assigned(ConsRight) then FreeAndNil(ConsRight);
+    end;
+    if Assigned(FTerminalSyncTimer) then
+      FTerminalSyncTimer.Enabled := False;
+  end;
+end;
+
+procedure TfrmMain.GetOrCreateTabTerminal(Page: TFileViewPage; AParent: TWinControl);
+begin
+  if not Assigned(Page.Terminal) then
+  begin
+    // IMPORTANT: Do not use Page as the Owner here.
+    // TFileViewPage.GetFileView returns Components[0], assuming it is the
+    // FileView. If Terminal or PtyDevice are owned by Page, they get added
+    // to Page.Components[] and can displace the FileView from index 0,
+    // causing GetFileView to return the wrong component (EAccessViolation).
+    Page.Terminal := TVirtualTerminal.Create(Self);
+    Page.Terminal.Width := 400;
+    Page.Terminal.Height := 176;
+    Page.Terminal.ShowHint := False;
+    // Notify Page when Terminal is freed externally (e.g. parent panel
+    // destroyed during shutdown) so Page can nil its reference.
+    Page.Terminal.FreeNotification(Page);
+    
+    FontOptionsToFont(gFonts[dcfConsole], Page.Terminal.Font);
+    
+    Page.PtyDevice := TPtyDevice.Create(Self);
+    Page.PtyDevice.FreeNotification(Page);
+    Page.Terminal.PtyDevice := Page.PtyDevice;
+    Page.Terminal.Parent := AParent;
+    
+    if Assigned(Page.FileView) then
+      Page.PtyDevice.InitialDir := Page.FileView.CurrentPath;
+      
+    Page.PtyDevice.Connected := True;
+    Page.TermInitialized := True;
+    Page.TermNeedInit := True;
+  end;
+end;
+
+procedure TfrmMain.SwitchTabTerminal(Notebook: TFileViewNotebook);
+var
+  i: Integer;
+  Page: TFileViewPage;
+  Container: TPanel;
+begin
+  if not gTermWindow or (gTermWindowMode <> twmPerTab) then Exit;
+  if not Assigned(Notebook) or not Assigned(Notebook.ActivePage) then Exit;
+  
+  if Notebook = nbLeft then
+    Container := pnlTermContainerLeft
+  else
+    Container := pnlTermContainerRight;
+    
+  if not Assigned(Container) then Exit;
+
+  for i := 0 to Notebook.PageCount - 1 do
+  begin
+    Page := TFileViewPage(Notebook.Page[i]);
+    if Assigned(Page.Terminal) then
+    begin
+      // Do NOT set Parent := nil here. On Qt6, removing the parent destroys
+      // the native widget handle, but the PTY read thread keeps running and
+      // delivers data via TThread.Synchronize. When the LCL processes those
+      // calls, accessing Canvas/Handle on a handleless widget causes
+      // EAccessViolation. Instead, just hide the terminal.
+      Page.Terminal.Visible := False;
+    end;
+  end;
+  
+  Page := TFileViewPage(Notebook.ActivePage);
+  GetOrCreateTabTerminal(Page, Container);
+  if Page.Terminal.Parent <> Container then
+    Page.Terminal.Parent := Container;
+  Page.Terminal.Align := alClient;
+  Page.Terminal.Visible := True;
+
+  // Restore per-tab sync mode into the global so UpdateTermSyncButtons
+  // and the timer reflect this tab's state rather than the previous tab's.
+  if Notebook = nbLeft then
+  begin
+    gTermSyncModeLeft := Page.TermSyncMode;
+    gTermSyncDirLeft := Page.TermSyncDir;
+    UpdateTermSyncButtons(True);
+  end
+  else
+  begin
+    gTermSyncModeRight := Page.TermSyncMode;
+    gTermSyncDirRight := Page.TermSyncDir;
+    UpdateTermSyncButtons(False);
+  end;
 end;
 
 procedure TfrmMain.ShowOptionsLayout(Data: PtrInt);
@@ -5529,6 +6550,10 @@ begin
   begin
     if MessageDlg(rsMsgTerminalDisabled, mtWarning, [mbYes, mbNo], 0, mbYes) = mrYes then
       Application.QueueAsyncCall(@ShowOptionsLayout, 0);
+  end
+  else if gTermWindowMode >= twmPerPanel then
+  begin
+    // Fullscreen toggle not currently supported for split/tab terminals
   end
   else if nbConsole.Height < (nbConsole.Height + pnlNotebooks.Height - 1) then
   begin
@@ -5733,7 +6758,7 @@ begin
     end;
 
     // Create disk panels after assigning parent.
-    UpdateDiskCount; // Update list of showed drives
+    UpdateDrivesUIOnly; // Update list of showed drives
     (*/ Disk Panels *)
 
     FDrivesListPopup.UpdateView;
@@ -6203,7 +7228,7 @@ begin
           // Choose FileSource by path
           ChooseFileSource(ActiveFrame, sDir, True);
           if sFilename <> '' then
-            ActiveFrame.SetActiveFile(sFilename);
+            ActiveFrame.SetActiveFilename(sFilename);
 
           if SameText(ExcludeBackPathDelimiter(ActiveFrame.CurrentPath), sDir) then
             begin
@@ -6386,18 +7411,31 @@ end;
 procedure TfrmMain.LoadTabsCommandLine(Params: TCommandLineParams);
 
   procedure LoadPanel(aNoteBook: TFileViewNotebook; aPath: String);
+  var
+    AFileView: TFileView;
   begin
     if Length(aPath) <> 0 then
     begin
       aPath:= ReplaceEnvVars(ReplaceTilde(aPath));
-      if not mbFileSystemEntryExists(aPath) then
-        aPath:= GetDeepestExistingPath(aPath);
+      if (gVfsModuleList.GetFileSource(aPath) = nil) then
+      begin
+        if not mbFileSystemEntryExists(aPath) then
+          aPath:= GetDeepestExistingPath(aPath);
+      end;
       if Length(aPath) <> 0 then
       begin
         if Params.NewTab then
           AddTab(aNoteBook, aPath)
-        else
-          aNoteBook.ActivePage.FileView.ChangePathAndSetActiveFile(aPath)
+        else begin
+          AFileView:= aNoteBook.ActivePage.FileView;
+          if mbFileExists(aPath) then
+          begin
+            if ChooseFileSource(AFileView, ExtractFileDir(aPath)) then
+              AFileView.SetActiveFilename(ExtractFileName(aPath));
+          end
+          else
+            ChooseFileSource(AFileView, aPath);
+        end;
       end;
     end;
   end;
@@ -7223,6 +8261,27 @@ begin
                    (OperationsManager.OperationsCount > 0);
 end;
 
+type
+  TSetPanelDriveParam = class(TAsyncFileSystemEntryExistsParam)
+    drivePath: String;
+    activatePanel: Boolean;
+    panelSide: TFilePanelSelect;
+  end;
+
+procedure TfrmMain.setPanelDriveFinished(const objParam: TObject);
+var
+  param: TSetPanelDriveParam absolute objParam;
+begin
+  if param.exists then begin
+    SetFileSystemPath(TFileView(param.owner), param.path);
+  end else begin
+    SetFileSystemPath(TFileView(param.owner), param.drivePath);
+  end;
+
+  if param.activatePanel then
+    SetActiveFrame(param.panelSide);
+end;
+
 procedure TfrmMain.SetPanelDrive(aPanel: TFilePanelSelect; Drive: PDrive; ActivateIfNeeded: Boolean);
 var
   Index: Integer;
@@ -7230,6 +8289,23 @@ var
   DriveIndex: Integer;
   FoundPath: Boolean = False;
   aFileView, OtherFileView: TFileView;
+
+  procedure asyncCheckExistenceThenAction;
+  var
+    param: TSetPanelDriveParam;
+  begin
+    param:= TSetPanelDriveParam.Create;
+    param.owner:= aFileView;
+    param.fs:= aFileView.FileSource;
+    param.path:= ExcludeBackPathDelimiter(glsDirHistory[Index]);
+    param.options:= [TFileSourceExistsOption.needDir];
+    param.callback:= @self.setPanelDriveFinished;
+    param.drivePath:= Drive^.Path;
+    param.activatePanel:= ActivateIfNeeded and (tb_activate_panel_on_click in gDirTabOptions);
+    param.panelSide:= aPanel;
+    TAsyncFileSourceProcessor.exists(param);
+  end;
+
 begin
   if (Drive^.DriveType in [dtSpecial, dtVirtual]) or IsAvailable(Drive, True) then
   begin
@@ -7259,7 +8335,7 @@ begin
     if Drive^.DriveType = dtVirtual then
     begin
       if Drive^.FileSystem = 'VFS' then
-        Commands.DoOpenVirtualFileSystemList(aFileView)
+        Commands.DoOpenVirtualFileSystemList(EmptyStr, aFileView)
       else begin
         ChooseFileSource(aFileView, GetNetworkPath(Drive));
         if ActivateIfNeeded and (tb_activate_panel_on_click in gDirTabOptions) then
@@ -7298,12 +8374,8 @@ begin
         begin
           if mbCompareFileNames(Drive^.Path, DrivesList[DriveIndex]^.Path) then
           begin
-            if mbDirectoryExists(ExcludeBackPathDelimiter(glsDirHistory[Index])) then
-            begin
-              SetFileSystemPath(aFileView, glsDirHistory[Index]);
-              FoundPath:= True;
-              Break;
-            end;
+            asyncCheckExistenceThenAction;
+            Exit;
           end;
         end;
       end;
@@ -7330,20 +8402,25 @@ begin
   end;
 end;
 
+procedure TfrmMain.UpdateAvailabilityForViewsUnderPath(AFileView: TFileView; AUserData: Pointer);
+begin
+  if IsInPath(PDrive(AUserData)^.Path, AFileView.CurrentPath, True, True) then
+    AFileView.UpdatePathAvailability;
+end;
+
 procedure TfrmMain.OnDriveWatcherEvent(EventType: TDriveWatcherEvent; const ADrive: PDrive);
 begin
-  // Update disk panel does not work correctly when main
-  // window is minimized. So set FUpdateDiskCount flag instead
-  // and update disk count later in WindowStateChange event
-  if WindowState = wsMinimized then
-    FUpdateDiskCount:= True
-  else begin
-    UpdateDiskCount;
-  end;
+  ReloaddDrives;
 
   if (FrameLeft = nil) or (FrameRight = nil) then Exit;
 
-  if (EventType = dweDriveRemoved) and Assigned(ADrive) then
+  if (EventType = dweDriveAdded) and Assigned(ADrive) then
+  begin
+    // Refresh tab markers for views whose path is on the new drive,
+    // e.g. a previously unplugged removable drive became available again.
+    ForEachView(@UpdateAvailabilityForViewsUnderPath, ADrive);
+  end
+  else if (EventType = dweDriveRemoved) and Assigned(ADrive) then
   begin
     if IsInPath(ADrive^.Path, ActiveFrame.CurrentPath, True, True) then
       ActiveFrame.CurrentPath:= GetHomeDir
@@ -7421,6 +8498,10 @@ procedure TfrmMain.AppThemeChange(Sender: TObject);
 var
   Index: Integer;
 begin
+{$IFDEF DARWIN}
+  setThemeColor;
+{$ENDIF}
+
   UpdateNoteBook(LeftTabs);
   UpdateNoteBook(RightTabs);
 
@@ -7432,6 +8513,9 @@ begin
 
   for Index:= 0 to Screen.CustomFormCount - 1 do
   begin
+{$IF (LCL_FULLVERSION < 5000200) AND (DEFINED(LCLQT5) OR DEFINED(LCLQT6)) AND DEFINED(XDG)}
+    UpdateThemeColors(Screen.CustomForms[Index]);
+{$ENDIF}
     Screen.CustomForms[Index].Perform(CM_THEMECHANGED, 0, 0);
   end;
 end;
@@ -7474,6 +8558,25 @@ begin
   TDarwinApplicationUtil.installFNKeyTap;
   Application.OnIdle:= nil;
 end;
+
+procedure TfrmMain.setThemeColor;
+var
+  drawEdgeColor: TCocoaConfigDrawEdgeColor;
+begin
+  if ThemeServices.IsDarkTheme then begin
+    drawEdgeColor.outLeftTop:= cl3DShadow;
+    drawEdgeColor.outRightBottom:= clInactiveBorder;
+    drawEdgeColor.innerLeftTop:= cl3DDkShadow;
+    drawEdgeColor.innerRightBottom:= clInactiveBorder;
+  end else begin
+    drawEdgeColor.outLeftTop:= cl3DLight;
+    drawEdgeColor.outRightBottom:= clSilver;
+    drawEdgeColor.innerLeftTop:= cl3DHiLight;
+    drawEdgeColor.innerRightBottom:= clSilver;
+  end;
+  CocoaConfigDrawEdge.color:= drawEdgeColor;
+end;
+
 {$ENDIF}
 
 {$IF (DEFINED(LCLQT) or DEFINED(LCLQT5) or DEFINED(LCLQT6)) and not DEFINED(MSWINDOWS)}

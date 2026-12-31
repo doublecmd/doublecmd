@@ -211,8 +211,7 @@ var
 procedure CheckPMount;
 begin
   // Check pumount first because Puppy Linux has another tool named pmount
-  HavePMount := (fpSystemStatus('pumount --version > /dev/null 2>&1') = 0) and
-                (fpSystemStatus('pmount --version > /dev/null 2>&1') = 0);
+  HavePMount := ExecutableInSystemPath('pumount') and ExecutableInSystemPath('pmount');
 end;
 
 {$ENDIF LINUX}
@@ -602,7 +601,7 @@ begin
       if Length(StartPath) > 0 then fpChdir(StartPath);
 
       { The child does the actual exec, and then exits }
-      if FpExecLP(Command, Args) = -1 then
+      if FpExecLPE(Command, Args, EnvP) = -1 then
         DebugLn('Execute error %d: %s', [fpgeterrno, SysErrorMessage(fpgeterrno)]);
 
       { If the FpExecLP fails, we return an exitvalue of 127, to let it be known }

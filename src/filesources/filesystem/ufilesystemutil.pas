@@ -27,6 +27,8 @@ uses
   function FileExistsMessage(const TargetName, SourceName: String;
                              SourceSize: Int64; SourceTime: TDateTime): String;
 
+  function FileSetTime(const TargetName: String; const templateFile: TFile): Boolean;
+
 type
 
   TUpdateStatisticsFunction = procedure(var NewStatistics: TFileSourceCopyOperationStatistics) of object;
@@ -62,7 +64,7 @@ type
     FBuffer: Pointer;
     FBufferSize: LongWord;
     FFileSource: IFileSource;
-    FRootTargetPath: String;
+    FRootTargetPath: TStringArray;
     FRenameMask: String;
     FRenameNameMask, FRenameExtMask: String;
     FSetPropertyError: TFileSourceOperationOptionSetPropertyError;
@@ -205,7 +207,7 @@ var
 begin
   filename:= FileSource.GetFileName( aFile );
   // Only change name for files.
-  if aFile.IsDirectory or aFile.IsLink then
+  if aFile.IsDirectory or aFile.IsLinkToDirectory then
     Result := filename
   else
     Result := ApplyRenameMask(filename, NameMask, ExtMask);
@@ -272,7 +274,16 @@ begin
       if FileGetAttrUAC(aFile.FullPath, aFindData) then
       begin
         aFile.Size:= aFindData.Size;
-        aFile.Attributes:= aFindData.Attr;
+        {
+          it can't just set the attribute value, it should set the entire attribute
+          because the attribute type may have changed as well.
+
+          eg. copying a folder from one MultiArchive/7z to another MultiArchive/7z
+          requires an  intermediate temporary folder. on Unix-like system,
+          aFile.Attributes is TNtfsFileAttributesProperty in MultiArchive/7z,
+          but TUnixFileAttributesProperty in the temporary folder.
+        }
+        aFile.Properties[fpAttributes]:= TFileAttributesProperty.CreateOSAttributes(aFindData.Attr);
         aFile.ModificationTime:= FileTimeToDateTime(aFindData.LastWriteTime);
       end;
 
@@ -315,6 +326,32 @@ begin
   end;
   Result:= Result + LineEnding + rsMsgFileExistsWithFile + LineEnding + WrapTextSimple(SourceName, 100) + LineEnding +
            Format(rsMsgFileExistsFileInfo, [ASize, DateTimeToStr(SourceTime)]);
+end;
+
+function FileSetTime(const TargetName: String; const templateFile: TFile): Boolean;
+var
+  modificationTime: DCBasicTypes.TFileTimeEx;
+  creationTime    : DCBasicTypes.TFileTimeEx;
+  lastAccessTime  : DCBasicTypes.TFileTimeEx;
+
+  function getTime(const timePropType: TFilePropertyType): DCBasicTypes.TFileTimeEx;
+  var
+    timeProperty: TFileDateTimeProperty;
+  begin
+    Result:= TFileTimeExNull;
+    if NOT (timePropType in templateFile.AssignedProperties) then
+      Exit;
+    timeProperty:= TFileDateTimeProperty(templateFile.Properties[timePropType]);
+    if NOT timeProperty.IsValid then
+      Exit;
+    Result:= DateTimeToFileTimeEx(timeProperty.Value);
+  end;
+
+begin
+  modificationTime:= getTime(fpModificationTime);
+  creationTime:= getTime(fpCreationTime);
+  lastAccessTime:= getTime(fpLastAccessTime);
+  Result:= mbFileSetTimeEx(TargetName, modificationTime, creationTime, lastAccessTime);
 end;
 
 function FileCopyProgress(TotalBytes, DoneBytes: Int64; UserData: Pointer): LongBool;
@@ -438,7 +475,7 @@ begin
   FFileExistsOption := fsoofeNone;
   FDirExistsOption := fsoodeNone;
   FSetPropertyError := fsoospeNone;
-  FRootTargetPath := TargetPath;
+  FRootTargetPath := TargetPath.Split([#0], TStringSplitOptions.ExcludeEmpty);
   FFileSource := FileSource;
   FRenameMask := '';
   FStatistics := StartingStatistics;
@@ -478,16 +515,12 @@ end;
 procedure TFileSystemOperationHelper.Initialize;
 begin
   SplitFileMask(FRenameMask, FRenameNameMask, FRenameExtMask);
-
-  // Create destination path if it doesn't exist.
-  if not DirectoryExistsUAC(FRootTargetPath) then
-    if not ForceDirectoriesUAC(FRootTargetPath) then
-      Exit; // do error
 end;
 
 procedure TFileSystemOperationHelper.ProcessTree(aFileTree: TFileTree);
 var
   aFile: TFile;
+  APath: String;
 begin
   FRenamingFiles := (FRenameMask <> '*.*') and (FRenameMask <> '');
 
@@ -505,7 +538,25 @@ begin
     end;
   end;
 
-  ProcessNode(aFileTree, FRootTargetPath);
+  if Length(FRootTargetPath) > 1 then
+  begin
+    with FStatistics do
+    begin
+      TotalFiles:= TotalFiles * Length(FRootTargetPath);
+      TotalBytes:= TotalBytes * Length(FRootTargetPath);
+    end;
+    UpdateStatistics(FStatistics);
+  end;
+
+  for APath in FRootTargetPath do
+  begin
+    // Create destination path if it doesn't exist.
+    if not DirectoryExistsUAC(APath) then
+      if not ForceDirectoriesUAC(APath) then
+        Exit; // do error
+
+    ProcessNode(aFileTree, APath);
+  end;
 end;
 
 // ----------------------------------------------------------------------------

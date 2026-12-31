@@ -102,6 +102,9 @@ type
   { TColumnsFileView }
 
   TColumnsFileView = class(TFileViewWithMainCtrl)
+  protected
+    procedure onLoadProcessStarting; override;
+    procedure doInteralAfterChangePathInMain;
 
   private
     FColumnsFunctions: String;
@@ -159,7 +162,6 @@ type
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
 
-    procedure BeforeMakeFileList; override;
     procedure ClearAfterDragDrop; override;
     procedure DisplayFileListChanged; override;
     procedure DoColumnResized(Sender: TObject; ColumnIndex: Integer; ColumnNewSize: Integer);
@@ -382,7 +384,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomIn()) then
@@ -409,7 +411,7 @@ var
   I: Integer;
 begin
   Handled:= True;
-  if not IsLoadingFileList then
+  if not self.isLoadProcessing then
   begin
 
     if gZoomWithCtrlWheel and(Shift=[ssCtrl])and(frmMain.Commands.MainFontZoomOut()) then
@@ -454,16 +456,19 @@ begin
   Notify([fvnVisibleFilePropertiesChanged]);
 end;
 
+procedure TColumnsFileView.doInteralAfterChangePathInMain;
+begin
+  FUpdatingActiveFile := True;
+  dgPanel.Row := 0;
+  FUpdatingActiveFile := False;
+end;
+
 procedure TColumnsFileView.AfterChangePath;
 begin
   inherited AfterChangePath;
 
-  if not IsLoadingFileList then
-  begin
-    FUpdatingActiveFile := True;
-    dgPanel.Row := 0;
-    FUpdatingActiveFile := False;
-  end;
+  if not isCreateWorkerWorking then
+    TThread.Synchronize(nil, @doInteralAfterChangePathInMain);
 end;
 
 function TColumnsFileView.GetVariantFileProperties: TDynamicStringArray;
@@ -953,6 +958,9 @@ begin
   dgPanel.OnDrawCell:= @darwinFileViewDrawHandler.onDrawCell;
   {$ENDIF}
 
+  // reduce the color contrast of the borders
+  dgPanel.BorderColor:= clInactiveBorder;
+
   pmColumnsMenu := TPopupMenu.Create(Self);
   pmColumnsMenu.Parent := Self;
 
@@ -994,21 +1002,11 @@ function TColumnsFileView.AddFileSource(aFileSource: IFileSource; aPath: String)
 begin
   Result:= inherited AddFileSource(aFileSource, aPath);
 
-  if Result and (not IsLoadingFileList) then
+  if Result and (not isCreateWorkerWorking) then
   begin
     FUpdatingActiveFile := True;
     dgPanel.Row := 0;
     FUpdatingActiveFile := False;
-  end;
-end;
-
-procedure TColumnsFileView.BeforeMakeFileList;
-begin
-  inherited;
-  if gListFilesInThread then
-  begin
-    // Display info that file list is being loaded.
-    UpdateInfoPanel;
   end;
 end;
 
@@ -1094,6 +1092,11 @@ procedure TColumnsFileView.MakeColumnsStrings(AFile: TDisplayFile; ColumnsClass:
 var
   ACol: Integer;
 begin
+  // workaournd
+  // see also: https://github.com/doublecmd/doublecmd/discussions/3271#discussioncomment-20557516
+  if NOT IsReferenceValid(AFile) then
+    Exit;
+
   AFile.DisplayStrings.Clear;
   for ACol := 0 to ColumnsClass.Count - 1 do
   begin
@@ -1138,6 +1141,16 @@ begin
   Result := dgPanel.GetVisibleRows;
   Dec(Result.First, dgPanel.FixedRows);
   Dec(Result.Last, dgPanel.FixedRows);
+end;
+
+procedure TColumnsFileView.onLoadProcessStarting;
+begin
+  inherited onLoadProcessStarting;
+  if gListFilesInThread then
+  begin
+    // Display info that file list is being loaded.
+    UpdateInfoPanel;
+  end;
 end;
 
 function TColumnsFileView.GetColumnsClass: TPanelColumnsClass;
@@ -1202,7 +1215,11 @@ begin
       if (Shift = []) then
       begin
         if gLynxLike then
-          ChooseFile(GetActiveDisplayFile, True)
+        begin
+          aFile := GetActiveDisplayFile;
+          if Assigned(aFile) then
+            ChooseFileInNewThread(aFile, True)
+        end
         else
           dgPanel.ScrollHorizontally(True);
         Key := 0;
@@ -2060,7 +2077,7 @@ var
   Background: Boolean;
 
 begin
-  if ColumnsView.IsLoadingFileList then Exit;
+  if ColumnsView.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseUp event is sent just after doubleclick, so if we drop
@@ -2183,7 +2200,7 @@ begin
   FLastMouseMoveTime := 0;
   FLastMouseScrollTime := 0;
 
-  if ColumnsView.IsLoadingFileList then Exit;
+  if ColumnsView.isLoadProcessing then Exit;
 {$IFDEF LCLGTK2}
   // Workaround for two doubleclicks being sent on GTK.
   // MouseDown event is sent just before doubleclick, so if we drop
@@ -2349,7 +2366,7 @@ procedure TDrawGridEx.KeyDown(var Key: Word; Shift: TShiftState);
 var
   SavedKey: Word;
 begin
-  if ColumnsView.IsLoadingFileList then
+  if ColumnsView.isLoadProcessing then
   begin
     ColumnsView.HandleKeyDownWhenLoading(Key, Shift);
     Exit;

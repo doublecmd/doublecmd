@@ -1,10 +1,10 @@
 object FileSystemCopyMoveOperationOptionsUI: TFileSystemCopyMoveOperationOptionsUI
   Left = 438
-  Height = 248
+  Height = 270
   Top = 173
   Width = 637
   AutoSize = True
-  ClientHeight = 248
+  ClientHeight = 270
   ClientWidth = 637
   LCLVersion = '1.6.0.4'
   object pnlComboBoxes: TKASPanel
@@ -250,6 +250,18 @@ object FileSystemCopyMoveOperationOptionsUI: TFileSystemCopyMoveOperationOptions
       AllowGrayed = True
       Caption = 'Copy on write'
       TabOrder = 10
+    end
+    object cbCopyToSelected: TCheckBox
+      AnchorSideLeft.Control = chkCopyOnWrite
+      AnchorSideTop.Control = chkCopyOnWrite
+      AnchorSideTop.Side = asrBottom
+      Left = 0
+      Height = 22
+      Top = 242
+      Width = 221
+      Caption = 'Copy to all &selected folders/links'
+      TabOrder = 11
+      Visible = False
     end
   end
   object gbFileTemplate: TGroupBox

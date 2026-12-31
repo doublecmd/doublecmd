@@ -18,6 +18,7 @@ uses
   function CutToClipboard(const filenames:TStringList):Boolean;
   function PasteFromClipboard(out ClipboardOp: TClipboardOperation;
                               out filenames:TStringList):Boolean;
+  function GetFirstFilenameInClipboard: String;
 
   function URIDecode(encodedUri: String): String;
   function URIEncode(path: String): String;
@@ -51,6 +52,8 @@ const
   CFSTR_RICHTEXTFORMAT = 'Rich Text Format';
 
 {$ELSEIF DEFINED(UNIX_not_DARWIN)}
+
+  CRLF = #13#10;
 
   // General MIME
   uriListMime     = 'text/uri-list';
@@ -316,7 +319,7 @@ begin
     // Separate previous uris with line endings,
     // but do not end the whole string with it.
     if i > 0 then
-      Result := Result + LineEnding;
+      Result := Result + CRLF;   // CRLF, per RFC 2483 §5
 
     Result := Result
             + fileScheme + '//'  { don't put hostname }
@@ -332,11 +335,9 @@ begin
   for i := 0 to filenames.Count-1 do
   begin
     if i > 0 then
-      Result := Result + LineEnding;
+      Result := Result + CRLF;   // CRLF, per RFC 2483 §5
 
-    Result := Result
-            + fileScheme + '//'  { don't put hostname }
-            + filenames[i];
+    Result := Result + filenames[i];
   end;
 end;
 
@@ -606,6 +607,17 @@ begin
   Result := SendToClipboard(filenames, ClipboardCut);
 end;
 
+function GetFirstFilenameInClipboard: String;
+var
+  op: TClipboardOperation;
+  filenamesList: TStringList;
+begin
+  filenamesList:= nil;
+  Result:= EmptyStr;
+  if PasteFromClipboard(op, filenamesList) then
+    Result:= filenamesList[0];
+  filenamesList.Free;
+end;
 
 {$IFDEF MSWINDOWS}
 function PasteFromClipboard(out ClipboardOp: TClipboardOperation; out filenames:TStringList):Boolean;
