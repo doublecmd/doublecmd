@@ -180,10 +180,14 @@ end;
 
 { AppKit asks the view's class, not the object, whether it accepts a drag, so
   the destination methods have to live on a class. The panel's NSView is created
-  by the widgetset, which offers no per-control drop target hook, so they are
-  added to NSView through a category and dispatched to whichever target
-  registered that particular view. A view that never called
-  registerForDraggedTypes is never asked at all. }
+  by the widgetset, which offers no per-control drop target hook, so NSView's
+  own methods are exchanged with the ones of a category, which dispatch to
+  whichever target registered that particular view.
+
+  Any other view gets NSView's original implementation. It must not get a plain
+  refusal: a view may override draggingEntered: only and rely on the original
+  draggingUpdated: to repeat its answer. NSColorWell does so, and so does the
+  LCL form when AllowDropFiles is set. }
 
 type
   TTargetEntry = record
@@ -228,18 +232,20 @@ begin
 end;
 
 type
+  { Once ExchangeDraggingMethods has run, each of these names refers to NSView's
+    original implementation, so the calls to Self below are not recursive. }
   DCDragDestination = objccategory(NSView)
-    function draggingEntered(sender: NSDraggingInfoProtocol): NSDragOperation;
-      reintroduce; message 'draggingEntered:';
-    function draggingUpdated(sender: NSDraggingInfoProtocol): NSDragOperation;
-      reintroduce; message 'draggingUpdated:';
-    procedure draggingExited(sender: NSDraggingInfoProtocol);
-      reintroduce; message 'draggingExited:';
-    function performDragOperation(sender: NSDraggingInfoProtocol): ObjCBOOL;
-      reintroduce; message 'performDragOperation:';
+    function dcDraggingEntered(sender: NSDraggingInfoProtocol): NSDragOperation;
+      message 'dcDraggingEntered:';
+    function dcDraggingUpdated(sender: NSDraggingInfoProtocol): NSDragOperation;
+      message 'dcDraggingUpdated:';
+    procedure dcDraggingExited(sender: NSDraggingInfoProtocol);
+      message 'dcDraggingExited:';
+    function dcPerformDragOperation(sender: NSDraggingInfoProtocol): ObjCBOOL;
+      message 'dcPerformDragOperation:';
   end;
 
-function DCDragDestination.draggingEntered(sender: NSDraggingInfoProtocol): NSDragOperation;
+function DCDragDestination.dcDraggingEntered(sender: NSDraggingInfoProtocol): NSDragOperation;
 var
   Target: TDragDropTargetCocoa;
 begin
@@ -247,10 +253,10 @@ begin
   if Assigned(Target) then
     Result := Target.HandleEntered(sender)
   else
-    Result := NSDragOperationNone;
+    Result := Self.dcDraggingEntered(sender);
 end;
 
-function DCDragDestination.draggingUpdated(sender: NSDraggingInfoProtocol): NSDragOperation;
+function DCDragDestination.dcDraggingUpdated(sender: NSDraggingInfoProtocol): NSDragOperation;
 var
   Target: TDragDropTargetCocoa;
 begin
@@ -258,23 +264,48 @@ begin
   if Assigned(Target) then
     Result := Target.HandleUpdated(sender)
   else
-    Result := NSDragOperationNone;
+    Result := Self.dcDraggingUpdated(sender);
 end;
 
-procedure DCDragDestination.draggingExited(sender: NSDraggingInfoProtocol);
+procedure DCDragDestination.dcDraggingExited(sender: NSDraggingInfoProtocol);
 var
   Target: TDragDropTargetCocoa;
 begin
   Target := TargetForView(Self);
-  if Assigned(Target) then Target.HandleExited(sender);
+  if Assigned(Target) then
+    Target.HandleExited(sender)
+  else
+    Self.dcDraggingExited(sender);
 end;
 
-function DCDragDestination.performDragOperation(sender: NSDraggingInfoProtocol): ObjCBOOL;
+function DCDragDestination.dcPerformDragOperation(sender: NSDraggingInfoProtocol): ObjCBOOL;
 var
   Target: TDragDropTargetCocoa;
 begin
   Target := TargetForView(Self);
-  Result := Assigned(Target) and Target.HandlePerformDrop(sender);
+  if Assigned(Target) then
+    Result := Target.HandlePerformDrop(sender)
+  else
+    Result := Self.dcPerformDragOperation(sender);
+end;
+
+// Not declared in the objc unit of FPC.
+procedure method_exchangeImplementations(m1, m2: Method); cdecl; external;
+
+procedure ExchangeDraggingMethods;
+
+  procedure Exchange(Original, Replacement: SEL);
+  begin
+    method_exchangeImplementations(
+      class_getInstanceMethod(NSView.classClass, Original),
+      class_getInstanceMethod(NSView.classClass, Replacement));
+  end;
+
+begin
+  Exchange(objcselector('draggingEntered:'), objcselector('dcDraggingEntered:'));
+  Exchange(objcselector('draggingUpdated:'), objcselector('dcDraggingUpdated:'));
+  Exchange(objcselector('draggingExited:'), objcselector('dcDraggingExited:'));
+  Exchange(objcselector('performDragOperation:'), objcselector('dcPerformDragOperation:'));
 end;
 
 { ---------- }
@@ -587,5 +618,10 @@ begin
   // TCocoaDragSource.draggingSession_endedAtPoint_operation, once AppKit
   // reports the session as actually finished.
 end;
+
+{$IFDEF LCLCOCOA}
+initialization
+  ExchangeDraggingMethods;
+{$ENDIF}
 
 end.
