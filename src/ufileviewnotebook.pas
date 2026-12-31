@@ -99,6 +99,8 @@ type
     constructor Create(TheOwner: TComponent); override;
     destructor Destroy; override;
 
+    procedure CloseQuery(Sender: TObject; var CanClose: Boolean);
+
     function IsActive: Boolean;
     procedure MakeActive;
     procedure UpdateTitle;
@@ -269,6 +271,14 @@ begin
     FreeAndNil(FTerminal);
   end;
   inherited Destroy;
+end;
+
+procedure TFileViewPage.CloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  if Assigned(self.FileView) then
+    self.FileView.CloseQuery(Sender, CanClose)
+  else
+    CanClose:= True;
 end;
 
 procedure TFileViewPage.Notification(AComponent: TComponent; Operation: TOperation);

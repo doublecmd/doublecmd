@@ -455,6 +455,7 @@ type
     function Clone({%H-}NewParent: TWinControl): TFileView; virtual;
     procedure CloneTo(AFileView: TFileView); virtual;
 
+    procedure CloseQuery(Sender: TObject; var CanClose: Boolean);
     function isLoadProcessing: Boolean; inline;
     function isCreateWorkerWorking: Boolean; inline;
 
@@ -694,6 +695,11 @@ uses
 
 const
   MinimumReloadInterval  = 1000; // 1 second
+
+procedure TFileView.CloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  CanClose:= NOT self.isLoadProcessing;
+end;
 
 function TFileView.isLoadProcessing: Boolean;
 begin

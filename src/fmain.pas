@@ -5540,36 +5540,47 @@ end;
 function TfrmMain.RemovePage(ANoteBook: TFileViewNotebook; iPageIndex:Integer; CloseLocked: Boolean = True; ConfirmCloseLocked: integer = 0; ShowButtonAll: Boolean = False): LongInt;
 var
   UserAnswer: TMyMsgResult;
+  page: TFileViewPage;
+  CanClose: Boolean;
 begin
   Result:= -1;
-  if (ANoteBook.PageCount > 1) and
-     (iPageIndex >= 0) and
-     (iPageIndex < ANoteBook.PageCount) then
+  if NOT ((ANoteBook.PageCount > 1) and
+          (iPageIndex >= 0) and
+          (iPageIndex < ANoteBook.PageCount)) then
+    Exit;
+
+  page:= ANoteBook.Page[iPageIndex];
+  page.CloseQuery(self, CanClose);
+  if NOT CanClose then
   begin
-    if (ANoteBook.Page[iPageIndex].LockState <> tlsNormal) AND (((ConfirmCloseLocked=0) AND (tb_confirm_close_locked_tab in gDirTabOptions)) OR (ConfirmCloseLocked=1)) then
-    begin
-       if CloseLocked then
-       begin
-         if ShowButtonAll then
-           UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbAll, msmbNo, msmbCancel], msmbYes, msmbCancel)
-         else
-           UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [ANoteBook.Page[iPageIndex].Caption]), [msmbYes, msmbNo, msmbCancel], msmbYes, msmbCancel);
-
-         case UserAnswer of
-          mmrNo:
-            Exit(1);
-          mmrCancel, mmrNone:
-            Exit(2);
-         end
-       end
-       else
-         Exit(1);
-    end;
-    QuickViewClose;
-    ANoteBook.RemovePage(iPageIndex);
-
-    if UserAnswer=mmrAll then Result:=3 else Result:= 0;
+    msgWarning(nil, '(' + page.CurrentTitle + '): ' + rsMsgFileOperationsActive);
+    Result:= 1;
+    Exit;
   end;
+
+  if (page.LockState <> tlsNormal) AND (((ConfirmCloseLocked=0) AND (tb_confirm_close_locked_tab in gDirTabOptions)) OR (ConfirmCloseLocked=1)) then
+  begin
+     if CloseLocked then
+     begin
+       if ShowButtonAll then
+         UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [page.Caption]), [msmbYes, msmbAll, msmbNo, msmbCancel], msmbYes, msmbCancel)
+       else
+         UserAnswer := MsgBox(nil, Format(rsMsgCloseLockedTab, [page.Caption]), [msmbYes, msmbNo, msmbCancel], msmbYes, msmbCancel);
+
+       case UserAnswer of
+        mmrNo:
+          Exit(1);
+        mmrCancel, mmrNone:
+          Exit(2);
+       end
+     end
+     else
+       Exit(1);
+  end;
+  QuickViewClose;
+  ANoteBook.RemovePage(iPageIndex);
+
+  if UserAnswer=mmrAll then Result:=3 else Result:= 0;
 end;
 
 procedure TfrmMain.ReLoadTabs(ANoteBook: TFileViewNotebook);
