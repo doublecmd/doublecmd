@@ -699,7 +699,7 @@ const
 procedure TFileView.CloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
   // first, check whether it is currently in the "loading" state
-  CanClose:= NOT self.isLoadProcessing;
+  CanClose:= not isLoadProcessing and not BGManager.HasTasks(Self);
   if NOT CanClose then
     Exit;
 
@@ -722,6 +722,8 @@ end;
 
 function TFileView.tryNewLoadProcess: Boolean;
 begin
+  // A queued UI request during shutdown cannot start another load.
+  if TMTCoordinator.isMainThread and BGManager.ShuttingDown then Exit(False);
   FLoadProcessLock.Acquire;
   try
     if FLoadProcessState <> lpsNotLoading then
@@ -733,7 +735,7 @@ begin
   finally
     FLoadProcessLock.Release;
   end;
-  self.onLoadProcessStarting;
+  TMTCoordinator.ui(@onLoadProcessStarting);
   Result:= True;
 end;
 
@@ -751,17 +753,20 @@ begin
   finally
     FLoadProcessLock.Release;
   end;
-  self.onLoadProcessStarting;
+  TMTCoordinator.ui(@onLoadProcessStarting);
 end;
 
 procedure TFileView.endLoadProcess;
 begin
-  self.onLoadProcessFinished;
-  FLoadProcessLock.Acquire;
   try
-    FLoadProcessState:= lpsNotLoading;
+    TMTCoordinator.ui(@onLoadProcessFinished);
   finally
-    FLoadProcessLock.Release;
+    FLoadProcessLock.Acquire;
+    try
+      FLoadProcessState:= lpsNotLoading;
+    finally
+      FLoadProcessLock.Release;
+    end;
   end;
 end;
 
@@ -780,7 +785,14 @@ type
     AFile: TDisplayFile;
     FolderMode: Boolean;
     isNewLoading: Boolean;
+    destructor Destroy; override;
   end;
+
+destructor TChooseFileParam.Destroy;
+begin
+  AFile.Free;
+  inherited Destroy;
+end;
 
 procedure TFileView.ChooseFileInNewThread(const AFile: TDisplayFile; FolderMode: Boolean);
 var
@@ -810,10 +822,11 @@ procedure TFileView.callChooseFileFromNewThread(const objParam: TObject);
 var
   param: TChooseFileParam absolute objParam;
 begin
-  self.ChooseFile(param.AFile, param.FolderMode);
-  if param.isNewLoading then
-    self.endLoadProcess;
-  param.AFile.Free;
+  try
+    self.ChooseFile(param.AFile, param.FolderMode);
+  finally
+    if param.isNewLoading then endLoadProcess;
+  end;
 end;
 
 type
@@ -854,9 +867,11 @@ procedure TFileView.callAddFileSourceFromNewThread(const objParam: TObject);
 var
   param: TAddFileSourceParam absolute objParam;
 begin
-  self.AddFileSource(param.aFileSource, param.aPath);
-  if param.isNewLoading then
-    self.endLoadProcess;
+  try
+    self.AddFileSource(param.aFileSource, param.aPath);
+  finally
+    if param.isNewLoading then endLoadProcess;
+  end;
 end;
 
 type
@@ -894,11 +909,13 @@ procedure TFileView.callSetCurrentPathFromNewThread(const objParam: TObject);
 var
   param: TSetCurrentPathParam absolute objParam;
 begin
-  self.SetCurrentPath(param.NewPath);
-  if param.ActiveFileName <> EmptyStr then
-    TMTCoordinator.ui(TThreadStringParamMethod(@self.SetActiveFilename), param.ActiveFileName);
-  if param.isNewLoading then
-    self.endLoadProcess;
+  try
+    self.SetCurrentPath(param.NewPath);
+    if param.ActiveFileName <> EmptyStr then
+      TMTCoordinator.ui(TThreadStringParamMethod(@self.SetActiveFilename), param.ActiveFileName);
+  finally
+    if param.isNewLoading then endLoadProcess;
+  end;
 end;
 
 type
@@ -934,9 +951,11 @@ procedure TFileView.callSetURIFromNewThread(const objParam: TObject);
 var
   param: TSetURIParam absolute objParam;
 begin
-  self.SetURI(param.uri);
-  if param.isNewLoading then
-    self.endLoadProcess;
+  try
+    self.SetURI(param.uri);
+  finally
+    if param.isNewLoading then endLoadProcess;
+  end;
 end;
 
 type
@@ -974,9 +993,11 @@ procedure TFileView.callGoToHistoryIndexFromNewThread(const objParam: TObject);
 var
   param: TGoToHistoryIndexParam absolute objParam;
 begin
-  self.GoToHistoryIndex(param.aFileSourceIndex, param.aPathIndex);
-  if param.isNewLoading then
-    self.endLoadProcess;
+  try
+    self.GoToHistoryIndex(param.aFileSourceIndex, param.aPathIndex);
+  finally
+    if param.isNewLoading then endLoadProcess;
+  end;
 end;
 
 procedure TFileView.doUpdateViewInMainThread;
@@ -1144,7 +1165,7 @@ begin
   // may access it at this time.
   // consequently, the validity of the FileView must be maintained, it cannot be
   // arbitrarily destroyed — which necessitates the addition of a retry mechanism.
-  if self.isLoadProcessing then begin
+  if isLoadProcessing or BGManager.HasTasks(Self) then begin
     Application.QueueAsyncCall(@self.doSafeFree, 0);
     Sleep(50);
   end else

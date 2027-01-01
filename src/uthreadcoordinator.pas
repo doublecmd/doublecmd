@@ -107,6 +107,7 @@ type
   private
     _lock: TCriticalSection;
     _list: TObjectList;
+    _shuttingDown: Boolean;
   private
     procedure terminateTaskOfOwner( const BGOwner: TComponent );
   public
@@ -118,6 +119,9 @@ type
     // TBGManager
     procedure onBGFinished(const task: TBGTask);
   public
+    function HasTasks(AOwner: TComponent = nil): Boolean;
+    function TryBeginShutdown: Boolean;
+    property ShuttingDown: Boolean read _shuttingDown;
     procedure background(const task: TBGTask);
   end;
 
@@ -302,6 +306,7 @@ begin
     else
       TMTCoordinator.ui( @self.safeOnStartingUI );
 
+    if Terminated then Exit;
     if Assigned(_task.onExecute) then
       _task.onExecute()
     else if Assigned(_task.onExecuteWithData) then
@@ -362,23 +367,62 @@ end;
 
 procedure TBGManager.onBGFinished(const task: TBGTask);
 begin
+  // Releasing a file source may call back into the UI. Keep the task
+  // registered for the whole cleanup without holding the manager lock.
+  try
+    if task.ownsData then task.data.Free;
+  finally
+    _lock.Acquire;
+    try
+      _list.Remove(task);
+    finally
+      _lock.Release;
+    end;
+  end;
+end;
+
+// Called on the UI thread. A tab owns its controls indirectly. At quit
+// count every registration, even if the original owner has gone away.
+function TBGManager.HasTasks(AOwner: TComponent): Boolean;
+var
+  I: Integer;
+  Component: TComponent;
+begin
   _lock.Acquire;
   try
-    if task.ownsData then
-      task.data.Free;
-    // task released by _list.Remove()
-    _list.Remove( task );
+    if AOwner = nil then Exit(_list.Count <> 0);
+    for I:= 0 to _list.Count - 1 do
+    begin
+      Component:= TBGTask(_list[I]).owner;
+      while Assigned(Component) do
+      begin
+        if Component = AOwner then Exit(True);
+        Component:= Component.Owner;
+      end;
+    end;
+    Result:= False;
+  finally
+    _lock.Release;
+  end;
+end;
 
-    // don't call task.owner.RemoveFreeNotification(),
-    // maybe it still has other background threads
-    // we could consider iterating through _list to check if task.owner remains,
-    // but it doesn't seem necessary for now
+// Commit only after all prompts and message dispatch. A failed attempt
+// leaves the manager accepting work for an explicit retry.
+function TBGManager.TryBeginShutdown: Boolean;
+begin
+  _lock.Acquire;
+  try
+    Result:= _list.Count = 0;
+    if Result then _shuttingDown:= True;
   finally
     _lock.Release;
   end;
 end;
 
 procedure TBGManager.background(const task: TBGTask);
+var
+  Accepted: Boolean;
+
   function needNewThread: Boolean;
   begin
     if task.forceNewThread then
@@ -399,16 +443,26 @@ procedure TBGManager.background(const task: TBGTask);
 begin
   _lock.Acquire;
   try
-    task.manager:= self;
-    _list.Add( task );
-    if Assigned(task.owner) then
-      task.owner.FreeNotification( self );
-    task.thread:= TBGThread.Create( task );
+    Accepted:= not _shuttingDown;
+    if Accepted then
+    begin
+      task.manager:= self;
+      _list.Add(task);
+      if Assigned(task.owner) then
+        task.owner.FreeNotification(Self);
+      task.thread:= TBGThread.Create(task);
+    end;
   finally
     _lock.Release;
   end;
 
-  run();
+  if Accepted then
+    run()
+  else
+  begin
+    if task.ownsData then task.data.Free;
+    task.Free;
+  end;
 end;
 
 initialization

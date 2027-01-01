@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils,
-  uThreadCoordinator,
+  uThreadCoordinator, KASPathEdit,
   uFileSource, uFileView, uFile, uFileSourceOperationTypes,
   uFileSourceSetFilePropertyOperation;
 
@@ -70,6 +70,7 @@ type
   private
     procedure existAction(const objParam: TObject);
   public
+    class procedure GetFilesAtPath(const Source: IFileSource; Request: TUpdateFileListParam);
     class procedure exists(const param: TAsyncFileSystemEntryExistsParam); overload;
     class procedure exists(
       const fs: IFileSource;
@@ -621,6 +622,51 @@ begin
            (fsoCopy in fs2.GetOperationsTypes) and
            fs1.Equals(fs1) and
            SameText(fs1.GetCurrentAddress, fs2.GetCurrentAddress);
+end;
+
+// The dialog or header can disappear while the file source is blocked.
+// Only the synchronized callback may access the edit control.
+type
+  TPathLookup = class
+    Source: IFileSource;
+    Request: TUpdateFileListParam;
+    Files: TStringList;
+    procedure Execute;
+    procedure Deliver;
+    destructor Destroy; override;
+  end;
+
+procedure TPathLookup.Execute;
+begin
+  Files:= Source.GetFilesForPathAndType(Request.basePath, Request.objectTypes, Request.sortType);
+end;
+
+procedure TPathLookup.Deliver;
+begin
+  Request.fileList:= Files;
+  Files:= nil;
+  Request.callback(Request);
+end;
+
+destructor TPathLookup.Destroy;
+begin
+  Files.Free;
+  Request.Free;
+  inherited Destroy;
+end;
+
+class procedure TAsyncFileSourceProcessor.GetFilesAtPath(const Source: IFileSource; Request: TUpdateFileListParam);
+var
+  Lookup: TPathLookup;
+  Task: TBGTask;
+begin
+  Lookup:= TPathLookup.Create;
+  Lookup.Source:= Source;
+  Lookup.Request:= Request;
+  Task:= TBGTask.Create(Request.owner, nil, Lookup);
+  Task.onExecute:= @Lookup.Execute;
+  Task.onFinishedUI:= @Lookup.Deliver;
+  BGManager.background(Task);
 end;
 
 { TAsyncFileSourceProcessor }

@@ -186,7 +186,7 @@ type
     function NewPage(CloneFromPage: TFileViewPage): TFileViewPage;
     function NewPage(CloneFromView: TFileView): TFileViewPage;
     function NewPageInMainThread(CloneFromView: TFileView): TFileViewPage;
-    procedure RemovePage(Index: Integer); reintroduce;
+    function RemovePage(Index: Integer): Boolean; reintroduce;
     procedure RemovePage(var aPage: TFileViewPage);
     procedure DestroyAllPages;
     procedure ActivatePrevTab;
@@ -504,6 +504,7 @@ procedure TFileViewNotebook.CloseQuery(Sender: TObject; var CanClose: Boolean);
 var
   i: Integer;
 begin
+  CanClose:= True;
   for i:= 0 to self.PageCount-1 do
   begin
     TFileViewPage(self.Pages[i]).CloseQuery(Sender, CanClose);
@@ -610,9 +611,11 @@ begin
   npParam.Free;
 end;
 
-procedure TFileViewNotebook.RemovePage(Index: Integer);
+function TFileViewNotebook.RemovePage(Index: Integer): Boolean;
 begin
 {$IFDEF LCLGTK2}
+  Page[Index].CloseQuery(Self, Result);
+  if not Result then Exit;
   // If removing currently active page, switch to another page first.
   // Otherwise there can be no page selected.
   if (PageIndex = Index) and (PageCount > 1) then
@@ -624,6 +627,9 @@ begin
   end;
 {$ENDIF}
 
+  // Also covers Shift-drag and work started during a locked-tab prompt.
+  Page[Index].CloseQuery(Self, Result);
+  if not Result then Exit;
   Tabs.Delete(Index);
 
   ShowTabs:= ((PageCount > 1) or (tb_always_visible in gDirTabOptions)) and gDirectoryTabs;
@@ -637,8 +643,7 @@ end;
 
 procedure TFileViewNotebook.RemovePage(var aPage: TFileViewPage);
 begin
-  RemovePage(aPage.PageIndex);
-  aPage := nil;
+  if RemovePage(aPage.PageIndex) then aPage:= nil;
 end;
 
 procedure TFileViewNotebook.WMEraseBkgnd(var Message: TLMEraseBkgnd);
