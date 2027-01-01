@@ -7502,37 +7502,13 @@ begin
 end;
 
 procedure TfrmMain.OnNSServiceOpenWithNewTab( filenames:TStringList );
-var
-  aPath, aDir, aFileName: String;
-  AFileView: TFileView;
 begin
-  if not Assigned(filenames) or (filenames.Count = 0) then Exit;
-  aPath := filenames[0];
-  if Length(aPath) = 0 then Exit;
-
+  if not Assigned(filenames) or (filenames.Count = 0) or (Length(filenames[0]) = 0) then Exit;
   RestoreWindow;
   Application.BringToFront;
-
-  if mbFileExists(aPath) then
-  begin
-    aDir := ExtractFileDir(aPath);
-    aFileName := ExtractFileName(aPath);
-  end
-  else
-  begin
-    aDir := aPath;
-    aFileName := EmptyStr;
-  end;
-
-  AddTab(nbRight, aDir);
+  AddTab(nbRight, filenames[0]);
   SetActiveFrame(fpRight);
-  AFileView := ActiveFrame;
-  if Assigned(AFileView) then
-  begin
-    if Length(aFileName) > 0 then
-      AFileView.SetCurrentPathInNewThread(aDir, aFileName);
-    AFileView.SetFocus;
-  end;
+  ActiveFrame.SetFocus;
 end;
 
 function TfrmMain.NSServiceMenuIsReady(): boolean;
