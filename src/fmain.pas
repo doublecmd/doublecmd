@@ -1913,6 +1913,28 @@ begin
 end;
 
 procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: boolean);
+
+  // Cancels the operations as the Cancel button does, so that no incomplete
+  // file is left in the target. An operation can be blocked, for example by a
+  // network drive that does not answer, then quit without waiting any longer.
+  procedure StopOperations;
+  const
+    STOP_TIMEOUT = 10000;
+  var
+    StartTime: QWord;
+  begin
+    OperationsManager.StopAll;
+    StartTime:= GetTickCount64;
+    Screen.BeginWaitCursor;
+    try
+      while (OperationsManager.OperationsCount > 0) and
+            (GetTickCount64 - StartTime < STOP_TIMEOUT) do
+        CheckSynchronize(50);
+    finally
+      Screen.EndWaitCursor;
+    end;
+  end;
+
   function allTabsCanClose: Boolean;
   begin
     nbLeft.CloseQuery(Application, Result);
@@ -1963,6 +1985,9 @@ begin
         end;
       end;
     end;
+
+    if OperationsManager.OperationsCount > 0 then
+      StopOperations;
   end;
 end;
 
