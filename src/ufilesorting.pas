@@ -173,6 +173,9 @@ type
   function ICompareByAttr(item1, item2: TFile; bSortNegative: Boolean):Integer;
 
   function CloneAndAddSortByNameIfNeeded(const Sortings: TFileSortings): TFileSortings;
+  {en Direction of the first sort by a function: size and dates start with the biggest / newest
+      (unless AAscendingFirst), everything else ascending. }
+  function FirstSortDirection(AFunction: TFileFunction; AAscendingFirst: Boolean): TSortDirection;
   function ReverseSortDirection(SortDirection: TSortDirection): TSortDirection;
   function ReverseSortDirection(Sortings: TFileSortings): TFileSortings;
 
@@ -581,6 +584,15 @@ begin
   end;
   if bSortNegative then
     Result := -Result;
+end;
+
+function FirstSortDirection(AFunction: TFileFunction; AAscendingFirst: Boolean): TSortDirection;
+begin
+  case AFunction of
+    fsfSize, fsfModificationTime, fsfCreationTime, fsfLastAccessTime:
+      if AAscendingFirst then Result := sdAscending else Result := sdDescending;
+    else Result := sdAscending;
+  end;
 end;
 
 function ReverseSortDirection(SortDirection: TSortDirection): TSortDirection;

@@ -40,6 +40,7 @@ type
     cbFooterSizeFormat: TComboBox;
     cbOperationSizeFormat: TComboBox;
     cbUpdatedFilesPosition: TComboBox;
+    cbSortAscendingFirst: TCheckBox;
     cbNewFilesPosition: TComboBox;
     cbSortMethod: TComboBox;
     cbCaseSensitivity: TComboBox;
@@ -172,6 +173,7 @@ begin
     cbSortMethod.ItemIndex := 2;
   if gSortSpecial then
     cbSortMethod.ItemIndex := cbSortMethod.ItemIndex + 1;
+  cbSortAscendingFirst.Checked := gSortAscendingFirst;
   case gSortFolderMode of
     sfmSortNameShowFirst: cbSortFolderMode.ItemIndex := 0;
     sfmSortLikeFileShowFirst: cbSortFolderMode.ItemIndex := 1;
@@ -225,6 +227,7 @@ begin
   end;
   gSortNatural := (cbSortMethod.ItemIndex in [2,3]);
   gSortSpecial := (cbSortMethod.ItemIndex in [1,3]);
+  gSortAscendingFirst := cbSortAscendingFirst.Checked;
   case cbSortFolderMode.ItemIndex of
     0: gSortFolderMode := sfmSortNameShowFirst;
     1: gSortFolderMode := sfmSortLikeFileShowFirst;
