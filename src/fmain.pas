@@ -4960,9 +4960,11 @@ begin
             begin
               // Open in a new page, cloned view.
               NewPage := ANotebook.NewPageInMainThread(Page.FileView);
-              NewPage.FileView.AddFileSource(NewFileSource, NewPath);
-            end;
-            TMTCoordinator.ui(@NewPage.MakeActive);
+              TMTCoordinator.ui(@NewPage.MakeActive);
+              NewPage.FileView.AddFileSourceInNewThread(NewFileSource, NewPath);
+            end
+            else
+              TMTCoordinator.ui(@NewPage.MakeActive);
           end;
         end;
     end;
