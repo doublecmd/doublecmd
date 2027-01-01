@@ -39,21 +39,23 @@ uses
 
 type
 
-  { TKASPathEditGetFilesFunc }
+  TUpdateFileListCallback = procedure (const objParam: TObject) of object;
 
-  TKASPathEditGetFilesFunc = Procedure (
-    const path: String;
-    const types: TObjectTypes;
-    const sort: TFileSortType;
-    files: TStringList );
+  { TUpdateFileListParam }
+
+  TUpdateFileListParam = class
+    owner: TComponent;
+    basePath: String;
+    objectTypes: TObjectTypes;
+    sortType: TFileSortType;
+    fileList: TStringList;
+    callback: TUpdateFileListCallback;
+  end;
 
   { IKASPathEditMate }
 
   IKASPathEditMate = interface
-    function getFilesAtPath(
-      const path: String;
-      const types: TObjectTypes;
-      const sort: TFileSortType ): TStringList;
+    procedure asyncGetFilesAtPath(const param: TUpdateFileListParam);
   end;
 
   { TKASPathEdit }
@@ -66,11 +68,12 @@ type
     FListBox: TListBox;
     FPanel: THintWindow;
     FAutoComplete: Boolean;
-    FGetFilesFunc: TKASPathEditGetFilesFunc;
     FStringList: TStringList;
     FObjectTypes: TObjectTypes;
     FFileSortType: TFileSortType;
   private
+    procedure onUpdateFileList(const objParam: TObject);
+    procedure doUpdateFileList(const Path: String);
     procedure setTextAndSelect( newText:String );
     procedure handleSpecialKeys( var Key: Word );
     procedure handleUpKey;
@@ -100,7 +103,6 @@ type
     onKeyRETURN: TNotifyEvent;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    property GetFilesFunc: TKASPathEditGetFilesFunc read FGetFilesFunc write FGetFilesFunc;
     property Mate: IKASPathEditMate read FMate write FMate;
   published
     property ObjectTypes: TObjectTypes read FObjectTypes write SetObjectTypes;
@@ -158,7 +160,17 @@ begin
   Result:= FPanel<>nil;
 end;
 
-procedure TKASPathEdit.AutoComplete(const Path: String);
+procedure TKASPathEdit.onUpdateFileList(const objParam: TObject);
+var
+  param: TUpdateFileListParam absolute objParam;
+begin
+  FStringList.Free;
+  FStringList:= param.fileList;
+  FBasePath:= param.basePath;
+  doUpdateFileList(Text);
+end;
+
+procedure TKASPathEdit.doUpdateFileList(const Path: String);
 {$IF LCL_FULLVERSION < 4990000}
 const
   AFlags: array[Boolean] of TMaskOptions = (
@@ -168,23 +180,15 @@ const
 var
   I: Integer;
   AMask: TMask;
-  BasePath: String;
 begin
+  if NOT self.Visible then
+    Exit;
+  if (FStringList=nil) or (FStringList.Count<=0) then begin
+    HideListBox;
+    Exit;
+  end;
+  FListBox.Items.BeginUpdate;
   FListBox.Clear;
-  if Pos(PathDelim, Path) = 0 then
-    HideListBox
-  else begin
-    BasePath:= ExtractFilePath(Path);
-    if CompareFilenames(FBasePath, BasePath) <> 0 then
-    begin
-      FreeAndNil(FStringList);
-      FBasePath:= BasePath;
-      if Assigned(FMate) then
-        FStringList:= FMate.getFilesAtPath(BasePath, FObjectTypes, FFileSortType);
-    end;
-    if (FStringList=nil) or (FStringList.Count<=0) then
-      Exit;
-    FListBox.Items.BeginUpdate;
     try
       // Check mask and make absolute file name
       AMask:= TMask.Create(ExtractFileName(Path) + '*',
@@ -194,34 +198,66 @@ begin
                            FileNameCaseSensitive
 {$ENDIF}
         );
-      for I:= 0 to FStringList.Count - 1 do
-      begin
-        if AMask.Matches(FStringList[I]) then
-          FListBox.Items.Add(BasePath + FStringList[I]);
-      end;
-      AMask.Free;
-    finally
-      FListBox.Items.EndUpdate;
-    end;
-    if FListBox.Items.Count = 0 then HideListBox;
-    if FListBox.Items.Count > 0 then
+    for I:= 0 to FStringList.Count - 1 do
     begin
-      ShowListBox;
-      // Calculate ListBox height
-      with FListBox.ItemRect(0) do
-      I:= Bottom - Top; // TListBox.ItemHeight sometimes don't work under GTK2
-      with FListBox do
-      begin
-{$IF NOT DEFINED(LCLCOCOA)}
-        if Items.Count = 1 then
-          FPanel.ClientHeight:= Self.Height
-        else
-          FPanel.ClientHeight:= I * IfThen(Items.Count > 10, 11, Items.Count + 1);
-{$ELSE}
-        FPanel.ClientHeight:= I * IfThen(Items.Count > 10, 11, Items.Count + 1) + trunc(i/2);
-{$ENDIF}
-      end;
+      if AMask.Matches(FStringList[I]) then
+        FListBox.Items.Add(FBasePath + FStringList[I]);
     end;
+    AMask.Free;
+  finally
+    FListBox.Items.EndUpdate;
+  end;
+  if FListBox.Items.Count = 0 then HideListBox;
+  if FListBox.Items.Count > 0 then
+  begin
+    ShowListBox;
+    // Calculate ListBox height
+    with FListBox.ItemRect(0) do
+    I:= Bottom - Top; // TListBox.ItemHeight sometimes don't work under GTK2
+    with FListBox do
+    begin
+{$IF NOT DEFINED(LCLCOCOA)}
+      if Items.Count = 1 then
+        FPanel.ClientHeight:= Self.Height
+      else
+        FPanel.ClientHeight:= I * IfThen(Items.Count > 10, 11, Items.Count + 1);
+{$ELSE}
+      FPanel.ClientHeight:= I * IfThen(Items.Count > 10, 11, Items.Count + 1) + trunc(i/2);
+{$ENDIF}
+    end;
+  end;
+end;
+
+procedure TKASPathEdit.AutoComplete(const Path: String);
+var
+  BasePath: String;
+
+  procedure asyncGetFileList;
+  var
+    param: TUpdateFileListParam;
+  begin
+    if NOT Assigned(FMate) then
+      Exit;
+
+    param:= TUpdateFileListParam.Create;
+    param.owner:= self;
+    param.basePath:= BasePath;
+    param.objectTypes:= FObjectTypes;
+    param.sortType:= FFileSortType;
+    param.callback:= self.onUpdateFileList;
+    FMate.asyncGetFilesAtPath(param);   // param freed in BGManager
+  end;
+
+begin
+  FListBox.Clear;
+  if Pos(PathDelim, Path) = 0 then
+    HideListBox
+  else begin
+    BasePath:= ExtractFilePath(Path);
+    if CompareFilenames(FBasePath, BasePath) <> 0 then
+      asyncGetFileList
+    else
+      self.doUpdateFileList(Path);
   end;
 end;
 

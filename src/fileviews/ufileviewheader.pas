@@ -39,11 +39,8 @@ type
 
     procedure EachViewUpdateHeader(AFileView: TFileView; {%H-}UserData: Pointer);
 
-    function getFilesAtPath(
-      const path: String;
-      const types: TObjectTypes;
-      const sort: TFileSortType ): TStringList;
-
+    procedure asyncGetFilesAtPath(const param: TUpdateFileListParam);
+    procedure doGetFilesAtPath(const objParam: TObject);
   protected
     tmViewHistoryMenu: TTimer;
     procedure PathLabelSetColor(APathLabel: TPathLabel);
@@ -97,7 +94,7 @@ type
 implementation
 
 uses
-  LCLType, Graphics, uDCUtils, DCOSUtils, DCStrUtils, uKeyboard,
+  LCLType, Graphics, uThreadCoordinator, uDCUtils, DCOSUtils, DCStrUtils, uKeyboard,
   fMain, uFileSourceUtil, uGlobs, uPixMapManager, uLng, uFileFunctions,
   uFileSource, uArchiveFileSource, uFileViewWithPanels, uVfsModule;
 
@@ -230,12 +227,20 @@ begin
   TFileViewWithPanels(AFileView).Header.UpdateFont;
 end;
 
-function TFileViewHeader.getFilesAtPath(
-  const path: String;
-  const types: TObjectTypes;
-  const sort: TFileSortType ): TStringList;
+procedure TFileViewHeader.asyncGetFilesAtPath(const param: TUpdateFileListParam);
+var
+  task: TBGTask;
 begin
-  Result:= FFileView.FileSource.GetFilesForPathAndType( path, types, sort );
+  task:= TBGTask.Create(param.owner, @self.doGetFilesAtPath, param);
+  task.onFinishedUIWithData:= param.callback;
+  BGManager.background(task);
+end;
+
+procedure TFileViewHeader.doGetFilesAtPath(const objParam: TObject);
+var
+  param: TUpdateFileListParam absolute objParam;
+begin
+  param.fileList:= FFileView.FileSource.GetFilesForPathAndType( param.BasePath, param.objectTypes, param.sortType );
 end;
 
 procedure TFileViewHeader.PathLabelSetColor(APathLabel: TPathLabel);

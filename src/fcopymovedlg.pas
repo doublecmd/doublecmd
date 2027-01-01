@@ -91,10 +91,8 @@ type
     procedure ShowOptions(bShow: Boolean);
     procedure UpdateSize;
 
-    function getFilesAtPath(
-      const path: String;
-      const types: TObjectTypes;
-      const sort: TFileSortType ): TStringList;
+    procedure asyncGetFilesAtPath(const param: TUpdateFileListParam);
+    procedure doGetFilesAtPath(const objParam: TObject);
 
     property {%H-}Commands: TFormCommands read FCommands implements IFormCommands;
 
@@ -118,7 +116,8 @@ implementation
 {$R *.lfm}
 
 uses
-  LazUTF8, fMain, LCLType, LCLVersion, uGlobs, uLng, uHotkeyManager, DCStrUtils;
+  LazUTF8, fMain, LCLType, LCLVersion,
+  uThreadCoordinator, uGlobs, uLng, uHotkeyManager, DCStrUtils;
 
 const
   HotkeysCategory = 'Copy/Move Dialog';
@@ -479,12 +478,20 @@ begin
     Self.Height := pnlOptions.Top;
 end;
 
-function TfrmCopyDlg.getFilesAtPath(
-  const path: String;
-  const types: TObjectTypes;
-  const sort: TFileSortType ): TStringList;
+procedure TfrmCopyDlg.asyncGetFilesAtPath(const param: TUpdateFileListParam);
+var
+  task: TBGTask;
 begin
-  Result:= FDestFileSource.GetFilesForPathAndType( path, types, sort );
+  task:= TBGTask.Create(param.owner, @self.doGetFilesAtPath, param);
+  task.onFinishedUIWithData:= param.callback;
+  BGManager.background(task);
+end;
+
+procedure TfrmCopyDlg.doGetFilesAtPath(const objParam: TObject);
+var
+  param: TUpdateFileListParam absolute objParam;
+begin
+  param.fileList:= FDestFileSource.GetFilesForPathAndType( param.BasePath, param.objectTypes, param.sortType );
 end;
 
 initialization
