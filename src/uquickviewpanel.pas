@@ -73,7 +73,11 @@ implementation
 uses
   LCLProc, Forms, DCOSUtils, DCStrUtils, fMain, uTempFileSystemFileSource, uLng, uFileProperty,
   uFileSourceProperty, uFileSourceOperation, uFileSourceOperationTypes,
-  uGlobs, uShellExecute;
+  uGlobs, uShellExecute
+{$IF DEFINED(LCLWIN32)}
+  , Windows
+{$ENDIF}
+  ;
 
 procedure QuickViewShow(aFileViewPage: TFileViewPage; aFileView: TFileView);
 var
@@ -151,7 +155,14 @@ begin
 end;
 
 procedure TQuickViewPanel.LoadFile(const aFileName: String);
+{$IF DEFINED(LCLWIN32)}
+var
+  PrevFocus: HWND;
+{$ENDIF}
 begin
+{$IF DEFINED(LCLWIN32)}
+  PrevFocus:= Windows.GetFocus;
+{$ENDIF}
   if (not FFirstFile) then
   begin
     FViewer.LoadNextFile(aFileName);
@@ -167,6 +178,13 @@ begin
     FLastFocusedControl.SetFocus
   else if not FFileView.Focused then
     FFileView.SetFocus;
+{$IF DEFINED(LCLWIN32)}
+  // A plugin window can take the keyboard without LCL knowing it. For LCL the
+  // file view is still the active control, so SetFocus above does nothing.
+  if Windows.IsChild(FViewer.Handle, Windows.GetFocus) and
+     Windows.IsWindow(PrevFocus) and not Windows.IsChild(FViewer.Handle, PrevFocus) then
+    Windows.SetFocus(PrevFocus);
+{$ENDIF}
 end;
 
 procedure TQuickViewPanel.OnChangeFileView(Sender: TObject);
