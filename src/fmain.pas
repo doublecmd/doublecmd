@@ -945,6 +945,7 @@ type
     procedure LoadTabsCommandLine(Params: TCommandLineParams);
     procedure AddTab(ANoteBook: TFileViewNotebook; aPath: String);
     {$IF DEFINED(DARWIN)}
+    procedure AppDropFiles(Sender: TObject; const FileNames: array of String);
     procedure OnNSServiceOpenWithNewTab( filenames:TStringList );
     function NSServiceMenuIsReady(): boolean;
     function NSServiceMenuGetFilenames(): TStringArray;
@@ -1196,6 +1197,8 @@ begin
   Application.MainForm.OnCloseQuery := @FormCloseQuery;
   // support closing windows with Command+W
   Application.AddOnKeyDownBeforeHandler( @GlobalMacOSKeyDownHandler );
+  // support opening/focusing files passed via macOS open -a / Finder Open With
+  Application.OnDropFiles := @AppDropFiles;
   {$ENDIF}
 
   {$IF DEFINED(LCLQT5) OR DEFINED(LCLQT6) OR DEFINED(LCLGTK3)}
@@ -7510,14 +7513,28 @@ begin
 end;
 
 {$IF DEFINED(DARWIN)}
+procedure TfrmMain.AppDropFiles(Sender: TObject; const FileNames: array of String);
+var
+  AFileList: TStringList;
+begin
+  if Length(FileNames) = 0 then Exit;
+  AFileList := TStringList.Create;
+  try
+    AFileList.Add(FileNames[0]);
+    OnNSServiceOpenWithNewTab(AFileList);
+  finally
+    AFileList.Free;
+  end;
+end;
+
 procedure TfrmMain.OnNSServiceOpenWithNewTab( filenames:TStringList );
 begin
-  if Assigned(filenames) and (filenames.Count>0) then
-  begin
-    AddTab( nbRight, filenames[0] );
-    SetActiveFrame(fpRight);
-    ActiveFrame.SetFocus;
-  end;
+  if not Assigned(filenames) or (filenames.Count = 0) or (Length(filenames[0]) = 0) then Exit;
+  RestoreWindow;
+  Application.BringToFront;
+  AddTab(nbRight, filenames[0]);
+  SetActiveFrame(fpRight);
+  ActiveFrame.SetFocus;
 end;
 
 function TfrmMain.NSServiceMenuIsReady(): boolean;
