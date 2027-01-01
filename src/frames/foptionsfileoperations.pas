@@ -40,6 +40,7 @@ type
     cbDeleteReadOnlyConfirmation: TCheckBox;
     cbDropReadOnlyFlag: TCheckBox;
     cbProcessComments: TCheckBox;
+    cbProgressInTaskbar: TCheckBox;
     cbRenameSelOnlyName: TCheckBox;
     cbShowCopyTabSelectPanel: TCheckBox;
     cbSkipFileOpError: TCheckBox;
@@ -97,6 +98,9 @@ procedure TfrmOptionsFileOperations.Init;
 begin
   ParseLineToList(rsOptFileOperationsProgressKind, cbProgressKind.Items);
   ParseLineToList(rsOptTypeOfDuplicatedRename, cmbTypeOfDuplicatedRename.Items);
+  {$IFNDEF MSWINDOWS}
+  cbProgressInTaskbar.Visible := False;
+  {$ENDIF}
 end;
 
 procedure TfrmOptionsFileOperations.cbDeleteToTrashChange(Sender: TObject);
@@ -124,6 +128,7 @@ begin
   cbShowCopyTabSelectPanel.Checked := gShowCopyTabSelectPanel;
   cbDeleteToTrash.Checked          := gUseTrash;
   cbRenameSelOnlyName.Checked      := gRenameSelOnlyName;
+  cbProgressInTaskbar.Checked      := gProgInTaskbar;
 
   case gFileOperationsProgressKind of
     fopkSeparateWindow:           cbProgressKind.ItemIndex := 0;
@@ -157,6 +162,7 @@ begin
   gShowCopyTabSelectPanel := cbShowCopyTabSelectPanel.Checked;
   gUseTrash               := cbDeleteToTrash.Checked;
   gRenameSelOnlyName      := cbRenameSelOnlyName.Checked;
+  gProgInTaskbar          := cbProgressInTaskbar.Checked;
 
   case cbProgressKind.ItemIndex of
     0: gFileOperationsProgressKind := fopkSeparateWindow;

@@ -316,6 +316,7 @@ var
   gDriveInd,
   gDriveFreeSpace,
   gProgInMenuBar,
+  gProgInTaskbar,
   gPanelOfOp,
   gHorizontalFilePanels,
   gUpperCaseDriveLetter,
@@ -2070,6 +2071,7 @@ begin
   gDriveInd := False;
   gDriveFreeSpace := True;
   gProgInMenuBar := False;
+  gProgInTaskbar := False;
   gPanelOfOp := True;
   gShortFormatDriveInfo := True;
   gHorizontalFilePanels := False;
@@ -3027,6 +3029,7 @@ begin
       gDriveFreeSpace := GetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
       gDriveInd := GetValue(Node, 'DriveIndicator', gDriveInd);
       gProgInMenuBar := GetValue(Node, 'ProgressInMenuBar', gProgInMenuBar);
+      gProgInTaskbar := GetValue(Node, 'ProgressInTaskbar', gProgInTaskbar);
       gPanelOfOp := GetValue(Node, 'PanelOfOperationsInBackground', gPanelOfOp);
       gHorizontalFilePanels := GetValue(Node, 'HorizontalFilePanels', gHorizontalFilePanels);
       gShortFormatDriveInfo := GetValue(Node, 'ShortFormatDriveInfo', gShortFormatDriveInfo);
@@ -3763,6 +3766,7 @@ begin
     SetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
     SetValue(Node, 'DriveIndicator', gDriveInd);
     SetValue(Node, 'ProgressInMenuBar', gProgInMenuBar);
+    SetValue(Node, 'ProgressInTaskbar', gProgInTaskbar);
     SetValue(Node, 'PanelOfOperationsInBackground', gPanelOfOp);
     SetValue(Node, 'HorizontalFilePanels', gHorizontalFilePanels);
     SetValue(Node, 'ShortFormatDriveInfo', gShortFormatDriveInfo);
