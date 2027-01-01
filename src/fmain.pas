@@ -7489,17 +7489,27 @@ end;
 {$IF DEFINED(DARWIN)}
 procedure TfrmMain.AppDropFiles(Sender: TObject; const FileNames: array of String);
 var
+  AFileList: TStringList;
+begin
+  if Length(FileNames) = 0 then Exit;
+  AFileList := TStringList.Create;
+  try
+    AFileList.Add(FileNames[0]);
+    OnNSServiceOpenWithNewTab(AFileList);
+  finally
+    AFileList.Free;
+  end;
+end;
+
+procedure TfrmMain.OnNSServiceOpenWithNewTab( filenames:TStringList );
+var
   aPath, aDir, aFileName: String;
   AFileView: TFileView;
 begin
-  if Length(FileNames) = 0 then Exit;
-  aPath := ReplaceEnvVars(ReplaceTilde(FileNames[0]));
-  if Length(aPath) = 0 then Exit;
-  if not mbFileSystemEntryExists(aPath) then
-    aPath := GetDeepestExistingPath(aPath);
+  if not Assigned(filenames) or (filenames.Count = 0) then Exit;
+  aPath := filenames[0];
   if Length(aPath) = 0 then Exit;
 
-  DCDebug('AppDropFiles: ', aPath);
   RestoreWindow;
   Application.BringToFront;
 
@@ -7514,7 +7524,6 @@ begin
     aFileName := EmptyStr;
   end;
 
-  // Match OnNSServiceOpenWithNewTab(): open in a new tab in the right-side panel
   AddTab(nbRight, aDir);
   SetActiveFrame(fpRight);
   AFileView := ActiveFrame;
@@ -7523,16 +7532,6 @@ begin
     if Length(aFileName) > 0 then
       AFileView.SetCurrentPathInNewThread(aDir, aFileName);
     AFileView.SetFocus;
-  end;
-end;
-
-procedure TfrmMain.OnNSServiceOpenWithNewTab( filenames:TStringList );
-begin
-  if Assigned(filenames) and (filenames.Count>0) then
-  begin
-    AddTab( nbRight, filenames[0] );
-    SetActiveFrame(fpRight);
-    ActiveFrame.SetFocus;
   end;
 end;
 
