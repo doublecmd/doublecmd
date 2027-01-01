@@ -12,6 +12,8 @@
 {"hash":168408451,"name":"tfrmoptionsicons.cbiconsonbuttons.caption","sourcebytes":[83,104,111,119,32,105,99,111,110,115,32,111,110,32,98,117,116,116,111,110,115],"value":"Show icons on buttons"},
 {"hash":165512787,"name":"tfrmoptionsicons.cbiconsinmenus.caption","sourcebytes":[83,104,111,119,32,105,99,111,110,115,32,102,111,114,32,97,99,116,105,111,110,115,32,105,110,32,38,109,101,110,117,115],"value":"Show icons for actions in &menus"},
 {"hash":3464006,"name":"tfrmoptionsicons.cbiconsinmenussize.text","sourcebytes":[49,54,120,49,54],"value":"16x16"},
+{"hash":240358195,"name":"tfrmoptionsicons.lbltreeicons.caption","sourcebytes":[68,105,114,101,99,116,111,114,121,32,116,114,101,101,32,105,99,111,110,115],"value":"Directory tree icons"},
+{"hash":93390595,"name":"tfrmoptionsicons.lblpanelfoldericons.caption","sourcebytes":[70,105,108,101,32,112,97,110,101,108,32,102,111,108,100,101,114,32,105,99,111,110,115],"value":"File panel folder icons"},
 {"hash":6228496,"name":"tfrmoptionsicons.gbiconssize.caption","sourcebytes":[32,73,99,111,110,32,115,105,122,101,32],"value":" Icon size "},
 {"hash":120277386,"name":"tfrmoptionsicons.lblfilepanel.caption","sourcebytes":[70,105,108,101,32,112,97,110,101,108,58],"value":"File panel:"},
 {"hash":120406570,"name":"tfrmoptionsicons.lbldiskpanel.caption","sourcebytes":[68,105,115,107,32,112,97,110,101,108,58],"value":"Disk panel:"},

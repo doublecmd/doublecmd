@@ -1,8 +1,8 @@
 inherited frmOptionsIcons: TfrmOptionsIcons
-  Height = 590
+  Height = 722
   Width = 478
   HelpKeyword = '/configuration.html#ConfigIcons'
-  ClientHeight = 590
+  ClientHeight = 722
   ClientWidth = 478
   DesignLeft = 397
   DesignTop = 37
@@ -156,7 +156,7 @@ inherited frmOptionsIcons: TfrmOptionsIcons
     AnchorSideRight.Control = Owner
     AnchorSideRight.Side = asrBottom
     Left = 6
-    Height = 99
+    Height = 163
     Top = 482
     Width = 466
     Anchors = [akTop, akLeft, akRight]
@@ -165,7 +165,7 @@ inherited frmOptionsIcons: TfrmOptionsIcons
     Caption = 'Show icons'
     ChildSizing.LeftRightSpacing = 10
     ChildSizing.TopBottomSpacing = 8
-    ClientHeight = 74
+    ClientHeight = 138
     ClientWidth = 462
     TabOrder = 2
     object cbIconsOnButtons: TCheckBox
@@ -211,6 +211,58 @@ inherited frmOptionsIcons: TfrmOptionsIcons
       Style = csDropDownList
       TabOrder = 2
       Text = '16x16'
+    end
+    object lblTreeIcons: TLabel
+      AnchorSideLeft.Control = gbShowIcons
+      AnchorSideTop.Control = cmbTreeIcons
+      AnchorSideTop.Side = asrCenter
+      Left = 10
+      Height = 20
+      Top = 76
+      Width = 143
+      Caption = 'Directory tree icons'
+      FocusControl = cmbTreeIcons
+    end
+    object cmbTreeIcons: TComboBox
+      AnchorSideTop.Control = cbIconsInMenusSize
+      AnchorSideTop.Side = asrBottom
+      AnchorSideRight.Control = gbShowIcons
+      AnchorSideRight.Side = asrBottom
+      Left = 255
+      Height = 28
+      Top = 72
+      Width = 197
+      Anchors = [akTop, akRight]
+      BorderSpacing.Top = 6
+      ItemHeight = 20
+      Style = csDropDownList
+      TabOrder = 3
+    end
+    object lblPanelFolderIcons: TLabel
+      AnchorSideLeft.Control = gbShowIcons
+      AnchorSideTop.Control = cmbPanelFolderIcons
+      AnchorSideTop.Side = asrCenter
+      Left = 10
+      Height = 20
+      Top = 110
+      Width = 143
+      Caption = 'File panel folder icons'
+      FocusControl = cmbPanelFolderIcons
+    end
+    object cmbPanelFolderIcons: TComboBox
+      AnchorSideTop.Control = cmbTreeIcons
+      AnchorSideTop.Side = asrBottom
+      AnchorSideRight.Control = gbShowIcons
+      AnchorSideRight.Side = asrBottom
+      Left = 255
+      Height = 28
+      Top = 106
+      Width = 197
+      Anchors = [akTop, akRight]
+      BorderSpacing.Top = 6
+      ItemHeight = 20
+      Style = csDropDownList
+      TabOrder = 4
     end
   end
   object gbIconsSize: TGroupBox[3]
@@ -348,7 +400,7 @@ inherited frmOptionsIcons: TfrmOptionsIcons
     AnchorSideRight.Side = asrBottom
     Left = 6
     Height = 65
-    Top = 587
+    Top = 651
     Width = 466
     Anchors = [akTop, akLeft, akRight]
     AutoSize = True

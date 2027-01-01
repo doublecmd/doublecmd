@@ -74,11 +74,22 @@ type
   TfromWhatBitmapWasLoaded = (fwbwlNotLoaded, fwbwlIconThemeBitmap, fwbwlResourceFileExtracted, fwbwlGraphicFile, fwbwlGraphicFileNotSupportedByTC, fwbwlFileIconByExtension, fwbwlFiDefaultIconID);
   PTfromWhatBitmapWasLoaded = ^TfromWhatBitmapWasLoaded;
 
+  { TKnownFolderIcons }
+
+  TKnownFolderIcons = class(TImageList)
+  private
+    FFolderPaths: array of String;
+  public
+    procedure LoadIcons(AMode: TFolderIconMode; AColor: TColor);
+    function FolderIndex(const APath: String): Integer;
+  end;
+
   { TPixMapManager }
 
   TPixMapManager = class
   
   private
+    FPanelFolderIcons: TKnownFolderIcons;
     {en
        Maps file extension to index of bitmap (in FPixmapList) for this file extension.
     }
@@ -124,6 +135,7 @@ type
     }
     FExtToMimeIconName: TFPDataHashTable;
     FIconTheme: TIconTheme;
+    FSystemThemeInitialized: Boolean;
     FHomeFolder: String;
     {$ENDIF}
     {en
@@ -345,6 +357,10 @@ type
     function GetDefaultDriveIcon(IconSize : Integer; clBackColor : TColor) : Graphics.TBitmap;
     function GetArchiveIcon(IconSize: Integer; clBackColor : TColor) : Graphics.TBitmap;
     function GetFolderIcon(IconSize: Integer; clBackColor : TColor) : Graphics.TBitmap;
+    procedure UpdatePanelFolderIcons(AColor: TColor);
+    procedure DrawPanelIcon(constref ASource: IFileSource; AFile: TDisplayFile;
+                            Canvas: TCanvas; X, Y: Integer; Dimmed: Boolean = False);
+    function GetNativeFolderIcon(const APath: String; ASize: Integer): Graphics.TBitmap;
     {en
        Returns default icon for a file.
        For example default folder icon for folder, default executable icon for *.exe, etc.
@@ -1602,6 +1618,7 @@ var
   nodeList: TFPObjectList;
 {$ENDIF}
 begin
+  FPanelFolderIcons.Free;
   if Assigned(FPixmapList) then
   begin
     for I := 0 to FPixmapList.Count - 1 do
@@ -1671,6 +1688,7 @@ begin
     begin
       LoadMimeIconNames; // For use with GetMimeIcon
       FIconTheme.Load; // Load system icon theme.
+      FSystemThemeInitialized:= True;
       LoadLegacyPixmaps;
     end;
   {$ENDIF}
@@ -2804,6 +2822,196 @@ begin
       begin
         Result := StretchRetinaBitmap(Result, IconSize, clBackColor, True);
       end;
+  end;
+end;
+
+procedure TKnownFolderIcons.LoadIcons(AMode: TFolderIconMode; AColor: TColor);
+const
+  IconNames: array[TUserFolder] of String = ('user-desktop', 'folder-documents',
+    'folder-download', 'folder-music', 'folder-pictures', 'folder-videos');
+var
+  Folder: TUserFolder;
+  Home: String;
+  Bitmap: TBitmap;
+
+  procedure AddFolder(const APath, AIcon: String);
+  var
+    Icon: TBitmap;
+    Index: Integer;
+  begin
+    if APath = EmptyStr then Exit;
+    if gIconsExclude and IsInPathList(gIconsExcludeDirs, APath) then Exit;
+
+    if AMode = timSystem then
+      Icon:= PixMapManager.GetNativeFolderIcon(APath, Width)
+    else
+    try
+      Icon:= PixMapManager.GetThemeIcon(AIcon, Width, True);
+    except
+      on E: Exception do
+      begin
+        DCDebug(Format('Cannot load folder icon %s: %s', [AIcon, E.Message]));
+        Exit;
+      end;
+    end;
+    if Icon = nil then Exit;
+    try
+      Index:= Add(Icon, nil);
+      if Index < 1 then Exit;
+      SetLength(FFolderPaths, Index + 1);
+      FFolderPaths[Index]:= ExcludeTrailingPathDelimiter(APath);
+    finally
+      Icon.Free;
+    end;
+  end;
+
+begin
+  BeginUpdate;
+  try
+    Clear;
+    FFolderPaths:= nil;
+    Width:= gIconsSize;
+    Height:= gIconsSize;
+    Bitmap:= PixMapManager.GetFolderIcon(gIconsSize, AColor);
+    try
+      Add(Bitmap, nil);
+    finally
+      Bitmap.Free;
+    end;
+    if (AMode = timStandard) or (gShowIcons = sim_none) or (Count = 0) then Exit;
+
+    Home:= GetHomeDir;
+    AddFolder(Home, 'user-home');
+    for Folder in TUserFolder do
+      AddFolder(GetUserFolderPath(Folder), IconNames[Folder]);
+    {$IFDEF DARWIN}
+    AddFolder('/Applications', 'folder-applications');
+    AddFolder('/Applications/Utilities', 'folder-utilities');
+    AddFolder('/Library', 'folder-library');
+    AddFolder('/System', 'folder-system');
+    AddFolder('/Users', 'folder-users');
+    AddFolder('/Volumes', 'folder-volumes');
+    AddFolder('/Users/Shared', 'folder-shared');
+    if Home <> EmptyStr then
+    begin
+      Home:= IncludeTrailingPathDelimiter(Home);
+      AddFolder(Home + 'Applications', 'folder-applications');
+      AddFolder(Home + 'Library', 'folder-library');
+      AddFolder(Home + 'Public', 'folder-shared');
+    end;
+    {$ENDIF}
+  finally
+    EndUpdate;
+  end;
+end;
+
+
+function TKnownFolderIcons.FolderIndex(const APath: String): Integer;
+var
+  I: Integer;
+begin
+  Result:= 0;
+  for I:= 1 to High(FFolderPaths) do
+    if mbCompareFileNames(APath, FFolderPaths[I]) then Exit(I);
+end;
+
+procedure TPixMapManager.UpdatePanelFolderIcons(AColor: TColor);
+begin
+  if (gPanelFolderIconMode = timStandard) or (gShowIcons = sim_none) then
+    FreeAndNil(FPanelFolderIcons)
+  else begin
+    if not Assigned(FPanelFolderIcons) then
+      FPanelFolderIcons:= TKnownFolderIcons.Create(nil);
+    FPanelFolderIcons.LoadIcons(gPanelFolderIconMode, AColor);
+  end;
+end;
+
+procedure TPixMapManager.DrawPanelIcon(constref ASource: IFileSource; AFile: TDisplayFile;
+  Canvas: TCanvas; X, Y: Integer; Dimmed: Boolean);
+var
+  Index: Integer;
+  Bitmap: Graphics.TBitmap;
+begin
+  // Keep the original file icon intact so changing modes only needs a repaint.
+  if Assigned(FPanelFolderIcons) and AFile.FSFile.IsDirectory and
+     (AFile.FSFile.Name <> '..') and not AFile.FSFile.IsLink and
+     ASource.IsClass(TFileSystemFileSource) then
+  begin
+    Index:= FPanelFolderIcons.FolderIndex(AFile.FSFile.FullPath);
+    if Index > 0 then
+    begin
+      if not Dimmed then
+        FPanelFolderIcons.Draw(Canvas, X, Y, Index)
+      else begin
+        Bitmap:= Graphics.TBitmap.Create;
+        try
+          FPanelFolderIcons.GetBitmap(Index, Bitmap);
+          BitmapAlpha(Bitmap, 0.5);
+          Canvas.StretchDraw(Classes.Bounds(X, Y, gIconsSize, gIconsSize), Bitmap);
+        finally
+          Bitmap.Free;
+        end;
+      end;
+      Exit;
+    end;
+  end;
+  if Dimmed then
+    DrawBitmapAlpha(AFile, Canvas, X, Y)
+  else
+    DrawBitmap(AFile, Canvas, X, Y);
+end;
+
+function TPixMapManager.GetNativeFolderIcon(const APath: String; ASize: Integer): Graphics.TBitmap;
+{$IF DEFINED(MSWINDOWS)}
+var
+  Info: TSHFileInfoW;
+  Index: PtrInt;
+{$ELSEIF DEFINED(DARWIN)}
+var
+  Image: NSImage;
+{$ELSEIF DEFINED(XDG)}
+var
+  IconName: String;
+{$ENDIF}
+begin
+  Result:= nil;
+  try
+    {$IF DEFINED(MSWINDOWS)}
+    if SHGetFileInfoW(PWideChar(CeUtf8ToUtf16(APath)), 0, Info, SizeOf(Info),
+      SHGFI_SYSICONINDEX) = 0 then Exit;
+    Index:= Info.iIcon + SystemIconIndexStart;
+    {$IF DEFINED(LCLQT5)}
+    FPixmapsLock.Acquire;
+    try
+      Index:= CheckAddSystemIcon(Index);
+    finally
+      FPixmapsLock.Release;
+    end;
+    {$ENDIF}
+    Result:= GetBitmap(Index);
+    {$ELSEIF DEFINED(DARWIN)}
+    Image:= TDarwinFileUtil.getIconForFile(APath);
+    if Assigned(Image) then
+      Result:= TDarwinImageUtil.toBitmap(TDarwinImageUtil.getBestWithSize(Image, ASize));
+    {$ELSEIF DEFINED(XDG)}
+    IconName:= GioFileGetIcon(APath);
+    if IconName = EmptyStr then Exit;
+    FPixmapsLock.Acquire;
+    try
+      // The file panel may use standard icons while the tree uses the desktop theme.
+      if not FSystemThemeInitialized then
+      begin
+        FIconTheme.Load;
+        FSystemThemeInitialized:= True;
+      end;
+      Result:= LoadThemeIcon(FIconTheme, IconName, ASize);
+    finally
+      FPixmapsLock.Release;
+    end;
+    {$ENDIF}
+  except
+    on E: Exception do
+      DCDebug(Format('Cannot load folder icon for %s: %s', [APath, E.Message]));
   end;
 end;
 

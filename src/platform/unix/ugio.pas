@@ -112,6 +112,7 @@ var
 begin
   Result:= EmptyStr;
   if not HasGio then Exit;
+  // The default schema source is borrowed. Only the lookup result is owned.
   SchemaSource:= g_settings_schema_source_get_default();
   if Assigned(SchemaSource) then
   begin
@@ -129,9 +130,8 @@ begin
         end;
         g_object_unref(Settings);
       end;
-      g_object_unref(PGObject(SettingsSchema));
+      g_settings_schema_unref(SettingsSchema);
     end;
-    g_object_unref(PGObject(SchemaSource));
   end;
 end;
 

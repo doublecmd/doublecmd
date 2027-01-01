@@ -543,7 +543,7 @@ var
         Y:= aRect.Top + (iTextTop - aRect.Top - gIconsSize) div 2;
 
         // Draw icon for a file
-        PixMapManager.DrawBitmap(AFile, Canvas, X, Y);
+        PixMapManager.DrawPanelIcon(FThumbView.FileSource, AFile, Canvas, X, Y);
       end;
 
     // Draw overlay icon for a file if needed

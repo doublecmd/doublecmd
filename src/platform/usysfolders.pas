@@ -31,6 +31,12 @@ interface
 uses
   Classes, SysUtils;
 
+type
+  TUserFolder = (ufDesktop, ufDocuments, ufDownloads, ufMusic, ufPictures, ufVideos);
+
+function GetUserFolderPath(AFolder: TUserFolder): String;
+
+
 {en
    Get the user home directory
    @returns(The user home directory)
@@ -57,7 +63,7 @@ implementation
 uses
   DCOSUtils, DCStrUtils, DCConvertEncoding, LazUTF8
 {$IF DEFINED(MSWINDOWS)}
-  , Windows, ShlObj, DCWindows
+  , Windows, ShlObj, DCWindows, uShellFolder
 {$ENDIF}
 {$IF DEFINED(UNIX)}
   , BaseUnix, Unix, DCUnix
@@ -66,10 +72,58 @@ uses
   {$ELSEIF DEFINED(HAIKU)}
   , DCHaiku
   {$ELSE}
-  , uXdg
+  , uXdg, uGLib2
   {$ENDIF}
 {$ENDIF}
   ;
+
+function GetUserFolderPath(AFolder: TUserFolder): String;
+{$IF DEFINED(MSWINDOWS)}
+const
+  Folders: array[TUserFolder] of Integer = (CSIDL_DESKTOPDIRECTORY, CSIDL_PERSONAL,
+    0, CSIDL_MYMUSIC, CSIDL_MYPICTURES, CSIDL_MYVIDEO);
+var
+  FolderPath: array[0..MAX_PATH] of WideChar;
+begin
+  Result:= EmptyStr;
+  if AFolder = ufDownloads then
+  begin
+    if Win32MajorVersion > 5 then GetKnownFolderPath(FOLDERID_Downloads, Result);
+  end
+  else if Succeeded(SHGetFolderPathW(0, Folders[AFolder] or CSIDL_FLAG_DONT_VERIFY,
+    0, SHGFP_TYPE_CURRENT, @FolderPath[0])) then
+    Result:= UTF16ToUTF8(UnicodeString(FolderPath));
+{$ELSEIF DEFINED(DARWIN)}
+const
+  Folders: array[TUserFolder] of NSSearchPathDirectory = (NSDesktopDirectory,
+    NSDocumentDirectory, NSDownloadsDirectory, NSMusicDirectory, NSPicturesDirectory,
+    NSMoviesDirectory);
+var
+  Paths: NSArray;
+begin
+  Paths:= NSFileManager.defaultManager.URLsForDirectory_inDomains(Folders[AFolder], NSUserDomainMask);
+  if Paths.count > 0 then
+    Result:= NSURL(Paths.objectAtIndex(0)).path.UTF8String
+  else
+    Result:= EmptyStr;
+{$ELSEIF DEFINED(HAIKU)}
+begin
+  Result:= EmptyStr;
+{$ELSE}
+var
+  Directory: TGUserDirectory;
+begin
+  case AFolder of
+    ufDesktop: Directory:= G_USER_DIRECTORY_DESKTOP;
+    ufDocuments: Directory:= G_USER_DIRECTORY_DOCUMENTS;
+    ufDownloads: Directory:= G_USER_DIRECTORY_DOWNLOAD;
+    ufMusic: Directory:= G_USER_DIRECTORY_MUSIC;
+    ufPictures: Directory:= G_USER_DIRECTORY_PICTURES;
+    ufVideos: Directory:= G_USER_DIRECTORY_VIDEOS;
+  end;
+  Result:= SysToUTF8(g_get_user_special_dir(Directory));
+{$ENDIF}
+end;
 
 function GetHomeDir : String;
 begin
