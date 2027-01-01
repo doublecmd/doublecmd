@@ -48,8 +48,10 @@ type
     basePath: String;
     objectTypes: TObjectTypes;
     sortType: TFileSortType;
+    requestId: QWord;
     fileList: TStringList;
     callback: TUpdateFileListCallback;
+    destructor Destroy; override;
   end;
 
   { IKASPathEditMate }
@@ -65,6 +67,7 @@ type
     FMate: IKASPathEditMate;
     FKeyDown: Word;
     FBasePath: String;
+    FRequestId: QWord;
     FListBox: TListBox;
     FPanel: THintWindow;
     FAutoComplete: Boolean;
@@ -148,6 +151,12 @@ end;
 
 {$ENDIF}
 
+destructor TUpdateFileListParam.Destroy;
+begin
+  fileList.Free;
+  inherited Destroy;
+end;
+
 procedure Register;
 begin
   RegisterComponents('KASComponents', [TKASPathEdit]);
@@ -164,8 +173,12 @@ procedure TKASPathEdit.onUpdateFileList(const objParam: TObject);
 var
   param: TUpdateFileListParam absolute objParam;
 begin
+  if (param.requestId <> FRequestId) or not Visible or
+     (CompareFilenames(param.basePath, ExtractFilePath(Text)) <> 0) then Exit;
+
   FStringList.Free;
   FStringList:= param.fileList;
+  param.fileList:= nil;
   FBasePath:= param.basePath;
   doUpdateFileList(Text);
 end;
@@ -241,6 +254,7 @@ var
 
     param:= TUpdateFileListParam.Create;
     param.owner:= self;
+    param.requestId:= FRequestId;
     param.basePath:= BasePath;
     param.objectTypes:= FObjectTypes;
     param.sortType:= FFileSortType;
@@ -249,6 +263,8 @@ var
   end;
 
 begin
+  // Returning to a cached directory must invalidate an outstanding lookup too.
+  Inc(FRequestId);
   FListBox.Clear;
   if Pos(PathDelim, Path) = 0 then
     HideListBox
@@ -377,18 +393,21 @@ end;
 
 procedure TKASPathEdit.DoExit;
 begin
+  Inc(FRequestId);
   HideListBox;
   inherited DoExit;
 end;
 
 procedure TKASPathEdit.VisibleChanged;
 begin
+  Inc(FRequestId);
   FBasePath:= EmptyStr;
   inherited VisibleChanged;
 end;
 
 procedure TKASPathEdit.handleSpecialKeys( var Key: Word );
 begin
+  Inc(FRequestId);
   if isShowingListBox() then begin
     HideListBox;
     Key:= 0;
