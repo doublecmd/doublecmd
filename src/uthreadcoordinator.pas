@@ -433,36 +433,51 @@ var
   end;
 
   procedure run;
+  var
+    Worker: TBGThread;
   begin
+    // Execute removes the task, so never read task.thread afterwards.
+    Worker:= TBGThread(task.thread);
     if needNewThread then
-      task.thread.Start
+    begin
+      Worker.FreeOnTerminate:= True;
+      Worker.Start;
+    end
     else
-      TBGThread(task.thread).Execute;
+    begin
+      try
+        Worker.Execute;
+      finally
+        Worker.Free;
+      end;
+    end;
   end;
 
 begin
-  _lock.Acquire;
+  Accepted:= False;
   try
-    Accepted:= not _shuttingDown;
-    if Accepted then
-    begin
-      task.manager:= self;
-      _list.Add(task);
+    _lock.Acquire;
+    try
+      if _shuttingDown then Exit;
+      task.manager:= Self;
       if Assigned(task.owner) then
         task.owner.FreeNotification(Self);
       task.thread:= TBGThread.Create(task);
+      _list.Add(task);
+      Accepted:= True;
+    finally
+      _lock.Release;
     end;
   finally
-    _lock.Release;
+    if not Accepted then
+    begin
+      task.thread.Free;
+      if task.ownsData then task.data.Free;
+      task.Free;
+    end;
   end;
 
-  if Accepted then
-    run()
-  else
-  begin
-    if task.ownsData then task.data.Free;
-    task.Free;
-  end;
+  run();
 end;
 
 initialization
