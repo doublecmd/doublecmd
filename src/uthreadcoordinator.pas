@@ -92,6 +92,9 @@ type
   TBGThread = class( TThread )
   private
     _task: TBGTask;
+    _cancelled: LongInt;
+    function Cancelled: Boolean;
+    procedure Cancel;
   private
     procedure safeOnStartingUI;
     procedure safeOnFinishedUI;
@@ -268,16 +271,28 @@ begin
   _task:= task;
 end;
 
+// Terminate before the RTL enters Execute can skip its finally block
+// and leave a permanent registration. Cancel the work, not the thread.
+procedure TBGThread.Cancel;
+begin
+  InterlockedExchange(_cancelled, 1);
+end;
+
+function TBGThread.Cancelled: Boolean;
+begin
+  Result:= InterlockedCompareExchange(_cancelled, 0, 0) <> 0;
+end;
+
 procedure TBGThread.safeOnStartingUI;
 begin
   {
     the Owner might be destroyed while the callbacks are being synchronized to the Main Thread.
-    similarly, the thread may have already been terminated.
+    similarly, the work may already have been cancelled.
     therefore, it is necessary to check again after synchronization to the Main Thread.
     at this time, there is no risk of another thread releasing the Owner, because the LCL
     specification dictates that controls should only be released within the Main Thread.
   }
-  if self.Terminated then
+  if Cancelled then
     Exit;
 
   if Assigned(_task.onStartingUI) then
@@ -289,7 +304,7 @@ end;
 procedure TBGThread.safeOnFinishedUI;
 begin
   // see also: notes in TBGThread.safeOnStartingUI()
-  if self.Terminated then
+  if Cancelled then
     Exit;
 
   if Assigned(_task.onFinishedUI) then
@@ -301,18 +316,19 @@ end;
 procedure TBGThread.Execute;
 begin
   try
+    if Cancelled then Exit;
     if Assigned(_task.onStarting) then
       _task.onStarting()
     else
       TMTCoordinator.ui( @self.safeOnStartingUI );
 
-    if Terminated then Exit;
+    if Cancelled then Exit;
     if Assigned(_task.onExecute) then
       _task.onExecute()
     else if Assigned(_task.onExecuteWithData) then
       _task.onExecuteWithData( _task.data );
 
-    if self.Terminated then
+    if Cancelled then
       Exit;
 
     if Assigned(_task.onFinished) then
@@ -338,7 +354,7 @@ begin
       if task.owner = BGOwner then begin
         task.owner.RemoveFreeNotification( self );
         task.owner:= nil;
-        task.thread.Terminate;
+        TBGThread(task.thread).Cancel;
       end;
     end;
   finally
