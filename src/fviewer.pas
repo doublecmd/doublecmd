@@ -3667,14 +3667,18 @@ begin
       if bNewSearch then
         FLastSearchPos := 0
       else if FLastSearchPos < ViewerControl.FileSize - iSearchParameter then
-        FLastSearchPos := FLastSearchPos + iSearchParameter;
+        FLastSearchPos := FLastSearchPos + iSearchParameter
+      else if (not FFindDialog.chkHex.Checked) and (ViewerControl.Encoding = veCp932) and (FLastMatchLength > 0) then
+        FLastSearchPos := ViewerControl.FileSize;
     end
     else begin
       iSearchParameter:= IfThen(ViewerControl.Encoding in ViewerEncodingDoubleByte, 2, 1);
       if bNewSearch then
         FLastSearchPos := ViewerControl.FileSize - 1
       else if FLastSearchPos >= iSearchParameter then
-        FLastSearchPos := FLastSearchPos - iSearchParameter;
+        FLastSearchPos := FLastSearchPos - iSearchParameter
+      else if (not FFindDialog.chkHex.Checked) and (ViewerControl.Encoding = veCp932) and (FLastMatchLength > 0) then
+        FLastSearchPos := -1;
     end;
     bNewSearch := False;
 
@@ -3699,7 +3703,9 @@ begin
     end
     else begin
       // Using standard search algorithm if hex or case sensitive and multibyte
-      if FFindDialog.chkHex.Checked or (FFindDialog.cbCaseSens.Checked and (ViewerControl.Encoding in ViewerEncodingMultiByte)) then
+      // (except CP932, where raw byte matching can match starting on a trail byte)
+      if FFindDialog.chkHex.Checked or
+         (FFindDialog.cbCaseSens.Checked and (ViewerControl.Encoding in (ViewerEncodingMultiByte - [veCp932]))) then
       begin
         PAnsiAddr := PosMem(ViewerControl.GetDataAdr, ViewerControl.FileSize,
                             FLastSearchPos, sSearchTextA,
@@ -3725,7 +3731,7 @@ begin
         if bTextFound then FLastSearchPos := PAnsiAddr - ViewerControl.GetDataAdr;
       end
       // Using very slow search algorithm
-      else if (ViewerControl.Encoding in [veUtf32le, veUtf32be]) then
+      else if (ViewerControl.Encoding in [veUtf32le, veUtf32be, veCp932]) then
       begin
         PAdr := ViewerControl.FindUtf8Text(FLastSearchPos, sSearchTextU,
                                            FFindDialog.cbCaseSens.Checked,

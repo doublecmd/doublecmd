@@ -3197,6 +3197,62 @@ begin
   end;
 end;
 
+function IsCP932LeadByte(B: Byte): Boolean; inline;
+begin
+  Result := B in [$81..$9F, $E0..$FC];
+end;
+
+function IsCP932TrailByte(B: Byte): Boolean; inline;
+begin
+  Result := B in [$40..$7E, $80..$FC];
+end;
+
+function SafeCP932NextCharLen(P: PByte; aMaxBytes: PtrInt): Integer;
+begin
+  if (P = nil) or (aMaxBytes <= 0) then
+    Exit(0);
+  if (aMaxBytes >= 2) and IsCP932LeadByte(P[0]) and IsCP932TrailByte(P[1]) then
+    Result := 2
+  else
+    Result := 1;
+end;
+
+function SafeCP932AlignPos(const Data: PByte; aLowLimit, aHighLimit, aPosition: PtrInt;
+                           aAlignForward: Boolean): PtrInt;
+var
+  LeftPos: PtrInt;
+begin
+  if aPosition <= aLowLimit then
+    Exit(aLowLimit);
+  if aPosition >= aHighLimit then
+    Exit(aHighLimit);
+
+  Result := aPosition;
+  if not IsCP932TrailByte(Data[aPosition]) then
+    Exit;
+
+  // CP932 lead bytes overlap with trail bytes. Scan left to the first byte
+  // that cannot be a lead byte, so LeftPos is guaranteed to be a character boundary.
+  LeftPos := aPosition;
+  while (LeftPos > aLowLimit) and IsCP932LeadByte(Data[LeftPos - 1]) do
+    Dec(LeftPos);
+
+  if Odd(aPosition - LeftPos) then
+  begin
+    if aAlignForward then
+      Inc(Result)
+    else
+      Dec(Result);
+  end;
+end;
+
+function SafeCP932PrevCharLen(const Data: PByte; aLowLimit, aHighLimit, aPosition: PtrInt): Integer;
+begin
+  if (aPosition <= aLowLimit) or (aPosition > aHighLimit) then
+    Exit(0);
+  Result := aPosition - SafeCP932AlignPos(Data, aLowLimit, aHighLimit, aPosition - 1, False);
+end;
+
 function TViewerControl.GetNextCharAsAscii(const iPosition: PtrInt; out CharLenInBytes: Integer): Cardinal;
 var
   u1, u2: Word;
@@ -3316,8 +3372,18 @@ begin
       else
         CharLenInBytes := 0;
 
-    veCp932, // Unsupported variable-width encodings
-    veCp936, // TODO: Add cp932, cp936, cp949, cp950 encoding support
+    veCp932:
+      if (iPosition >= FLowLimit) and (iPosition < FHighLimit) then
+      begin
+        CharLenInBytes := SafeCP932NextCharLen(GetDataAdr + iPosition,
+                                               FHighLimit - iPosition);
+        if CharLenInBytes = 1 then
+          Result := PByte(GetDataAdr)[iPosition];
+      end
+      else
+        CharLenInBytes := 0;
+
+    veCp936, // TODO: Add cp936, cp949, cp950 encoding support
     veCp949,
     veCp950:
       if iPosition < FHighLimit then
@@ -3452,8 +3518,17 @@ begin
       else
         CharLenInBytes := 0;
 
-    veCp932, // Unsupported variable-width encodings
-    veCp936, // TODO: Add cp932, cp936, cp949, cp950 encoding support
+    veCp932:
+      if (iPosition > FLowLimit) and (iPosition <= FHighLimit) then
+      begin
+        CharLenInBytes := SafeCP932PrevCharLen(GetDataAdr, FLowLimit, FHighLimit, iPosition);
+        if CharLenInBytes = 1 then
+          Result := PByte(GetDataAdr)[iPosition - 1];
+      end
+      else
+        CharLenInBytes := 0;
+
+    veCp936, // TODO: Add cp936, cp949, cp950 encoding support
     veCp949,
     veCp950:
       if iPosition > FLowLimit then
@@ -3510,8 +3585,14 @@ begin
     veUtf32be, veUtf32le:
       CharLenInBytes := 4;
 
-    veCp932, // Unsupported variable-width encodings
-    veCp936, // TODO: Add cp932, cp936, cp949, cp950 encoding support
+    veCp932:
+      if (iPosition >= FLowLimit) and (iPosition < FHighLimit) then
+        CharLenInBytes := SafeCP932NextCharLen(GetDataAdr + iPosition,
+                                               FHighLimit - iPosition)
+      else
+        CharLenInBytes := 0;
+
+    veCp936, // TODO: Add cp936, cp949, cp950 encoding support
     veCp949,
     veCp950:
       CharLenInBytes := 1;
@@ -3596,6 +3677,8 @@ begin
       while (StartPos < aPosition) do
       begin
         GetNextCharAsAscii(StartPos, CharLenInBytes);
+        if CharLenInBytes = 0 then
+          Break;
         Inc(StartPos, CharLenInBytes);
         Inc(FVisibleOffset);
       end;
@@ -3867,8 +3950,10 @@ procedure TViewerControl.UpdateSelectionAndCaret;
       veUtf32be, veUtf32le:
         aPosition := ((aPosition - FLowLimit) and not 3) + FLowLimit;
 
-      veCp932, // Unsupported variable-width encodings
-      veCp936, // TODO: Add cp932, cp936, cp949, cp950 encoding support
+      veCp932:
+        aPosition := SafeCP932AlignPos(GetDataAdr, FLowLimit, FHighLimit, aPosition, not Backwards);
+
+      veCp936, // TODO: Add cp936, cp949, cp950 encoding support
       veCp949,
       veCp950:
         ;
@@ -3923,6 +4008,8 @@ var
     Result := False;
     for i := 0 to SearchTextLength-1 do
     begin
+      if pAdr >= FHighLimit then
+        Exit;
       curChr:=GetNextCharAsUtf8(pAdr,charLen);
       case bCaseSensitive of
        False: if UTF8UpperCase(curChr) <> UTF8UpperCase(sSearchChars[i]) then Exit;
@@ -3957,6 +4044,9 @@ begin
   if (pEndAddr < 0) or (pCurrentAddr < 0) or (pCurrentAddr > pEndAddr) then
     Exit;
 
+  if FEncoding = veCp932 then
+    pCurrentAddr := SafeCP932AlignPos(GetDataAdr, FLowLimit, FHighLimit, pCurrentAddr, not bSearchBackwards);
+
   while True do
   begin
     if (pCurrentAddr > pEndAddr) or (pCurrentAddr < 0) then
@@ -3971,13 +4061,22 @@ begin
     case bSearchBackwards of
       False:
       begin
-        GetNextCharAsUtf8(pCurrentAddr,charLen);
-        if charLen>0 then
-          pCurrentAddr:=pCurrentAddr+charLen
+        GetNextCharAsAscii(pCurrentAddr, charLen);
+        if charLen > 0 then
+          pCurrentAddr := pCurrentAddr + charLen
         else
           Inc(pCurrentAddr);
-       end;
-      True : Dec(pCurrentAddr);
+      end;
+      True:
+      begin
+        if pCurrentAddr <= FLowLimit then
+          Exit;
+        GetPrevCharAsAscii(pCurrentAddr, charLen);
+        if charLen > 0 then
+          pCurrentAddr := pCurrentAddr - charLen
+        else
+          Dec(pCurrentAddr);
+      end;
     end;
   end;
 end;
