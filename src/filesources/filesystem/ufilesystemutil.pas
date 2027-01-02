@@ -82,6 +82,9 @@ type
 {$IF DEFINED(UNIX)}
     FSkipAllSpecialFiles: Boolean;
 {$ENDIF}
+{$IF DEFINED(DARWIN)}
+    FSkipAllSourceFileError: Boolean;
+{$ENDIF}
     FSkipRenameError: Boolean;
     FSkipOpenForReadingError: Boolean;
     FSkipOpenForWritingError: Boolean;
@@ -132,6 +135,7 @@ type
     function ProcessDirectory(aNode: TFileTreeNode; AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
     function ProcessLink(aNode: TFileTreeNode; AbsoluteTargetFileName: String; ADescription: TDescription): Boolean;
     function ProcessFile(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
+    function PrepareSourceFile(SourceFile: TFile): Boolean;
 
     function TargetExists(aNode: TFileTreeNode; var AbsoluteTargetFileName: String)
                  : TFileSystemOperationTargetExistsResult;
@@ -191,7 +195,7 @@ uses
   , BaseUnix, Unix, DCUnix
 {$ENDIF}
 {$IFDEF DARWIN}
-  , DCDarwin
+  , DCDarwin, uDarwinMaterialize
 {$ENDIF}
 {$IFDEF MSWINDOWS}
   , LCLStrConsts
@@ -1540,6 +1544,145 @@ begin
   UpdateStatistics(FStatistics);
 end;
 
+function TFileSystemOperationHelper.PrepareSourceFile(SourceFile: TFile): Boolean;
+{$IFNDEF DARWIN}
+begin
+  Result := True;
+end;
+{$ELSE}
+const
+  PollInterval = 100;   // ms between progress/cancel checks
+  NoChangeRetries = 8;  // grace period when no presenter picks the file up (~2 s)
+var
+  Materializer: TDarwinFileMaterializer;
+  DeliveredBytes, SavedDoneBytes: Int64;
+  SavedBytesPerSecond: Int64;
+  SavedRemainingTime: TDateTime;
+  State: TFileMaterializeState;
+  AskResult: TFileSourceOperationUIAnswer;
+  RetryCount: Integer;
+  ErrMsg: String;
+  WaitStartTick, ElapsedMs: QWord;
+  Speed: Double;
+begin
+  Result := True;
+  // Only files whose content is provided lazily by another application
+  // (for example Windows App placeholders) need to be materialized first.
+  if not TDarwinFileMaterializer.IsPlaceholder(SourceFile.FullPath, DeliveredBytes) then
+    Exit;
+
+  SavedDoneBytes := FStatistics.CurrentFileDoneBytes;
+  SavedBytesPerSecond := FStatistics.BytesPerSecond;
+  SavedRemainingTime := FStatistics.RemainingTime;
+  RetryCount := 0;
+  try
+    repeat
+      ErrMsg := '';
+      Materializer := TDarwinFileMaterializer.Create(SourceFile.FullPath);
+      try
+        if not Materializer.Start then
+          Exit(True); // file is not a placeholder anymore
+
+        // Indeterminate progress while waiting for the source application.
+        FStatistics.CurrentFileDoneBytes := -1;
+        UpdateStatistics(FStatistics);
+
+        WaitStartTick := GetTickCount64;
+        State := fmsRunning;
+        while State = fmsRunning do
+        begin
+          CheckOperationState;
+          State := Materializer.Poll(DeliveredBytes);
+          if State = fmsRunning then
+          begin
+            if DeliveredBytes > 0 then
+            begin
+              FStatistics.CurrentFileDoneBytes := DeliveredBytes;
+              // Report delivery speed/ETA of the source application, because
+              // the regular statistics only do it when DoneBytes changes.
+              ElapsedMs := GetTickCount64 - WaitStartTick;
+              if ElapsedMs > 0 then
+              begin
+                Speed := (Double(DeliveredBytes) * 1000) / ElapsedMs;
+                FStatistics.BytesPerSecond := Trunc(Speed);
+                if (Speed > 0) and (DeliveredBytes < SourceFile.Size) then
+                  FStatistics.RemainingTime := (SourceFile.Size - DeliveredBytes) / Speed / SecsPerDay
+                else
+                  FStatistics.RemainingTime := 0;
+              end;
+            end
+            else
+            begin
+              FStatistics.CurrentFileDoneBytes := -1;
+              FStatistics.BytesPerSecond := 0;
+              FStatistics.RemainingTime := -1;
+            end;
+            UpdateStatistics(FStatistics);
+            Sleep(PollInterval);
+          end;
+        end;
+        ErrMsg := Materializer.ErrorMessage;
+      finally
+        Materializer.Free; // cancels and joins the coordinator thread if still running
+      end;
+
+      case State of
+        fmsDone:
+          Exit(True);
+
+        fmsNoChange:
+          begin
+            // Coordination finished but the file is still a placeholder:
+            // either no presenter (yet) or a legitimate sparse file.
+            Inc(RetryCount);
+            if RetryCount <= NoChangeRetries then
+              Sleep(250)
+            else
+            begin
+              AskResult := AskQuestion(
+                Format(rsMsgSourceFileNotDelivered, [WrapTextSimple(SourceFile.FullPath, 64)]),
+                rsMsgSourceFileNotDeliveredQuestion,
+                [fsourRetry, fsourSkip, fsourIgnore, fsourAbort], fsourRetry, fsourSkip);
+              case AskResult of
+                fsourRetry: RetryCount := 0;
+                fsourSkip: Exit(False);
+                fsourIgnore: Exit(True); // copy as is
+              else
+                AbortOperation;
+              end;
+            end;
+          end;
+
+        fmsFailed:
+          begin
+            if FSkipAllSourceFileError then
+              Exit(False);
+            AskResult := AskQuestion(
+              Format(rsMsgSourceFileDeliveryFailed, [WrapTextSimple(SourceFile.FullPath, 64), ErrMsg]),
+              '', [fsourRetry, fsourSkip, fsourSkipAll, fsourAbort], fsourRetry, fsourSkip);
+            case AskResult of
+              fsourRetry: ;
+              fsourSkip: Exit(False);
+              fsourSkipAll:
+                begin
+                  FSkipAllSourceFileError := True;
+                  Exit(False);
+                end;
+            else
+              AbortOperation;
+            end;
+          end;
+      end;
+    until False;
+  finally
+    FStatistics.CurrentFileDoneBytes := SavedDoneBytes;
+    FStatistics.BytesPerSecond := SavedBytesPerSecond;
+    FStatistics.RemainingTime := SavedRemainingTime;
+    UpdateStatistics(FStatistics);
+  end;
+end;
+{$ENDIF}
+
 function TFileSystemOperationHelper.ProcessFile(aNode: TFileTreeNode; AbsoluteTargetFileName: String): Boolean;
 var
   OldDoneBytes, OldTotalBytes: Int64; // for if there was an error
@@ -1602,13 +1745,16 @@ begin
         end;
 
         fsoterDeleted, fsoterNotExists:
-          Result := MoveOrCopy(aNode.TheFile, AbsoluteTargetFileName, fsohcmDefault);
+          if PrepareSourceFile(aNode.TheFile) then
+            Result := MoveOrCopy(aNode.TheFile, AbsoluteTargetFileName, fsohcmDefault);
 
         fsoterAddToTarget:
-          Result := MoveOrCopy(aNode.TheFile, AbsoluteTargetFileName, fsohcmAppend);
+          if PrepareSourceFile(aNode.TheFile) then
+            Result := MoveOrCopy(aNode.TheFile, AbsoluteTargetFileName, fsohcmAppend);
 
         fsoterResume:
-          Result := MoveOrCopy(aNode.TheFile, AbsoluteTargetFileName, fsohcmResume);
+          if PrepareSourceFile(aNode.TheFile) then
+            Result := MoveOrCopy(aNode.TheFile, AbsoluteTargetFileName, fsohcmResume);
 
         else
           raise Exception.Create('Invalid TargetExists result');
