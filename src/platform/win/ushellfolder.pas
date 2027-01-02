@@ -18,6 +18,7 @@ const
 
   SID_COMPUTER = '{9B174B35-40FF-11D2-A27E-00C04FC30871}';
   SCID_Capacity:      TSHColumnID = ( fmtid: SID_COMPUTER; pid: 3 );
+  SCID_FreeSpace:     TSHColumnID = ( fmtid: SID_COMPUTER; pid: 2 );
 
 const
   FOLDERID_AccountPictures: TGUID = '{008ca0b1-55b4-4c56-b8a8-4de4b299d3be}';
