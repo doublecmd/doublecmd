@@ -576,6 +576,7 @@ var
   Hash: String;
   Options: UInt32;
   Context: THashContext;
+  DeleteTry: Integer;
   bDeleteFile: Boolean = False;
 {$IFDEF LINUX}
   Sbfs: TStatFS;
@@ -1059,6 +1060,11 @@ begin
       if TargetFileStream.AutoSync then
         FCache.DirtyLimit:= TargetFileStream.DirtyLimit;
 {$ENDIF}
+      // Drop the data that is not written yet, otherwise closing a file on
+      // a network drive first sends all of it. If the file cannot be deleted
+      // after that, it is empty and does not look like a complete copy.
+      if bDeleteFile and (TotalBytesToRead > 0) then
+        FileTruncate(TargetFileStream.Handle, 0);
       FreeAndNil(TargetFileStream);
       if TotalBytesToRead > 0 then
       begin
@@ -1068,7 +1074,13 @@ begin
            (AskQuestion('', rsMsgDeletePartiallyCopied,
                         [fsourYes, fsourNo], fsourYes, fsourNo) = fsourYes) then
         begin
-          DeleteFileUAC(TargetFileName);
+          // A file on a network drive can be busy for a moment after closing
+          DeleteTry:= 0;
+          while not DeleteFileUAC(TargetFileName) and (DeleteTry < 20) do
+          begin
+            Inc(DeleteTry);
+            Sleep(100);
+          end;
         end;
       end;
       if Result and FVerify then begin
