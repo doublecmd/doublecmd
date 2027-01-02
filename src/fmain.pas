@@ -1078,6 +1078,9 @@ type
 
   TShellTreeView = class(ShellCtrls.TShellTreeView)
   protected
+    {$IFDEF DARWIN}
+    procedure Delete(Node: TTreeNode); override;
+    {$ENDIF}
     function CanExpand(Node: TTreeNode): Boolean; override;
     function ShellTreeViewSort(Node1, Node2: TTreeNode): Integer;
   end;
@@ -1103,6 +1106,16 @@ begin
 end;
 
 { TShellTreeView }
+
+{$IFDEF DARWIN}
+procedure TShellTreeView.Delete(Node: TTreeNode);
+begin
+  if (Images is TFolderImages) and (Node is TShellTreeNode) and
+     not (csDestroying in ComponentState) then
+    TFolderImages(Images).ForgetPath(TShellTreeNode(Node).FullFilename);
+  inherited Delete(Node);
+end;
+{$ENDIF}
 
 function TShellTreeView.CanExpand(Node: TTreeNode): Boolean;
 begin
@@ -4507,8 +4520,12 @@ procedure TfrmMain.ShellTreeViewAdvancedCustomDrawItem(Sender: TCustomTreeView;
   Node: TTreeNode; State: TCustomDrawState; Stage: TCustomDrawStage;
   var PaintImages, DefaultDraw: Boolean);
 begin
-  Node.ImageIndex:= 0;
-  Node.SelectedIndex:= 0;
+  if Stage <> cdPrePaint then Exit;
+  if (Sender.Images is TFolderImages) and (Node is TShellTreeNode) then
+    Node.ImageIndex:= TFolderImages(Sender.Images).IndexForPath(TShellTreeNode(Node).FullFilename)
+  else
+    Node.ImageIndex:= 0;
+  Node.SelectedIndex:= Node.ImageIndex;
 end;
 
 procedure TfrmMain.pnlLeftResize(Sender: TObject);
@@ -5248,11 +5265,6 @@ begin
       PopulateWithBaseFiles;
       CustomSort(@ShellTreeViewSort);
 
-      Images := TImageList.Create(Self);
-      Images.Width := gIconsSize;
-      Images.Height := gIconsSize;
-      Images.Add(PixMapManager.GetFolderIcon(gIconsSize, ShellTreeView.Color), nil);
-
       OnKeyDown := @ShellTreeViewKeyDown;
       OnMouseUp := @ShellTreeViewMouseUp;
       OnAdvancedCustomDrawItem := @ShellTreeViewAdvancedCustomDrawItem;
@@ -5272,6 +5284,8 @@ begin
       ShellTreeView.SelectionColor := CursorColor;
     end;
     FontOptionsToFont(gFonts[dcfMain], ShellTreeView.Font);
+    ShellTreeView.Images.Free;
+    ShellTreeView.Images:= TFolderImages.Create(ShellTreeView);
   end;
 end;
 

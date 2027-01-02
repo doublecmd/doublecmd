@@ -74,6 +74,26 @@ type
   TfromWhatBitmapWasLoaded = (fwbwlNotLoaded, fwbwlIconThemeBitmap, fwbwlResourceFileExtracted, fwbwlGraphicFile, fwbwlGraphicFileNotSupportedByTC, fwbwlFileIconByExtension, fwbwlFiDefaultIconID);
   PTfromWhatBitmapWasLoaded = ^TfromWhatBitmapWasLoaded;
 
+  TFolderImages = class(TImageList)
+  private
+    FIndexes: TStringHashListUtf8;
+    {$IFDEF DARWIN}
+    FPending: TStringList;
+    FFreeSlots: TFPList;
+    FWorker: TThread;
+    procedure StartLookup(Data: PtrInt);
+    procedure FinishLookup(Sender: TObject);
+    procedure ReleaseWorker(Data: PtrInt);
+    {$ENDIF}
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    function IndexForPath(const APath: String): Integer;
+    {$IFDEF DARWIN}
+    procedure ForgetPath(const APath: String);
+    {$ENDIF}
+  end;
+
   { TPixMapManager }
 
   TPixMapManager = class
@@ -130,6 +150,7 @@ type
        Maps theme icon name to index of bitmap (in FPixmapList) for this icon.
     }
     FThemePixmapsFileNames: TStringHashListUtf8;
+    FFolderIcons: TStringHashListUtf8;
     FDCIconTheme: TDCIconTheme;
     {$IF DEFINED(MSWINDOWS) and DEFINED(LCLQT5)}
     type
@@ -169,6 +190,7 @@ type
        Safe to call without a lock.
     }
     function CheckAddThemePixmap(const AIconName: String; AIconSize: Integer = 0) : PtrInt;
+    procedure LoadFolderIcons;
     {en
        Loads an icon from default theme (DCTheme) and adds it to storage.
     }
@@ -383,7 +405,7 @@ implementation
 uses
   GraphType, LCLIntf, LCLType, LCLProc, Forms, uGlobsPaths, WcxPlugin, uClassesEx,
   DCStrUtils, uDCUtils, uFileSystemFileSource, uReSample, uDebug, uFileSourceProperty,
-  IntfGraphics, DCOSUtils, DCClassesUtf8, LazUTF8, uGraphics, uHash, uSysFolders
+  IntfGraphics, DCOSUtils, DCClassesUtf8, LazUTF8, uGraphics, uHash, uSysFolders, DCXmlConfig, LazFileUtils
   {$IFDEF MSWINDOWS}
     , ActiveX, CommCtrl, ShellAPI, Windows, DCFileAttributes, uBitmap, uGdiPlus,
       DCConvertEncoding, uShlObjAdditional, uShellFolder, uMyWindows,
@@ -1175,11 +1197,20 @@ begin
   Result:= TDarwinImageUtil.toBitmap( image );
 end;
 
+function LoadFinderIcon(const APath: String; ASize: Integer): Graphics.TBitmap;
+var
+  Image: NSImage;
+begin
+  Result:= nil;
+  Image:= TDarwinFileUtil.getUniqueIcon(APath);
+  if Assigned(Image) then
+    Result:= TDarwinImageUtil.toBitmap(TDarwinImageUtil.getBestWithSize(Image, ASize));
+end;
+
 function TPixMapManager.CheckAddFileUniqueIcon(AFullPath: String;
   AIconSize: Integer): PtrInt;
 var
   fileIndex: PtrInt;
-  image: NSImage;
   bmpBitmap: Graphics.TBitmap;
   oldBmpBitmap: Graphics.TBitmap;
   key: String;
@@ -1196,12 +1227,8 @@ begin
     // This runs while the file list is built: an icon that cannot be
     // converted must not stop the whole listing, the file keeps its usual icon
     try
-      image:= TDarwinFileUtil.getUniqueIcon(AFullPath);
-      if image = nil then
-        Exit;
-
-      image:= TDarwinImageUtil.getBestWithSize( image, AIconSize );
-      bmpBitmap:= TDarwinImageUtil.toBitmap(image);
+      bmpBitmap:= LoadFinderIcon(AFullPath, AIconSize);
+      if not Assigned(bmpBitmap) then Exit;
 
       fileIndex := FPixmapsFileNames.Find(key);
       if fileIndex >= 0 then begin
@@ -1565,6 +1592,7 @@ begin
   FHomeFolder := IncludeTrailingBackslash(GetHomeDir);
   {$ENDIF}
 
+  FFolderIcons:= TStringHashListUtf8.Create(FileNameCaseSensitive);
   FThemePixmapsFileNames := TStringHashListUtf8.Create(True);
   CreateIconTheme;
 
@@ -1645,6 +1673,7 @@ begin
   {$ENDIF}
 
   DestroyIconTheme;
+  FreeAndNil(FFolderIcons);
   FreeAndNil(FThemePixmapsFileNames);
   FreeAndNil(FPixmapsLock);
 
@@ -1728,6 +1757,7 @@ begin
   if FiDirIconID = -1 then
   {$ENDIF}
   FiDirIconID:= AddDefaultThemePixmap('folder');
+  LoadFolderIcons;
   FiUpDirIconID:= CheckAddThemePixmap('go-up');
   {$IF DEFINED(MSWINDOWS) OR DEFINED(XDG)}
   FiArcIconID := -1;
@@ -2224,6 +2254,13 @@ begin
         Exit;
       end;
       {$ENDIF}
+    end;
+
+    if DirectAccess and (IconsMode <> sim_none) and (FFolderIcons.Count > 0) and
+       (IsDirectory or IsLinkToDirectory) then
+    begin
+      Result:= PtrInt(FFolderIcons[ExcludeTrailingPathDelimiter(FullPath)]) - 1;
+      if Result >= 0 then Exit;
     end;
 
     {$IF DEFINED(DARWIN)}
@@ -2815,6 +2852,214 @@ begin
     Result := FiExeIconID
   else
     Result := FiDefaultIconID;
+end;
+
+// Read once before starting the file view workers. Keep the original XML
+// entries so that a missing theme icon can become available on a later run.
+procedure TPixMapManager.LoadFolderIcons;
+var
+  Node: TXmlNode;
+  Path, Icon: String;
+  Bitmap: Graphics.TBitmap;
+begin
+  if not Assigned(gConfig) then Exit;
+  Node:= gConfig.FindNode(gConfig.RootNode, 'Icons/FolderIcons');
+  if not Assigned(Node) then Exit;
+  Node:= Node.FirstChild;
+  while Assigned(Node) do
+  begin
+    if Node.CompareName('Folder') = 0 then
+    begin
+      Path:= ExcludeTrailingPathDelimiter(gConfig.GetAttr(Node, 'Path', ''));
+      Icon:= gConfig.GetAttr(Node, 'Icon', '');
+      if (Path <> '') and FilenameIsAbsolute(Path) and (Icon <> '') and (ExtractFileName(Icon) = Icon) then
+      try
+        Bitmap:= FDCIconTheme.LoadThemeIcon(Icon, gIconsSize, True);
+        if Assigned(Bitmap) then
+          FFolderIcons[Path]:= Pointer(FPixmapList.Add(Bitmap) + 1);
+      except
+        on E: Exception do DCDebug('Cannot load folder icon ' + Icon + ': ' + E.Message);
+      end;
+    end;
+    Node:= Node.NextSibling;
+  end;
+end;
+
+{$IFDEF DARWIN}
+type
+  // Only paths cross the thread boundary. A tree node can disappear while
+  // Finder is resolving its icon.
+  TFolderIconThread = class(TThread)
+    Paths: TStringList;
+    Size: Integer;
+    procedure Execute; override;
+    destructor Destroy; override;
+  end;
+
+procedure TFolderIconThread.Execute;
+var
+  I: Integer;
+  Pool: NSAutoreleasePool;
+begin
+  Pool:= NSAutoreleasePool.alloc.init;
+  try
+    for I:= 0 to Paths.Count - 1 do
+    begin
+      if Terminated then Break;
+      try
+        Paths.Objects[I]:= LoadFinderIcon(Paths[I], Size);
+      except
+        on E: Exception do DCDebug('Cannot load folder icon: ' + E.Message);
+      end;
+    end;
+  finally
+    Pool.release;
+  end;
+end;
+
+destructor TFolderIconThread.Destroy;
+begin
+  inherited Destroy;
+  Paths.Free;
+end;
+
+procedure TFolderImages.StartLookup(Data: PtrInt);
+var
+  Worker: TFolderIconThread;
+begin
+  if FPending.Count = 0 then
+  begin
+    FreeAndNil(FPending);
+    Exit;
+  end;
+  Worker:= TFolderIconThread.Create(True);
+  Worker.Paths:= FPending;
+  FPending:= nil;
+  Worker.Size:= Width;
+  Worker.OnTerminate:= @FinishLookup;
+  FWorker:= Worker;
+  Worker.Start;
+end;
+
+procedure TFolderImages.FinishLookup(Sender: TObject);
+var
+  I, Index: Integer;
+  Paths: TStringList;
+  Bitmap: Graphics.TBitmap;
+begin
+  if FWorker = nil then Exit;
+  Paths:= TFolderIconThread(Sender).Paths;
+  BeginUpdate;
+  try
+    for I:= 0 to Paths.Count - 1 do
+    begin
+      Bitmap:= Graphics.TBitmap(Paths.Objects[I]);
+      if (Bitmap = nil) or (FIndexes.Find(Paths[I]) < 0) then Continue;
+      if Assigned(FPending) and (FPending.IndexOf(Paths[I]) >= 0) then Continue;
+      if FFreeSlots.Count = 0 then
+        Index:= Add(Bitmap, nil)
+      else begin
+        Index:= PtrInt(FFreeSlots.Last);
+        FFreeSlots.Delete(FFreeSlots.Count - 1);
+        Replace(Index, Bitmap, nil);
+      end;
+      FIndexes[Paths[I]]:= Pointer(PtrInt(Index));
+    end;
+  finally
+    EndUpdate;
+    // OnTerminate is synchronized. Join the worker after the callback returns.
+    Application.QueueAsyncCall(@ReleaseWorker, 0);
+  end;
+end;
+
+procedure TFolderImages.ForgetPath(const APath: String);
+var
+  I: Integer;
+begin
+  if (FIndexes.Count = 0) or Assigned(PixMapManager.FFolderIcons[APath]) then Exit;
+  I:= FIndexes.Find(APath);
+  if I < 0 then Exit;
+  if Assigned(FIndexes.List[I]^.Data) then FFreeSlots.Add(FIndexes.List[I]^.Data);
+  FIndexes.Remove(I);
+  if Assigned(FPending) then
+  begin
+    I:= FPending.IndexOf(APath);
+    if I >= 0 then FPending.Delete(I);
+  end;
+end;
+
+procedure TFolderImages.ReleaseWorker(Data: PtrInt);
+begin
+  FreeAndNil(FWorker);
+  if Assigned(FPending) then StartLookup(0);
+end;
+{$ENDIF}
+
+constructor TFolderImages.Create(AOwner: TComponent);
+var
+  I: Integer;
+  Bitmap: Graphics.TBitmap;
+  Item: PStringHashItem;
+begin
+  inherited Create(AOwner);
+  Width:= gIconsSize;
+  Height:= gIconsSize;
+  FIndexes:= TStringHashListUtf8.Create(FileNameCaseSensitive);
+  {$IFDEF DARWIN}
+  FFreeSlots:= TFPList.Create;
+  {$ENDIF}
+  Bitmap:= PixMapManager.GetFolderIcon(Width, clNone);
+  try
+    Add(Bitmap, nil);
+  finally
+    Bitmap.Free;
+  end;
+  if gShowIcons = sim_none then Exit;
+  for I:= 0 to PixMapManager.FFolderIcons.Count - 1 do
+  begin
+    Item:= PixMapManager.FFolderIcons.List[I];
+    Bitmap:= PixMapManager.GetBitmap(PtrInt(Item^.Data) - 1);
+    try
+      FIndexes[Item^.Key]:= Pointer(PtrInt(Add(Bitmap, nil)));
+    finally
+      Bitmap.Free;
+    end;
+  end;
+end;
+
+destructor TFolderImages.Destroy;
+begin
+  {$IFDEF DARWIN}
+  Application.RemoveAsyncCalls(Self);
+  FreeAndNil(FWorker);
+  FPending.Free;
+  FFreeSlots.Free;
+  {$ENDIF}
+  FIndexes.Free;
+  inherited Destroy;
+end;
+
+function TFolderImages.IndexForPath(const APath: String): Integer;
+var
+  I: Integer;
+begin
+  Result:= 0;
+  if (gShowIcons = sim_none) or
+     (gIconsExclude and IsInPathList(gIconsExcludeDirs, ExtractFilePath(APath))) then Exit;
+  I:= FIndexes.Find(APath);
+  if I >= 0 then Exit(PtrInt(FIndexes.List[I]^.Data));
+  {$IFDEF DARWIN}
+  if gShowIcons <> sim_all_and_exe then Exit;
+  // Coalesce visible nodes into one batch and cache negative results too.
+  FIndexes.Add(APath, nil);
+  if not Assigned(FPending) then
+  begin
+    FPending:= TStringList.Create(True);
+    FPending.CaseSensitive:= FileNameCaseSensitive;
+    if not Assigned(FWorker) then Application.QueueAsyncCall(@StartLookup, 0);
+  end;
+  FPending.Add(APath);
+  {$ENDIF}
 end;
 
 procedure LoadPixMapManager;
