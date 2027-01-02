@@ -260,15 +260,23 @@ begin
   FreeAndNil( _watcher );
 end;
 
-procedure TiCloudDriveWatcher.tryDestroyWatcher( data: PtrInt );
+procedure TiCloudDriveWatcher.tryDestroyWatcher(data: PtrInt);
+var
+  retired: TSimpleDarwinFSWatcher;
 begin
   _lockObject.Acquire;
   try
-    if _watcherItems.Count = 0 then
-      destroyWatcher;
+    if (_watcherItems.Count <> 0) or (_watcher = nil) then Exit;
+    retired:= _watcher;
+    _watcher:= nil;
   finally
     _lockObject.Release;
   end;
+
+  // A callback may be waiting for _lockObject. A new subscriber can
+  // install a replacement while the old thread finishes.
+  retired.stop;
+  retired.Free;
 end;
 
 function TiCloudDriveWatcher.findWatch(const path: String; const event: TFSWatcherEvent): Integer;
@@ -327,6 +335,9 @@ begin
 
   _lockObject.Acquire;
   try
+    // Events from a retired watcher must not reach a new subscription.
+    if not Assigned(_watcher) then Exit;
+    if (GetCurrentThreadID <> MainThreadID) and (_watcher <> TThread.CurrentThread) then Exit;
     for item in _watcherItems do begin
       if virtualPath = item.path then begin
         if not Application.Terminated then begin
