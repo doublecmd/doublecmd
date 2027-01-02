@@ -18,6 +18,12 @@ if [[ "$CPU_TARGET" == *"64" ]] && [ ! -f "/etc/debian_version" ]
        LIB_SUFFIX=
 fi
 
+# Read version number for AppImage desktop metadata
+DC_MAJOR=$(grep 'MajorVersionNr' src/doublecmd.lpi | grep -o '[0-9.]\+')
+DC_MINOR=$(grep 'MinorVersionNr' src/doublecmd.lpi | grep -o '[0-9.]\+' || echo 0)
+DC_MICRO=$(grep 'RevisionNr' src/doublecmd.lpi | grep -o '[0-9.]\+' || echo 0)
+DC_VERSION=$DC_MAJOR.$DC_MINOR.$DC_MICRO
+
 # Parse input parameters
 CKNAME=$(basename "$0")
 args=$(getopt -n $CKNAME -o P:,I: -l portable-prefix:,install-prefix:,default -- "$@")
@@ -158,7 +164,10 @@ if [ -z $CK_PORTABLE ]
     install -d $DC_INSTALL_PREFIX/usr/share/icons/hicolor/scalable/apps
     ln -sf  ../lib$LIB_SUFFIX/doublecmd/doublecmd $DC_INSTALL_PREFIX/usr/bin/doublecmd
     install -m 644 doublecmd.png $DC_INSTALL_PREFIX/usr/share/pixmaps/doublecmd.png
-    install -m 644 install/linux/doublecmd.desktop $USR_SHARE/applications/doublecmd.desktop
+    sed -e "s/^X-AppImage-Version=.*/X-AppImage-Version=$DC_VERSION/" \
+        -e "s/^X-AppImage-Arch=.*/X-AppImage-Arch=$CPU_TARGET/" \
+        install/linux/doublecmd.desktop > $USR_SHARE/applications/doublecmd.desktop
+    chmod 644 $USR_SHARE/applications/doublecmd.desktop
     ln -sf ../../../../doublecmd/pixmaps/mainicon/alt/dcfinal.svg \
            $USR_SHARE/icons/hicolor/scalable/apps/doublecmd.svg
     install -d $DC_INSTALL_PREFIX/usr/share/polkit-1/actions
