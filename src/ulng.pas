@@ -37,6 +37,9 @@ resourcestring
   rsMsgErrRename = 'Cannot rename file %s to %s';
   rsMsgErrCannotMoveFile = 'Cannot move file %s';
   rsMsgErrCannotCopyFile = 'Cannot copy file %s to %s';
+  rsMsgSourceFileNotDelivered = 'The content of "%s" has not been delivered by its source application yet.';
+  rsMsgSourceFileNotDeliveredQuestion = 'It may still be transferring, or it may be a sparse file. Retry to wait for it, Skip, Ignore to copy it as is, or Abort.';
+  rsMsgSourceFileDeliveryFailed = 'Cannot get the contents of "%s": %s';
   rsMsgFileExistsOverwrite = 'Overwrite:';
   rsMsgFileExistsWithFile = 'With file:';
   rsMsgFileExistsFileInfo = '%s bytes, %s';

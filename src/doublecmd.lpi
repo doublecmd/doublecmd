@@ -2167,6 +2167,11 @@ end;"/>
         <UnitName Value="uDarwinClipboard"/>
       </Unit>
       <Unit>
+        <Filename Value="platform\unix\darwin\udarwinmaterialize.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uDarwinMaterialize"/>
+      </Unit>
+      <Unit>
         <Filename Value="platform\unix\darwin\udarwinfileproperty.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="uDarwinFileProperty"/>
