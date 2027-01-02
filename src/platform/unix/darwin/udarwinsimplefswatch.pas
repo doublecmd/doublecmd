@@ -18,6 +18,8 @@ type
   private
     _monitor: TDarwinFSWatcher;
     _callback: TDarwinFSWatchCallBack;
+    _event: TDarwinFSWatchEvent;
+    procedure deliver;
   protected
     procedure Execute; override;
     procedure handleEvent( event:TDarwinFSWatchEvent );
@@ -40,11 +42,24 @@ end;
 
 procedure TSimpleDarwinFSWatcher.handleEvent( event:TDarwinFSWatchEvent );
 begin
-  _callback( event );
+  // The owner can stop us from the UI thread with its observer lock
+  // held. Dispatch on that thread and keep the borrowed event alive.
+  _event:= event;
+  try
+    Synchronize(deliver);
+  finally
+    _event:= nil;
+  end;
+end;
+
+procedure TSimpleDarwinFSWatcher.deliver;
+begin
+  if not Terminated then _callback(_event);
 end;
 
 procedure TSimpleDarwinFSWatcher.stop();
 begin
+  Terminate;
   _monitor.terminate();
 end;
 
@@ -52,7 +67,7 @@ constructor TSimpleDarwinFSWatcher.Create(
   const path:String;
   const callback:TDarwinFSWatchCallBack );
 begin
-  Inherited Create( false );
+  inherited Create(True);
   _callback:= callback;
   _monitor:= TDarwinFSWatcher.create( handleEvent );
   _monitor.addPath( path );
@@ -60,8 +75,9 @@ end;
 
 destructor TSimpleDarwinFSWatcher.Destroy;
 begin
-  FreeAndNil( _monitor );
-  inherited;
+  if Assigned(_monitor) then stop;
+  inherited Destroy; // join before freeing the callback target
+  FreeAndNil(_monitor);
 end;
 
 end.
