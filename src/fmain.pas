@@ -805,6 +805,7 @@ type
     procedure HideTrayIconDelayed(Data: PtrInt);
 
     procedure PopupDragDropMenu(var DropParams: TDropParams);
+    function ReadyToQuit: Boolean;
     procedure CloseNotebook(ANotebook: TFileViewNotebook);
 
     procedure DriveListDriveSelected(Sender: TObject; ADriveIndex: Integer;
@@ -1912,37 +1913,25 @@ begin
   DCDebug('Main form destroyed');
 end;
 
-procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: boolean);
-  function allTabsCanClose: Boolean;
-  begin
-    nbLeft.CloseQuery(Application, Result);
-    if NOT Result then
-      Exit;
-    nbRight.CloseQuery(Application, Result);
-  end;
+function TfrmMain.ReadyToQuit: Boolean;
+begin
+  if (OperationsManager.OperationsCount > 0) or BGManager.HasTasks then Exit(False);
+  nbLeft.CloseQuery(Application, Result);
+  if Result then nbRight.CloseQuery(Application, Result);
+end;
 
+procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: boolean);
 var
   Index: Integer;
   AForm: TfrmEditor;
 begin
-  if OperationsManager.OperationsCount > 0 then
-  begin
-    CanClose := MessageDlg(rsMsgFileOperationsActive,
-      rsMsgFileOperationsActiveLong + LineEnding + rsMsgConfirmQuit,
-      mtConfirmation, [mbYes, mbNo], 0, mbNo) = mrYes;
-  end
-  else if NOT allTabsCanClose then
-  begin
-    CanClose:= False;
-    msgWarning(nil, rsMsgFileOperationsActiveLong);
-  end
+  CanClose:= ReadyToQuit;
+  if not CanClose then
+    msgWarning(nil, rsMsgFileOperationsActiveLong)
   else if gConfirmQuit then
   begin
     CanClose := MessageDlg('', rsMsgConfirmQuit,
                            mtConfirmation, [mbYes, mbNo], 0, mbNo) = mrYes;
-  end
-  else begin
-    CanClose := True;
   end;
 
   if CanClose then
@@ -2564,6 +2553,14 @@ begin
   // Process all queued asynchronous events before closing
   // (frmMainAfterShow, nbPageAfterMouseDown, etc.).
   Application.ProcessMessages;
+
+  // A dialog or a queued event may have started work after FormCloseQuery.
+  if not ReadyToQuit or not BGManager.TryBeginShutdown then
+  begin
+    CloseAction:= caNone;
+    msgWarning(nil, rsMsgFileOperationsActiveLong);
+    Exit;
+  end;
 
   if tb_close_duplicate_when_closing in gDirTabOptions then
   begin
@@ -5564,6 +5561,7 @@ begin
           (iPageIndex < ANoteBook.PageCount)) then
     Exit;
 
+  UserAnswer:= mmrNone;
   page:= ANoteBook.Page[iPageIndex];
   page.CloseQuery(self, CanClose);
   if NOT CanClose then
@@ -5593,7 +5591,8 @@ begin
        Exit(1);
   end;
   QuickViewClose;
-  ANoteBook.RemovePage(iPageIndex);
+  iPageIndex:= ANoteBook.IndexOf(page);
+  if (iPageIndex < 0) or not ANoteBook.RemovePage(iPageIndex) then Exit(1);
 
   if UserAnswer=mmrAll then Result:=3 else Result:= 0;
 end;
@@ -5742,6 +5741,7 @@ procedure TfrmMain.LoadTheseTabsWithThisConfig(Config: TXmlConfig; ABranch:strin
 var
   sSourceSectionName: string;
   CheckNode: TXmlNode;
+  CanReplace: Boolean;
 begin
   if Destination<>tclNone then
   begin
@@ -5757,6 +5757,20 @@ begin
     case Source of
       tclLeft: sSourceSectionName := 'Left';
       tclRight: sSourceSectionName := 'Right';
+    end;
+
+    // A saved tab set can replace both notebooks without calling RemovePage.
+    if (Destination in [tclLeft, tclBoth]) and not (DestinationToKeep in [tclLeft, tclBoth])
+       and not (tfadLeft in TabsAlreadyDestroyedFlags) then
+    begin
+      LeftTabs.CloseQuery(Self, CanReplace);
+      if not CanReplace then Exit;
+    end;
+    if (Destination in [tclRight, tclBoth]) and not (DestinationToKeep in [tclRight, tclBoth])
+       and not (tfadRight in TabsAlreadyDestroyedFlags) then
+    begin
+      RightTabs.CloseQuery(Self, CanReplace);
+      if not CanReplace then Exit;
     end;
 
     // 3. Actual load infos from config file.
