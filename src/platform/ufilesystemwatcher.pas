@@ -314,6 +314,8 @@ begin
   end;
 end;
 
+// On macOS the last removal queues an empty path set. Keep the idle
+// run loop until finalization rather than joining it under the shared lock.
 class procedure TFileSystemWatcher.RemoveWatch(aWatchPath: String;
                                                aWatcherEvent: TFSWatcherEvent);
 begin
@@ -322,8 +324,10 @@ begin
     if Assigned(FileSystemWatcher) then
     begin
       FileSystemWatcher.RemoveWatch(aWatchPath, aWatcherEvent);
+      {$IFNDEF DARWIN}
       if FileSystemWatcher.WatchersCount = 0 then
         DestroyFileSystemWatcher;
+      {$ENDIF}
     end;
   finally
     FileSystemWatcherLock.Release;
@@ -337,8 +341,10 @@ begin
     if Assigned(FileSystemWatcher) then
     begin
       FileSystemWatcher.RemoveWatch(aWatcherEvent);
+      {$IFNDEF DARWIN}
       if FileSystemWatcher.WatchersCount = 0 then
         DestroyFileSystemWatcher;
+      {$ENDIF}
     end;
   finally
     FileSystemWatcherLock.Release;

@@ -31,38 +31,9 @@
    5. CFRunLoop is used in TDarwinFSWatcher. because Currently, on Aarch64,
       Free Pascal is incompatible with DispatchQueue, which leads to crashes.
       it seems to be related to Blocks and ARC.
-   6. synchronization mechanism
-   (1) with FSEvent, file monitoring events are generated and consumed in single
-       threaded, no synchronization is required.
-   (2) watch paths changes may involve multiple threads, which inherently
-       necessitates synchronization
-   (3) synchronization is also required between the above two operations.
-       therefore, the synchronization within DarwinFSWatch is heterogeneous,
-       as it does not originate from a single event source.
-   (4) the most suitable synchronization mechanism for this purpose is, in fact,
-       the equivalent of `pthread_mutex_t` combined with `pthread_cond_wait`.
-       however, Free Pascal lacks an equivalent, so DarwinFSWatch originally
-       employed a combination of `TCriticalSection` and `TEventObject` to
-       simulate the requirement.
-       while this generally achieves synchronization, it inherently carries risks
-       in extreme scenarios.
-   (5) given that DarwinFSWatch is used exclusively on macOS, there is no need
-       for cross-platform support. therefore, in addition to RTL and POSIX,
-       one might also consider Cocoa. within Cocoa, `NSCondition` is arguably
-       the best choice; it is not only equivalent to a combination of
-       `pthread_mutex_t` and `pthread_cond_wait`, but also encapsulates these
-       primitives, thereby simplifying operations.
-       as for `NSConditionLock`, which appears simpler on the surface, it is not
-       actually suitable for a proper application; its design even makes it
-       difficult — if not impossible — to gracefully notify relevant threads to exit.
-   (6) initially, both file events (RunLoop) and path changes were handled
-       within the Watcher thread, but this approach has its flaws.
-       because a RunLoop is blocking, it is necessary to switch between
-       `RunLoopRun` and `Lock.wait` depending on the circumstances;
-       however, this switching process carries potential risks in extreme scenarios.
-       now, an additional thread has been introduced specifically for handling
-       path changes (see `pathsMonitorExecute`), while the Watcher thread is
-       dedicated to `RunLoopRun` (see `runLoopExecute`).
+   6. Only the run loop thread owns the FSEvent stream. Callers publish
+      paths under a short lock and signal a persistent run loop source.
+      The source also keeps an empty watcher asleep until the next change.
 }
 
 unit uDarwinFSWatch;
@@ -84,10 +55,6 @@ type TDarwinFSWatchEventCategory = (
   ecDropabled );
 
 type TDarwinFSWatchEventCategories = set of TDarwinFSWatchEventCategory;
-
-type TDarwinFSWatchState = (
-  stateInitializing, stateRunning, stateTerminated,
-  statePathChanged, stateStreamUpdated );
 
 type TInternalEvent = class
 private
@@ -151,38 +118,32 @@ type
 
  TDarwinFSWatcher = class
 private
-  _watchPaths: NSMutableArray;            // *** needs to be protected ***
-  _watchRealPaths: NSMutableArray;        // only one thread access
-  _streamPaths: NSArray;                  // only one thread access
+  // Protected by _lock. Never start or stop a stream under this lock.
+  _lock: NSLock;
+  _watchPaths: NSMutableArray;
+  _watchRealPaths: NSMutableArray;
+  _watchSubtree: Boolean;
+  _stopping: Boolean;
+  _runLoop: CFRunLoopRef;
+  _wakeSource: CFRunLoopSourceRef;
 
-  _callback: TDarwinFSWatchCallBack;      // immutable
-  _latency: Integer;                      // immutable
-  _stream: FSEventStreamRef;              // *** needs to be protected ***
-  _streamContext: FSEventStreamContext;   // immutable
-  _lastEventId: FSEventStreamEventId;     // only one thread access
+  // Only the watcher thread reads or writes these.
+  _stream: FSEventStreamRef;
+  _streamPaths: NSArray;
+  _streamContext: FSEventStreamContext;
+  _lastEventId: FSEventStreamEventId;
 
-  _runLoop: CFRunLoopRef;                 // immutable
-  _watcherThread: TThread;                // immutable
-  _pathsMonitorThread: TThread;           // immutable
-
-  _condition: NSCondition;                // immutable
-  _state: TDarwinFSWatchState;            // *** needs to be protected ***
-public
-  watchSubtree: Boolean;
-private
-  procedure runLoopExecute;
-  procedure pathsMonitorExecute;
-
+  _callback: TDarwinFSWatchCallBack;
+  _latency: Integer;
+  procedure wakeLocked;
+  function updateStream(const paths: NSArray): Boolean;
+  procedure closeStream;
+  procedure setWatchSubtree(value: Boolean);
   procedure handleEvents( const originalSession:TDarwinFSWatchEventSession );
   procedure doCallback( const watchPath:String; const internalEvent:TInternalEvent );
 
-  procedure updateStream;
-  procedure closeStream(const stream: FSEventStreamRef);
-
-  procedure waitingForPathsChange;
-  procedure waitingForStreamUpdate;
-  procedure doWakeupAllWaiting(const newState: TDarwinFSWatchState);
 public
+  property watchSubtree: Boolean write setWatchSubtree;
   constructor create( const callback:TDarwinFSWatchCallBack; const latency:Integer=300 );
   destructor destroy; override;
 
@@ -554,26 +515,21 @@ begin
   _streamContext.info:= self;
   _lastEventId:= FSEventStreamEventId(kFSEventStreamEventIdSinceNow);
 
-  _state:= stateInitializing;
-  _condition:= NSCondition.new;
+  _lock:= NSLock.new;
 end;
 
 destructor TDarwinFSWatcher.destroy;
 begin
-  _condition.release;
-  _condition:= nil;
+  _lock.release;
   _watchPaths.release;
   _watchPaths:= nil;
   _watchRealPaths.release;
   _watchRealPaths:= nil;
-  _streamPaths.release;
-  _streamPaths:= nil;
-  _pathsMonitorThread.Free;    // _watcherThread managed by caller
   Inherited;
 end;
 
 procedure cdeclFSEventsCallback(
-  {%H-}streamRef: ConstFSEventStreamRef;
+  streamRef: ConstFSEventStreamRef;
   clientCallBackInfo: UnivPtr;
   numEvents: size_t;
   eventPaths: UnivPtr;
@@ -583,38 +539,35 @@ var
   pool: NSAutoReleasePool;
   watcher: TDarwinFSWatcher absolute clientCallBackInfo;
   session: TDarwinFSWatchEventSession;
+  latest: FSEventStreamEventId;
 begin
+  if streamRef <> watcher._stream then Exit;
   pool:= NSAutoreleasePool.alloc.init;
-  session:= TDarwinFSWatchEventSession.create( numEvents, eventPaths, eventFlags );
-  watcher.handleEvents( session );
-  pool.release;
-  // seesion released in handleEvents()
+  try
+    session:= TDarwinFSWatchEventSession.create(numEvents, eventPaths, eventFlags);
+    watcher.handleEvents(session);
+    // An old stream cannot acknowledge events for newly requested paths.
+    latest:= FSEventStreamGetLatestEventId(streamRef);
+    watcher._lock.lock;
+    try
+      if (latest <> 0) and watcher._watchPaths.isEqualToArray(watcher._streamPaths) then
+        watcher._lastEventId:= latest;
+    finally
+      watcher._lock.unlock;
+    end;
+  finally
+    pool.release;
+  end;
 end;
 
-procedure TDarwinFSWatcher.runLoopExecute;
-var
-  pool: NSAutoReleasePool;
+procedure TDarwinFSWatcher.setWatchSubtree(value: Boolean);
 begin
-  repeat
-    pool:= NSAutoreleasePool.alloc.init;
-    CFRunLoopRun;
-    self.waitingForStreamUpdate;
-    pool.release;
-  until _state = stateTerminated;
-end;
-
-procedure TDarwinFSWatcher.pathsMonitorExecute;
-var
-  pool: NSAutoReleasePool;
-begin
-  TThread.CurrentThread.FreeOnTerminate:= False;
-
-  repeat
-    pool:= NSAutoreleasePool.alloc.init;
-    self.updateStream;
-    self.waitingForPathsChange;
-    pool.release;
-  until _state = stateTerminated;
+  _lock.lock;
+  try
+    _watchSubtree:= value;
+  finally
+    _lock.unlock;
+  end;
 end;
 
 procedure TDarwinFSWatcher.handleEvents( const originalSession:TDarwinFSWatchEventSession );
@@ -629,16 +582,16 @@ var
   session: TDarwinFSWatchEventSession;
   currentWatchSubtree: Boolean;
 begin
-  // for multithread
-  currentWatchSubtree:= watchSubtree;
-
+  tempWatchPaths:= nil;
+  tempWatchRealPaths:= nil;
   try
-    _condition.lock;
+    _lock.lock;
     try
+      currentWatchSubtree:= _watchSubtree;
       tempWatchPaths:= _watchPaths.copy;
       tempWatchRealPaths:= _watchRealPaths.copy;
     finally
-      _condition.unlock;
+      _lock.unlock;
     end;
 
     if tempWatchPaths.count=0 then
@@ -680,127 +633,143 @@ var
   event: TDarwinFSWatchEvent;
 begin
   event:= TDarwinFSWatchEvent.create( watchPath, internalEvent );
-  _callback( event );
-  event.Free;
+  try
+    _callback(event);
+  finally
+    event.Free;
+  end;
 end;
 
-procedure TDarwinFSWatcher.updateStream;
+procedure TDarwinFSWatcher.closeStream;
 var
-  watchPaths: NSArray;
   stream: FSEventStreamRef;
-  pathsChanged: Boolean;
-
-  procedure copyProtectedToLocalWithLock;
-  begin
-    _condition.lock;
-    try
-      watchPaths:= _watchPaths.copy;
-      stream:= _stream;
-      _stream:= nil;
-    finally
-      _condition.unlock;
-    end;
-  end;
-
-  procedure setResultWithLock;
-  begin
-    _condition.lock;
-    try
-      pathsChanged:= NOT _watchPaths.isEqualToArray(_streamPaths);
-      if pathsChanged then
-        Exit;
-      _stream:= stream;
-      self.doWakeupAllWaiting( stateStreamUpdated );
-    finally
-      _condition.unlock;
-    end;
-  end;
-
-  procedure releaseLocal;
-  begin
-    watchPaths.release;
-  end;
-
-  procedure doUpdateWithoutLock;
-  begin
-    if watchPaths.isEqualToArray(_streamPaths) then
-      Exit;
-
-    if Assigned(stream) then
-      _lastEventId:= FSEventsGetCurrentEventId();
-    closeStream( stream );
-
-    _streamPaths.release;
-    _streamPaths:= NSArray.alloc.initWithArray( watchPaths );
-
-    if watchPaths.count = 0 then
-      _lastEventId:= FSEventStreamEventId(kFSEventStreamEventIdSinceNow)
-    else begin
-      stream:= FSEventStreamCreate( nil,
-                 @cdeclFSEventsCallback,
-                 @_streamContext,
-                 CFArrayRef(watchPaths),
-                 _lastEventId,
-                 _latency/1000,
-                 CREATE_FLAGS );
-      FSEventStreamScheduleWithRunLoop( stream, _runLoop, kCFRunLoopDefaultMode );
-      FSEventStreamStart( stream );
-    end;
-  end;
-
 begin
-  // Closing an FSEvent stream may block on SMB for several seconds.
-  // Take a snapshot so the stream can be updated without holding _lockObject.
-  repeat
-    try
-      copyProtectedToLocalWithLock;
-      doUpdateWithoutLock;
-      setResultWithLock;
-    finally
-      releaseLocal;
-    end;
-  until (_state=stateTerminated) or NOT pathsChanged;
+  stream:= _stream;
+  if not Assigned(stream) then Exit;
+  _stream:= nil;
+  FSEventStreamStop(stream);
+  FSEventStreamInvalidate(stream);
+  FSEventStreamRelease(stream);
+  _streamPaths.release;
+  _streamPaths:= nil;
 end;
 
-procedure TDarwinFSWatcher.closeStream(const stream: FSEventStreamRef);
+function TDarwinFSWatcher.updateStream(const paths: NSArray): Boolean;
+var
+  stream: FSEventStreamRef;
 begin
-  if NOT Assigned(stream) then
-    Exit;
-  FSEventStreamFlushSync( stream );
-  FSEventStreamStop( stream );
-  FSEventStreamInvalidate( stream );
-  FSEventStreamRelease( stream );
+  if Assigned(_streamPaths) and paths.isEqualToArray(_streamPaths) then Exit(True);
+  closeStream;
+  if paths.count = 0 then Exit(True);
+
+  // Even fetching the current event ID can block in fseventsd. Seed the
+  // cursor here and keep it across temporary gaps between subscriptions.
+  if _lastEventId = FSEventStreamEventId(kFSEventStreamEventIdSinceNow) then
+  begin
+    _lastEventId:= FSEventsGetCurrentEventId();
+    if _lastEventId = 0 then
+      _lastEventId:= FSEventStreamEventId(kFSEventStreamEventIdSinceNow);
+  end;
+  stream:= FSEventStreamCreate(nil, @cdeclFSEventsCallback, @_streamContext,
+              CFArrayRef(paths), _lastEventId, _latency / 1000, CREATE_FLAGS);
+  if not Assigned(stream) then Exit(False);
+  FSEventStreamScheduleWithRunLoop(stream, _runLoop, kCFRunLoopDefaultMode);
+  if not FSEventStreamStart(stream) then
+  begin
+    FSEventStreamInvalidate(stream);
+    FSEventStreamRelease(stream);
+    Exit(False);
+  end;
+  _stream:= stream;
+  _streamPaths:= paths.retain;
+  Result:= True;
+end;
+
+// A signal posted during stream setup remains pending until the run
+// loop runs. Stop this iteration so the owner can take a fresh snapshot.
+procedure pathsChanged({%H-}info: UnivPtr); mwpascal;
+begin
+  CFRunLoopStop(CFRunLoopGetCurrent);
+end;
+
+procedure TDarwinFSWatcher.wakeLocked;
+begin
+  if not Assigned(_wakeSource) then Exit;
+  CFRunLoopSourceSignal(_wakeSource);
+  CFRunLoopWakeUp(_runLoop);
 end;
 
 procedure TDarwinFSWatcher.start;
+var
+  context: CFRunLoopSourceContext;
+  source: CFRunLoopSourceRef;
+  pool: NSAutoreleasePool;
+  paths: NSArray;
+  updated: Boolean;
 begin
-  _state:= stateRunning;
-  _runLoop:= CFRunLoopGetCurrent;
-  _watcherThread:= TThread.CurrentThread;
-  _pathsMonitorThread:= TThread.ExecuteInThread( self.pathsMonitorExecute );
+  FillChar(context, SizeOf(context), 0);
+  context.perform:= @pathsChanged;
+  source:= CFRunLoopSourceCreate(nil, 0, context);
+  if not Assigned(source) then Exit;
+  CFRunLoopAddSource(CFRunLoopGetCurrent, source, kCFRunLoopDefaultMode);
+  try
+    _lock.lock;
+    try
+      _runLoop:= CFRunLoopGetCurrent;
+      _wakeSource:= source;
+    finally
+      _lock.unlock;
+    end;
 
-  self.runLoopExecute;
+    while True do
+    begin
+      pool:= NSAutoreleasePool.alloc.init;
+      try
+        _lock.lock;
+        try
+          if _stopping then Break;
+          paths:= _watchPaths.copy;
+        finally
+          _lock.unlock;
+        end;
+        try
+          updated:= updateStream(paths);
+        finally
+          paths.release;
+        end;
+        if updated then
+          CFRunLoopRun
+        else
+          // Retry a failed registration, still waking immediately on changes.
+          CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1.0, False);
+      finally
+        pool.release;
+      end;
+    end;
+  finally
+    _lock.lock;
+    try
+      _wakeSource:= nil;
+      _runLoop:= nil;
+    finally
+      _lock.unlock;
+    end;
+    closeStream;
+    CFRunLoopSourceInvalidate(source);
+    CFRelease(source);
+  end;
 end;
 
 procedure TDarwinFSWatcher.terminate;
-var
-  stream: FSEventStreamRef;
 begin
-  _condition.lock;
+  // The owning TThread joins outside the path lock, even at early shutdown.
+  _lock.lock;
   try
-    stream:= _stream;
-    _stream:= nil;
-    doWakeupAllWaiting( stateTerminated );
-    CFRunLoopStop( _runLoop );
-    _runLoop:= nil;
+    _stopping:= True;
+    wakeLocked;
   finally
-    _condition.unlock;
+    _lock.unlock;
   end;
-  if Assigned(_watcherThread) then
-    _watcherThread.WaitFor;
-  if Assigned(_pathsMonitorThread) then
-    _pathsMonitorThread.WaitFor;
-  closeStream( stream );
 end;
 
 function realpath(__name:Pchar; __resolved:Pchar):Pchar;cdecl;external clib name 'realpath';
@@ -822,20 +791,19 @@ var
   nsPath: NSString;
   nsRealPath: NSString;
 begin
-  _condition.lock;
+  if path<>PathDelim then
+    path:= ExcludeTrailingPathDelimiter(path);
+  nsPath:= StringToNSString(path);
+  nsRealPath:= StringToNSString(toRealPath(path));
+  _lock.lock;
   try
-    if path<>PathDelim then
-      path:= ExcludeTrailingPathDelimiter(path);
-    nsPath:= StringToNSString( path );
-    if _watchPaths.containsObject(nsPath) then exit;
-    _watchPaths.addObject( nsPath );
-
-    nsRealPath:= StringToNSString( toRealPath(path) );
+    if _stopping or _watchPaths.containsObject(nsPath) then Exit;
+    _watchPaths.addObject(nsPath);
     _watchRealPaths.addObject( nsRealPath );
 
-    doWakeupAllWaiting( statePathChanged );
+    wakeLocked;
   finally
-    _condition.unlock;
+    _lock.unlock;
   end;
 end;
 
@@ -844,7 +812,7 @@ var
   index: NSInteger;
   nsPath: NSString;
 begin
-  _condition.lock;
+  _lock.lock;
   try
     if path<>PathDelim then
       path:= ExcludeTrailingPathDelimiter(path);
@@ -856,56 +824,23 @@ begin
     _watchPaths.removeObjectAtIndex( index );
     _watchRealPaths.removeObjectAtIndex( index );
 
-    doWakeupAllWaiting( statePathChanged );
+    wakeLocked;
   finally
-    _condition.unlock;
+    _lock.unlock;
   end;
 end;
 
 procedure TDarwinFSWatcher.clearPath;
 begin
-  _condition.lock;
+  _lock.lock;
   try
     if _watchPaths.count = 0 then exit;
     _watchPaths.removeAllObjects;
     _watchRealPaths.removeAllObjects;
-    doWakeupAllWaiting( statePathChanged );
+    wakeLocked;
   finally
-    _condition.unlock;
+    _lock.unlock;
   end;
-end;
-
-procedure TDarwinFSWatcher.waitingForPathsChange;
-begin
-  _condition.lock;
-
-  while NOT (_state in [statePathChanged, stateTerminated]) do
-    _condition.wait;
-
-  if _state = statePathChanged then
-    _state:= stateRunning;
-
-  _condition.unlock;
-end;
-
-procedure TDarwinFSWatcher.waitingForStreamUpdate;
-begin
-  _condition.lock;
-
-  while (_stream=nil) and (_state<>stateTerminated) do
-    _condition.wait;
-
-  if _state = stateStreamUpdated then
-    _state:= stateRunning;
-
-  _condition.unlock;
-end;
-
-procedure TDarwinFSWatcher.doWakeupAllWaiting(const newState: TDarwinFSWatchState);
-begin
-  if _state <> stateTerminated then
-    _state:= newState;
-  _condition.broadcast;
 end;
 
 initialization
